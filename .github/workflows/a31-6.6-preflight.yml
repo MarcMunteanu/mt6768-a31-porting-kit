@@ -20,7 +20,7 @@ on:
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
       - patches/a31-6.6/0001-add-a31-minimal-dtbo-target.patch
       - patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch
-      - patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch
+      - patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch
       - configs/a31_6.6_ebpf.fragment
       - configs/a31_6.6_s2mu106_mfd.fragment
       - sources/a31-6.6.lock.json
@@ -116,9 +116,12 @@ jobs:
       - name: Apply A31 minimal Kbuild DTBO seed
         run: |
           modules="$GITHUB_WORKSPACE/source-bundle/kernel-modules-6.6"
-          patch="$GITHUB_WORKSPACE/patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch"
-          git -C "$modules" apply --check "$patch"
-          git -C "$modules" apply "$patch"
+          for patch in \
+            "$GITHUB_WORKSPACE/patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch" \
+            "$GITHUB_WORKSPACE/patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch"; do
+            git -C "$modules" apply --check "$patch"
+            git -C "$modules" apply "$patch"
+          done
           grep -Fqx 'dtbo-$(CONFIG_ARCH_MEDIATEK) += a31-minimal.dtbo' \
             "$modules/arch/arm64/boot/dts/mediatek/Makefile"
 
@@ -131,7 +134,7 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 defconfig
           make -C "$kernel" ARCH=arm64 LLVM=1 \
             dtstree="$modules/arch/arm64/boot/dts" \
-            DTC_INCLUDE="$modules/include" \
+            DTC_INCLUDE="$modules/include $modules/arch/arm64/boot/dts $kernel/include" \
             mediatek/mt6768.dtb mediatek/a31-minimal.dtbo
           base="$modules/arch/arm64/boot/dts/mediatek/mt6768.dtb"
           overlay="$modules/arch/arm64/boot/dts/mediatek/a31-minimal.dtbo"
