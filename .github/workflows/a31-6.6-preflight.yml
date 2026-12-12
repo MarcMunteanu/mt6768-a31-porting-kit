@@ -176,6 +176,29 @@ jobs:
           test "$(fdtget -t x "$image" "$fuel_gauge" fuelgauge,fuel_int)" = 'ffffffff 1a 0'
           test "$(fdtget -t s "$image" "$fuel_gauge" status)" = disabled
 
+      - name: Compose A31 identity and S2MU106 overlays on pinned MT6768 DTB
+        run: |
+          base=reports/mt6768-a31-identity-composed.dtb
+          overlay=reports/a31-s2mu106-mfd.dtbo
+          output=reports/mt6768-a31-pmic-composed.dtb
+          test -s "$base"
+          test -s "$overlay"
+          fdtoverlay -v -i "$base" -o "$output" "$overlay" \
+            | tee reports/a31-s2mu106-overlay-compose.txt
+          test -s "$output"
+          test "$(od -An -tx1 -N 4 "$output" | tr -d ' \n')" = d00dfeed
+          test "$(fdtget -t s "$output" / model)" = 'Samsung Galaxy A31'
+          node="$(fdtget -t s "$output" /__symbols__ s2mu106)"
+          test "$(fdtget -t s "$output" "$node" compatible)" = samsung,s2mu106mfd
+          test "$(fdtget -t x "$output" "$node" reg)" = 3d
+          test "$(fdtget -t s "$output" "$node" status)" = okay
+          fuel_gauge="$(fdtget -t s "$output" /__symbols__ s2mu106_fuelgauge)"
+          test "$(fdtget -t s "$output" "$fuel_gauge" compatible)" = samsung,s2mu106-fuelgauge
+          test "$(fdtget -t x "$output" "$fuel_gauge" reg)" = 3b
+          test "$(fdtget -t s "$output" "$fuel_gauge" status)" = disabled
+          sha256sum "$base" "$overlay" "$output" \
+            | tee reports/a31-pmic-composition.sha256
+
       - name: Stage and register S2MU106 MFD core
         run: |
           stage="$(mktemp -d)"
