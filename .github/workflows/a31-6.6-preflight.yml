@@ -658,6 +658,101 @@ jobs:
             --out reports/a31-6.6-fuel-gauge.json
           cat reports/a31-6.6-fuel-gauge.json >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Assemble release-consistent A31 integration bundle
+        run: |
+          kernel="$GITHUB_WORKSPACE/source-bundle/kernel-6.6"
+          bundle="$GITHUB_WORKSPACE/a31-6.6-integration-bundle"
+          release="$(cat "$kernel/include/config/kernel.release")"
+          rm -rf "$bundle"
+          mkdir -p "$bundle/modules" "$bundle/dt"
+
+          test -s reports/a31-gki-arm64-Image
+          test -s "$kernel/vmlinux"
+          test -s "$kernel/System.map"
+          test -s reports/a31-gki-arm64-Module.symvers
+          cp reports/a31-gki-arm64-Image "$bundle/Image"
+          cp "$kernel/vmlinux" "$bundle/vmlinux"
+          cp "$kernel/System.map" "$bundle/System.map"
+          cp reports/a31-gki-integration.config "$bundle/.config"
+          cp reports/a31-gki-arm64-Module.symvers "$bundle/Module.symvers"
+          printf '%s\n' "$release" > "$bundle/kernel.release"
+
+          cp reports/mt6768-a31-pmic-composed.dtb "$bundle/dt/"
+          cp reports/a31-minimal-identity.dtbo "$bundle/dt/"
+          cp reports/a31-s2mu106-mfd.dtbo "$bundle/dt/"
+          cp reports/s2mu106-muic-paired/*.ko "$bundle/modules/"
+          cp reports/mod-s2mu106-core.ko reports/s2mu106_fuelgauge.ko \
+            "$bundle/modules/"
+
+          test "$(od -An -tx1 -j 56 -N 4 "$bundle/Image" | tr -d ' \n')" = 41524d64
+          test "$(od -An -tx1 -N 4 "$bundle/dt/mt6768-a31-pmic-composed.dtb" | tr -d ' \n')" = d00dfeed
+          test "$(fdtget -t s "$bundle/dt/mt6768-a31-pmic-composed.dtb" / model)" = \
+            'Samsung Galaxy A31'
+          node="$(fdtget -t s "$bundle/dt/mt6768-a31-pmic-composed.dtb" /__symbols__ s2mu106)"
+          test "$(fdtget -t x "$bundle/dt/mt6768-a31-pmic-composed.dtb" "$node" reg)" = 3d
+
+          : > "$bundle/module-vermagic.txt"
+          for module in "$bundle"/modules/*.ko; do
+            vermagic="$(modinfo -F vermagic "$module")"
+            module_release="${vermagic%% *}"
+            printf '%s %s\n' "${module##*/}" "$vermagic" >> "$bundle/module-vermagic.txt"
+            test "$module_release" = "$release"
+          done
+
+          cp sources/a31-6.6.lock.json "$bundle/sources.lock.json"
+          cat > "$bundle/README.txt" <<'EOF'
+          A31 Linux 6.6 integration bundle — NOT FLASHABLE
+
+          This archive proves that the GKI-configured Image, symbol data,
+          composed A31 DT artifacts and staged Samsung modules were produced
+          and validated together. It is not a boot.img, has not been signed,
+          has not passed physical-device boot testing, and must not be flashed.
+          EOF
+          sed -i 's/^          //' "$bundle/README.txt"
+
+          python3 - "$bundle" "$GITHUB_SHA" "$release" <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import sys
+
+          root = Path(sys.argv[1])
+          files = []
+          for path in sorted(p for p in root.rglob("*") if p.is_file()):
+              data = path.read_bytes()
+              files.append({
+                  "path": path.relative_to(root).as_posix(),
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+              })
+          manifest = {
+              "schema": 1,
+              "device": ["SM-A315F", "SM-A315G"],
+              "kernel_target": "android15-6.6",
+              "head_commit": sys.argv[2],
+              "kernel_release": sys.argv[3],
+              "flashable": False,
+              "physical_boot_verified": False,
+              "files": files,
+          }
+          (root / "manifest.json").write_text(
+              json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+          )
+          PY
+          (
+            cd "$bundle"
+            find . -type f ! -name SHA256SUMS -print0 \
+              | sort -z \
+              | xargs -0 sha256sum > SHA256SUMS
+          )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-6.6-integration-bundle-${{ github.sha }}
+          path: a31-6.6-integration-bundle/
+          if-no-files-found: error
+          compression-level: 6
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
