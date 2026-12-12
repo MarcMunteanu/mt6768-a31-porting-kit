@@ -491,20 +491,40 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/a31-s2mu106-muic-header.txt
           llvm-nm --undefined-only "$muic/s2mu106-muic.o" > reports/a31-s2mu106-muic-unresolved.txt
 
-      - name: Build S2MU106 module with full kernel symbol validation
+      - name: Build GKI eBPF Image and validate S2MU106 module symbols
         timeout-minutes: 90
         run: |
           kernel="$GITHUB_WORKSPACE/source-bundle/kernel-6.6"
           driver="$S2MU106_STAGE/drivers/misc/mediatek/ssdev_in_mtk/mfd/slsi/s2mu106"
-          # Build actual symbol versions; modules_prepare alone cannot supply them.
+          sudo apt-get install --yes dwarves
+          # Replace the earlier object-probe defconfig with the actual Android GKI
+          # baseline, then merge only the reviewed native eBPF/BTF requirements.
+          cp "$kernel/.config" reports/a31-pre-gki-probe.config
+          make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
+          "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" \
+            "$kernel/.config" "$GITHUB_WORKSPACE/configs/a31_6.6_ebpf.fragment"
+          # PM wake locks are required by the staged Samsung module probe. They
+          # are an integration-test setting, not a final A31 GKI ABI claim.
+          "$kernel/scripts/config" --file "$kernel/.config" \
+            -e PM_SLEEP -e PM_WAKELOCKS
+          make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          python3 tools/a31_66_ebpf_contract.py \
+            --config "$kernel/.config" \
+            --out reports/a31-6.6-built-ebpf.json
+          cat reports/a31-6.6-built-ebpf.json >> "$GITHUB_STEP_SUMMARY"
+          grep -qx 'CONFIG_PM_WAKELOCKS=y' "$kernel/.config"
+          cp "$kernel/.config" reports/a31-gki-integration.config
+
+          # Build actual GKI symbol versions; modules_prepare alone cannot
+          # supply the Module.symvers needed by the external Samsung module.
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
           image="$kernel/arch/arm64/boot/Image"
           test -s "$image"
           test "$(od -An -tx1 -j 56 -N 4 "$image" | tr -d ' \n')" = 41524d64
-          sha256sum "$image" | tee reports/a31-generic-arm64-Image.sha256
-          cp "$image" reports/a31-generic-arm64-Image
+          sha256sum "$image" | tee reports/a31-gki-arm64-Image.sha256
+          cp "$image" reports/a31-gki-arm64-Image
           test -s "$kernel/Module.symvers"
-          cp "$kernel/Module.symvers" reports/a31-generic-arm64-Module.symvers
+          cp "$kernel/Module.symvers" reports/a31-gki-arm64-Module.symvers
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 \
             M="$driver" CONFIG_MFD_S2MU106=m \
             KCFLAGS="-I$S2MU106_STAGE/include" modules
