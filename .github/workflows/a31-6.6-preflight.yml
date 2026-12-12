@@ -16,6 +16,7 @@ on:
       - tools/a31_66_import_s2mu106_mfd.py
       - tools/a31_66_import_s2mu106_fuel_gauge.py
       - tools/a31_66_sources.py
+      - tools/a31_66_boot_contract.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
       - patches/a31-6.6/0001-add-a31-minimal-dtbo-target.patch
@@ -25,6 +26,7 @@ on:
       - configs/a31_6.6_s2mu106_mfd.fragment
       - sources/a31-6.6.lock.json
       - sources/a31-6.6-dts-foundations.json
+      - sources/a31-6.6-boot-contract.json
       - tests/test_a31_66_inventory.py
       - tests/test_a31_66_sources.py
       - .github/workflows/a31-6.6-preflight.yml
@@ -47,6 +49,28 @@ jobs:
             --manifest sources/a31-6.6.lock.json \
             --destination source-bundle \
             --out reports/a31-6.6-sources.json
+
+      - name: Validate pinned A31 boot packaging contract
+        run: |
+          reference=source-bundle/a31-boot-reference
+          revision=9e258903963e491e5668fb6a11ff47983fe023b6
+          mkdir -p "$reference"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/Galaxy-MT6768/teamwin_device_samsung_a31/$revision/BoardConfig.mk" \
+            -o "$reference/BoardConfig.mk"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/Galaxy-MT6768/teamwin_device_samsung_a31/$revision/bootimg.mk" \
+            -o "$reference/bootimg.mk"
+          test "$(git hash-object "$reference/BoardConfig.mk")" = \
+            2f031919d021e1db7c632cc46a97077f5a7f47bd
+          test "$(git hash-object "$reference/bootimg.mk")" = \
+            3f46f8e91c6621d2bfacce9e034bd02cfdfa7333
+          python3 tools/a31_66_boot_contract.py \
+            --contract sources/a31-6.6-boot-contract.json \
+            --board-config "$reference/BoardConfig.mk" \
+            --bootimg-mk "$reference/bootimg.mk" \
+            --out reports/a31-6.6-boot-contract.json
+          cat reports/a31-6.6-boot-contract.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Materialize pinned S2MU106 donor subset
         run: |
