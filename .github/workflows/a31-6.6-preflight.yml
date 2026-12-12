@@ -17,18 +17,21 @@ on:
       - tools/a31_66_import_s2mu106_fuel_gauge.py
       - tools/a31_66_sources.py
       - tools/a31_66_boot_contract.py
+      - tools/a31_66_boot_config.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
       - patches/a31-6.6/0001-add-a31-minimal-dtbo-target.patch
       - patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch
       - patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch
       - configs/a31_6.6_ebpf.fragment
+      - configs/a31_6.6_boot.fragment
       - configs/a31_6.6_s2mu106_mfd.fragment
       - sources/a31-6.6.lock.json
       - sources/a31-6.6-dts-foundations.json
       - sources/a31-6.6-boot-contract.json
       - tests/test_a31_66_inventory.py
       - tests/test_a31_66_sources.py
+      - tests/test_a31_66_boot_config.py
       - .github/workflows/a31-6.6-preflight.yml
 
 permissions:
@@ -526,7 +529,9 @@ jobs:
           cp "$kernel/.config" reports/a31-pre-gki-probe.config
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
           "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" \
-            "$kernel/.config" "$GITHUB_WORKSPACE/configs/a31_6.6_ebpf.fragment"
+            "$kernel/.config" \
+            "$GITHUB_WORKSPACE/configs/a31_6.6_ebpf.fragment" \
+            "$GITHUB_WORKSPACE/configs/a31_6.6_boot.fragment"
           # PM wake locks are required by the staged Samsung module probe. They
           # are an integration-test setting, not a final A31 GKI ABI claim.
           "$kernel/scripts/config" --file "$kernel/.config" \
@@ -536,6 +541,11 @@ jobs:
             --config "$kernel/.config" \
             --out reports/a31-6.6-built-ebpf.json
           cat reports/a31-6.6-built-ebpf.json >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/a31_66_boot_config.py \
+            --config "$kernel/.config" \
+            --requirements configs/a31_6.6_boot.fragment \
+            --out reports/a31-6.6-built-boot-config.json
+          cat reports/a31-6.6-built-boot-config.json >> "$GITHUB_STEP_SUMMARY"
           grep -qx 'CONFIG_PM_WAKELOCKS=y' "$kernel/.config"
           cp "$kernel/.config" reports/a31-gki-integration.config
 
