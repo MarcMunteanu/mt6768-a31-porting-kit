@@ -71,6 +71,33 @@ int mtk_eint_do_init(struct mtk_eint *eint)
 	return 0;
 }
 EXPORT_SYMBOL_GPL(mtk_eint_do_init);""")
+    # Native request_resources locks the GPIO before programming pinmux.
+    # On A31 a failed pinmux write must release that lock before returning.
+    s = replace(s, """	if (err < 0) {
+		dev_err(eint->dev, "Can not eint mode\\n");
+		return err;
+	}""",
+        """	if (err < 0) {
+		if (of_device_is_compatible(eint->dev->of_node,
+					    "mediatek,mt6768-pinctrl"))
+			gpiochip_unlock_as_irq(gpio_c, gpio_n);
+		dev_err(eint->dev, "Can not eint mode\\n");
+		return err;
+	}""")
+    # Avoid dereferencing an invalid GPIO translation in the release path.
+    s = replace(s, """	eint->gpio_xlate->get_gpio_n(eint->pctl, d->hwirq, &gpio_n,
+				     &gpio_c);
+
+	gpiochip_unlock_as_irq(gpio_c, gpio_n);""",
+        """	int ret;
+
+	ret = eint->gpio_xlate->get_gpio_n(eint->pctl, d->hwirq, &gpio_n,
+					   &gpio_c);
+	if (ret < 0 && of_device_is_compatible(eint->dev->of_node,
+					       "mediatek,mt6768-pinctrl"))
+		return;
+
+	gpiochip_unlock_as_irq(gpio_c, gpio_n);""")
     return s
 
 
