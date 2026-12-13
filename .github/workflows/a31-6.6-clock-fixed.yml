@@ -6,6 +6,7 @@ on:
     paths:
       - tools/a31_66_native_clock_fixed.py
       - tools/a31_66_native_clock_gates.py
+      - tools/a31_66_native_clock_mux.py
       - .github/workflows/a31-6.6-clock-fixed.yml
 permissions:
   contents: read
@@ -94,6 +95,21 @@ jobs:
           grep -Eq '[[:space:]]mtk_clk_register_gates$' reports/gate-undefined.txt
           ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/gate-undefined.txt
           printf '%s\n' '100 gate descriptors compiled against native ACK; no live provider registration.' > reports/gate-status.txt
+      - name: Generate and compile native MT6768 mux subset
+        run: |
+          set -euo pipefail
+          python3 tools/a31_66_native_clock_mux.py reports/clk-mt6768.c probe/mux.c reports/mux-clock-contract.json
+          cp probe/mux.c reports/
+          cat reports/mux-clock-contract.json
+          printf 'obj-m := mux.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" mux.o 2>&1 | tee reports/mux-build.log
+          cp probe/mux.o reports/
+          llvm-readelf -h reports/mux.o > reports/mux-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/mux-elf.txt
+          llvm-nm --undefined-only reports/mux.o > reports/mux-undefined.txt
+          grep -Eq '[[:space:]]mtk_clk_register_muxes$' reports/mux-undefined.txt
+          ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/mux-undefined.txt
       - name: Hash results
         if: always()
         run: |
