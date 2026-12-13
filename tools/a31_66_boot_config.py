@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 
@@ -20,11 +21,17 @@ def parse_config(text):
 
 def parse_requirements(text):
     required = {}
-    for line in text.splitlines():
+    for lineno, line in enumerate(text.splitlines(), 1):
         line = line.strip()
-        if line.startswith("CONFIG_") and "=" in line:
-            key, value = line.split("=", 1)
-            required[key] = value
+        if not line or line.startswith("#"):
+            continue
+        match = re.fullmatch(r"(CONFIG_[A-Za-z0-9_]+)=(.+)", line)
+        if not match or "\\n" in line or "\\r" in line:
+            raise ValueError(f"Malformed config requirement on line {lineno}")
+        key, value = match.groups()
+        if key in required:
+            raise ValueError(f"Duplicate config requirement: {key}")
+        required[key] = value
     return required
 
 
@@ -44,7 +51,8 @@ def audit(config_text, requirement_text):
             "CONFIG_DM_CRYPT", "CONFIG_DM_VERITY", "CONFIG_FS_ENCRYPTION",
             "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_BLK_INLINE_ENCRYPTION",
         ],
-        "storage": ["CONFIG_MMC", "CONFIG_MMC_BLOCK"],
+        "storage": ["CONFIG_MMC", "CONFIG_MMC_BLOCK", "CONFIG_MMC_MTK"],
+        "platform": ["CONFIG_ARCH_MEDIATEK", "CONFIG_COMMON_CLK_MEDIATEK", "CONFIG_MTK_PMIC_WRAP", "CONFIG_MFD_MT6397", "CONFIG_PINCTRL_MTK"],
         "diagnostics": [
             "CONFIG_PSTORE", "CONFIG_PSTORE_RAM",
             "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
@@ -58,6 +66,7 @@ def audit(config_text, requirement_text):
         "schema": 1,
         "status": "pass" if not mismatches else "fail",
         "required_count": len(required),
+        "requirements": {key: {"expected": value, "actual": config.get(key, "absent")} for key, value in sorted(required.items())},
         "mismatches": mismatches,
         "groups": {
             name: {key: config.get(key, "absent") for key in keys}
