@@ -23,6 +23,7 @@ on:
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
       - kernel/a31-6.6/dts/a31-storage.dts
+      - kernel/a31-6.6/dts/a31-early-log-memory.dts
       - patches/a31-6.6/0001-add-a31-minimal-dtbo-target.patch
       - patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch
       - patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch
@@ -278,6 +279,43 @@ jobs:
           python3 tools/a31_66_dtb_boot_deps.py \
             --dtb "$output" \
             --out reports/a31-emmc-boot-dependencies.json
+
+      - name: Compile and apply A31 early-log memory overlay
+        run: |
+          cpp -P -nostdinc -undef -x assembler-with-cpp \
+            kernel/a31-6.6/dts/a31-early-log-memory.dts \
+            > reports/a31-early-log-memory.preprocessed.dts
+          dtc -@ -I dts -O dtb \
+            -o reports/a31-early-log-memory.dtbo \
+            reports/a31-early-log-memory.preprocessed.dts
+          base=reports/mt6768-a31-storage-composed.dtb
+          output=reports/mt6768-a31-boot-composed.dtb
+          fdtoverlay -v -i "$base" -o "$output" reports/a31-early-log-memory.dtbo \
+            | tee reports/a31-early-log-memory-compose.txt
+          test -s "$output"
+
+          expect_reg() {
+            node="$1"
+            expected="$2"
+            actual="$(fdtget -t x "$output" "$node" reg | tr 'A-F' 'a-f')"
+            test "$actual" = "$expected"
+          }
+          expect_reg /reserved-memory/sec-log-reserve-memory@46c00000 "0 46c00000 0 200000"
+          expect_reg /reserved-memory/sec-lastklog@46e00000 "0 46e00000 0 200000"
+          expect_reg /reserved-memory/sec-logger-reserve-memory@47000000 "0 47000000 0 400000"
+          expect_reg /reserved-memory/sec-autocomment-reserve-memory@47400000 "0 47400000 0 10000"
+          expect_reg /reserved-memory/sec-extrainfo-reserve-memory@47410000 "0 47410000 0 1f0000"
+          expect_reg /reserved-memory/sec-initlog-reserve-memory@47600000 "0 47600000 0 200000"
+          ramoops=/reserved-memory/ramoops@4d010000
+          expect_reg "$ramoops" "0 4d010000 0 e0000"
+          test "$(fdtget -t s "$output" "$ramoops" compatible)" = ramoops
+          test "$(fdtget -t x "$output" "$ramoops" record-size)" = 20000
+          test "$(fdtget -t x "$output" "$ramoops" console-size)" = 40000
+          test "$(fdtget -t x "$output" "$ramoops" pmsg-size)" = 40000
+          test "$(fdtget -t u "$output" "$ramoops" max-reason)" = 2
+          test "$(fdtget -t s "$output" "$ramoops" status)" = okay
+          sha256sum reports/a31-early-log-memory.dtbo "$base" "$output" \
+            | tee reports/a31-early-log-memory-composition.sha256
 
       - name: Stage and register S2MU106 MFD core
         run: |
@@ -775,6 +813,8 @@ jobs:
           cp reports/a31-s2mu106-mfd.dtbo "$bundle/dt/"
           cp reports/a31-storage.dtbo "$bundle/dt/"
           cp reports/mt6768-a31-storage-composed.dtb "$bundle/dt/"
+          cp reports/a31-early-log-memory.dtbo "$bundle/dt/"
+          cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"
           cp reports/s2mu106-muic-paired/*.ko "$bundle/modules/"
           cp reports/mod-s2mu106-core.ko reports/s2mu106_fuelgauge.ko \
             "$bundle/modules/"
@@ -785,6 +825,8 @@ jobs:
             'Samsung Galaxy A31'
           node="$(fdtget -t s "$bundle/dt/mt6768-a31-storage-composed.dtb" /__symbols__ s2mu106)"
           test "$(fdtget -t x "$bundle/dt/mt6768-a31-storage-composed.dtb" "$node" reg)" = 3d
+          test "$(fdtget -t s "$bundle/dt/mt6768-a31-boot-composed.dtb" \
+            /reserved-memory/ramoops@4d010000 compatible)" = ramoops
 
           : > "$bundle/module-vermagic.txt"
           for module in "$bundle"/modules/*.ko; do
