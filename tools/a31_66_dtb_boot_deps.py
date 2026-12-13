@@ -165,9 +165,24 @@ def audit(fdt: Fdt, node: str = "/mmc@11230000") -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dtb", required=True, type=Path)
+    parser.add_argument("--node", default="/mmc@11230000")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
-    report = audit(Fdt(args.dtb))
+    try:
+        report = audit(Fdt(args.dtb), args.node)
+    except (KeyError, ValueError) as error:
+        report = {
+            "schema": 1,
+            "mode": "offline-resolved-dtb-provider-audit",
+            "node": args.node,
+            "dependencies": {},
+            "summary": {
+                "provider_count": 0,
+                "failures": [str(error)],
+                "pass": False,
+                "physical_storage_verified": False,
+            },
+        }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(json.dumps(report["summary"], sort_keys=True))
