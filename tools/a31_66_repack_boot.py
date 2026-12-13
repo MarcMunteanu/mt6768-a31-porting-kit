@@ -197,6 +197,8 @@ def main():
         args.stock_boot.read_bytes(), args.image.read_bytes(), args.dtb.read_bytes(),
         layout_profile=args.layout_profile,
     )
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(output)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(json.dumps(report, sort_keys=True))

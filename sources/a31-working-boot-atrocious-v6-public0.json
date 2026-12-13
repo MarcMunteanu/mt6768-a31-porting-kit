@@ -47,6 +47,19 @@
     "partition_padding_present": false,
     "interpretation": "The working image proves the device can boot this unpadded container when the user's external AVB/vbmeta setup permits it. Its fstab still contains AVB flags, so the boot image alone does not prove that AVB is globally disabled."
   },
+  "offline_repack_validation": {
+    "layout_profile": "working-unpadded",
+    "method": "Repack the extracted legacy Image and DTB back into the exact working donor ramdisk, then re-extract and compare inputs.",
+    "output_sha256": "33665c074d6a03d67106a29100bf8826fb6ab7a6f008e4dc2d450e6b9194e476",
+    "output_size": 18649088,
+    "page_aligned": true,
+    "ramdisk_preserved_exactly": true,
+    "kernel_preserved_after_decompression": true,
+    "dtb_preserved_exactly": true,
+    "avb_footer_present": false,
+    "samsung_marker_present": false,
+    "physical_boot_verified": false
+  },
   "ramdisk": {
     "compressed_sha256": "f2d17949c50e45e94237a95ddef9af71020da40d35f729f9d22098fd9d95f024",
     "compressed_size": 1450467,
