@@ -1,0 +1,87 @@
+name: A31 native EINT descriptor compile probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - tools/a31_66_native_eint_desc.py
+      - tests/test_a31_66_native_eint_desc.py
+      - .github/workflows/a31-6.6-native-eint-desc.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p test_a31_66_native_eint_desc.py -v
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-eint-irq-candidate-NOT-FLASHABLE
+          run-id: 49159115163
+          github-token: ${{ github.token }}
+          path: irq
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-storage-pinctrl
+          run-id: 49155996989
+          github-token: ${{ github.token }}
+          path: pinctrl
+      - name: Fetch exact kernel and pin data
+        run: |
+          set -euo pipefail
+          mkdir -p reports probe
+          git init kernel
+          git -C kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C kernel fetch --depth=1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel checkout --detach FETCH_HEAD
+          git init donor
+          git -C donor remote add origin https://gitlab.com/mt6768-dev/kernel-modules-6.6.git
+          git -C donor sparse-checkout init --cone
+          git -C donor sparse-checkout set drivers/pinctrl/mediatek
+          git -C donor fetch --depth=1 --filter=blob:none origin 7628b5e9c3356a3cc780ff097bb2cddd5db91307
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          test "$(git -C donor rev-parse HEAD)" = 7628b5e9c3356a3cc780ff097bb2cddd5db91307
+          base=https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
+          curl --fail --location --retry 3 "$base/drivers/pinctrl/mediatek/pinctrl-mtk-mt6768.h" -o reports/stock-pins.h
+          test "$(git hash-object reports/stock-pins.h)" = b28ba1ad486aed4bcd6b204e2b8337c6dd82c6dd
+          cp donor/drivers/pinctrl/mediatek/*6768*.h probe/
+          cp probe/pinctrl-mtk-mt6768.h reports/donor-pins.h
+          (cd irq && sha256sum -c SHA256SUMS)
+          (cd pinctrl && sha256sum -c SHA256SUMS)
+          python3 tools/a31_66_native_eint_desc.py reports/stock-pins.h reports/donor-pins.h \
+            irq/stock-eint.c pinctrl/a31-pinctrl-native.c irq/a31-eint-irq-candidate.dtb \
+            probe/candidate.c reports/eint-descriptor.json
+          cp probe/candidate.c reports/
+      - name: Compile the non-registering EINT descriptor
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev
+          cp pinctrl/kernel.config kernel/.config
+          make -C kernel ARCH=arm64 LLVM=1 olddefconfig
+          grep -Fx CONFIG_EINT_MTK=y kernel/.config
+          make -C kernel ARCH=arm64 LLVM=1 -j2 modules_prepare
+          printf 'obj-m := candidate.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/pinctrl/mediatek" candidate.o 2>&1 | tee reports/build.log
+          cp probe/candidate.o reports/
+          llvm-readelf -h reports/candidate.o | tee reports/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/elf.txt
+          llvm-nm --defined-only reports/candidate.o > reports/symbols.txt
+          grep -E 'a31_pinctrl_fixture_data$' reports/symbols.txt
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/symbols.txt
+          cat reports/eint-descriptor.json
+      - name: Hash results
+        if: always()
+        run: |
+          mkdir -p reports
+          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-eint-descriptor-NOT-FLASHABLE
+          path: reports/
