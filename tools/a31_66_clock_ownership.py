@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit root-level MMIO ranges of candidate clock providers; never activate them."""
+"""Audit root and identity-mapped SoC MMIO ranges; never activate providers."""
 import argparse
 import hashlib
 import json
@@ -70,6 +70,21 @@ def audit(blob):
         if path=='/' or path.count('/')!=1 or 'reg' not in p: continue
         if strings(p.get('status',b'okay\0')) not in (['okay'],['ok']): continue
         active[path]=(p,ranges(p['reg']))
+    # /soc has an explicit empty ranges property: addresses are identity
+    # translated. Do not silently treat other child buses as physical MMIO.
+    soc=nodes.get('/soc',{})
+    if (soc.get('ranges')!=b'' or soc.get('#address-cells')!=b'\0\0\0\2'
+            or soc.get('#size-cells')!=b'\0\0\0\2'
+            or 'simple-bus' not in strings(soc.get('compatible',b''))
+            or strings(soc.get('status',b'okay\0')) not in (['okay'],['ok'])):
+        raise ValueError('unreviewed SoC bus translation')
+    children={}
+    for path,p in nodes.items():
+        if not path.startswith('/soc/') or path.count('/')!=2 or 'reg' not in p:
+            continue
+        if strings(p.get('status',b'okay\0')) not in (['okay'],['ok']):
+            continue
+        children[path]=(p,ranges(p['reg']))
     results={}
     for compatible,base in PROVIDERS.items():
         matches=[(path,p,r) for path,(p,r) in active.items() if compatible in strings(p.get('compatible',b''))]
@@ -83,10 +98,19 @@ def audit(blob):
             intersections=sorted({(max(a,b),min(a+n,b+m)) for a,n in rs for b,m in rr if max(a,b)<min(a+n,b+m)})
             if intersections: shared.append({'node':other,'compatible':strings(q.get('compatible',b'')),
                 'ranges':[{'start':hex(a),'end_exclusive':hex(b)} for a,b in intersections]})
+        nested=[]
+        for other,(q,rr) in children.items():
+            intersections=sorted({(max(a,b),min(a+n,b+m)) for a,n in rs for b,m in rr if max(a,b)<min(a+n,b+m)})
+            if intersections:
+                nested.append({'node':other,'compatible':strings(q.get('compatible',b'')),
+                    'ranges':[{'start':hex(a),'end_exclusive':hex(b)} for a,b in intersections]})
         results[path]={'compatible':compatible,'register_windows':[{'base':hex(a),'size':hex(n)} for a,n in rs],
-                       'shared_root_windows':shared,'ownership_verified':False}
+                       'shared_root_windows':shared,'shared_soc_windows':nested,'ownership_verified':False}
     clear=sorted(k for k,v in results.items() if not v['shared_root_windows'])
-    return {'scope':'enabled root-level reg properties only; child bus translations not audited',
+    clear_all=sorted(k for k,v in results.items() if not v['shared_root_windows'] and not v['shared_soc_windows'])
+    return {'scope':'enabled root and direct children of identity-mapped /soc; other bus translations not audited',
+            'no_root_or_soc_overlap':clear_all,
+            'shared_root_or_soc_count':len(results)-len(clear_all),
             'provider_count':len(results),'no_root_overlap':clear,'shared_root_windows_count':len(results)-len(clear),
             'providers':results,'hardware_verified':False,'registration_allowed':False,
             'note':'A shared range is not itself a bug; verify shared syscon, locking and driver ownership before binding.'}
