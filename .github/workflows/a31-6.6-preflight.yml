@@ -89,12 +89,18 @@ jobs:
 
       - name: Materialize pinned S2MU106 donor subset
         run: |
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/physwizz/A145r.git source-bundle/a145r-s2mu106
-          git -C source-bundle/a145r-s2mu106 sparse-checkout set \
+          donor=source-bundle/a145r-s2mu106
+          revision=652449d2c4e9e18ec41a3c4277ab8b2230534878
+          git init "$donor"
+          git -C "$donor" remote add origin https://github.com/physwizz/A145r.git
+          git -C "$donor" sparse-checkout init --cone
+          git -C "$donor" sparse-checkout set \
             kernel/kernel_device_modules-6.6/drivers/misc/mediatek/ssdev_in_mtk \
             kernel/kernel_device_modules-6.6/include/linux/ssdev_in_mtk \
             kernel/kernel_device_modules-6.6/kernel/kleaf
-          test "$(git -C source-bundle/a145r-s2mu106 rev-parse HEAD)" = "652449d2c4e9e18ec41a3c4277ab8b2230534878"
+          git -C "$donor" fetch --no-tags --depth 1 --filter=blob:none origin "$revision"
+          git -C "$donor" checkout --detach FETCH_HEAD
+          test "$(git -C "$donor" rev-parse HEAD)" = "$revision"
 
       - name: Generate A31 6.6 port inventory
         run: |
