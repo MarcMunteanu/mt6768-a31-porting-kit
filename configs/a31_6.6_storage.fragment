@@ -1,0 +1,1 @@
+# A31 MT6768 storage-controller gate. Board wiring follows in a separate DT step.\n# Built-in is required for the first root-filesystem boot path.\nCONFIG_MMC_MTK=y\n

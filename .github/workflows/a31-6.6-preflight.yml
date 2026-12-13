@@ -25,6 +25,7 @@ on:
       - patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch
       - configs/a31_6.6_ebpf.fragment
       - configs/a31_6.6_boot.fragment
+      - configs/a31_6.6_storage.fragment
       - configs/a31_6.6_s2mu106_mfd.fragment
       - sources/a31-6.6.lock.json
       - sources/a31-6.6-dts-foundations.json
@@ -531,7 +532,8 @@ jobs:
           "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" \
             "$kernel/.config" \
             "$GITHUB_WORKSPACE/configs/a31_6.6_ebpf.fragment" \
-            "$GITHUB_WORKSPACE/configs/a31_6.6_boot.fragment"
+            "$GITHUB_WORKSPACE/configs/a31_6.6_boot.fragment" \
+            "$GITHUB_WORKSPACE/configs/a31_6.6_storage.fragment"
           # PM wake locks are required by the staged Samsung module probe. They
           # are an integration-test setting, not a final A31 GKI ABI claim.
           "$kernel/scripts/config" --file "$kernel/.config" \
@@ -546,6 +548,11 @@ jobs:
             --requirements configs/a31_6.6_boot.fragment \
             --out reports/a31-6.6-built-boot-config.json
           cat reports/a31-6.6-built-boot-config.json >> "$GITHUB_STEP_SUMMARY"
+          python3 tools/a31_66_boot_config.py \
+            --config "$kernel/.config" \
+            --requirements configs/a31_6.6_storage.fragment \
+            --out reports/a31-6.6-built-storage-config.json
+          cat reports/a31-6.6-built-storage-config.json >> "$GITHUB_STEP_SUMMARY"
           grep -qx 'CONFIG_PM_WAKELOCKS=y' "$kernel/.config"
           cp "$kernel/.config" reports/a31-gki-integration.config
 
