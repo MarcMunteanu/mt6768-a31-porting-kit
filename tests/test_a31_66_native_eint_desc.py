@@ -11,7 +11,12 @@ class TestDescriptor(unittest.TestCase):
         MTK_PIN(1, "GPIO1", MTK_EINT_FUNCTION(NO_EINT_SUPPORT, NO_EINT_SUPPORT), DRV_GRP4),
         };"""
         self.assertEqual(pin_map(source), {0:(0,0),1:None})
-        for bad in (source.replace("GPIO1","GPIO2"), source.replace("MTK_EINT_FUNCTION(0, 0)","OTHER(0,0)")):
+        self.assertEqual(pin_map(source.replace("        };", "};")), {0:(0,0),1:None})
+        self.assertEqual(pin_map(source.replace("        };", "\t};")), {0:(0,0),1:None})
+        for bad in (source.replace("GPIO1","GPIO2"),
+                    source.replace("MTK_EINT_FUNCTION(0, 0)","OTHER(0,0)"),
+                    source.replace("};", ""),
+                    source + "\n" + source):
             with self.assertRaises(ValueError):
                 pin_map(bad)
 

@@ -18,7 +18,10 @@ BASE_C_PIN = "8a0243299c2dd7d8c4e12dc40595d50d9652f9e6e5c7db11035d18cac9f40e46"
 
 
 def pin_map(source):
-    body, = re.findall(r'mtk_pins_mt6768\[\]\s*=\s*\{(.*?)\n\};', source, re.S)
+    bodies = re.findall(r'\bmtk_pins_mt6768\[\]\s*=\s*\{(.*?)\n[ \t]*\};', source, re.S)
+    if len(bodies) != 1:
+        raise ValueError("missing or ambiguous MT6768 pin descriptor")
+    body = bodies[0]
     rows = re.findall(r'MTK_PIN\(\s*(\d+),\s*"([^"]+)",\s*MTK_EINT_FUNCTION\(([^,]+),\s*([^)]+)\)', body)
     if not rows or len(rows) != len(re.findall(r'\bMTK_PIN\(', body)):
         raise ValueError("incomplete pin inventory")
