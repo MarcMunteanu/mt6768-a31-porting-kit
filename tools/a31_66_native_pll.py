@@ -28,7 +28,7 @@ def generate(raw):
              "#include <linux/clk-provider.h>", "#include <linux/module.h>",
              '#include "clk-pll.h"',
              "#include <dt-bindings/clock/mt6768-clk.h>",
-             "#define MHZ (1000UL * 1000UL)", block]
+             '#include "clk-mtk.h"', block]
     lines += [f"static_assert({i} >= 0 && {i} < CLK_APMIXED_NR_CLK);" for i in ids]
     lines += ["static void __maybe_unused check_ids(int id) { switch (id) {"] + [f"case {i}:" for i in ids] + ["break; }}"]
     lines.append("""
