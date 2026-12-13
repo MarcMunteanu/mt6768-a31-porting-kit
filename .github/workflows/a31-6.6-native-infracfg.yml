@@ -8,6 +8,7 @@ on:
       - tools/a31_66_native_top_fixed.py
       - tools/a31_66_native_top_mux.py
       - tools/a31_66_native_pll.py
+      - tools/a31_66_native_other_gates.py
       - tests/test_a31_66_native_top_fixed.py
       - .github/workflows/a31-6.6-native-infracfg.yml
 permissions:
@@ -59,7 +60,9 @@ jobs:
           cp probe/a31-top-mux.c reports/
           python3 tools/a31_66_native_pll.py "$donor" probe/a31-pll.c
           cp probe/a31-pll.c reports/
-          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o\n' > probe/Makefile
+          python3 tools/a31_66_native_other_gates.py "$donor" probe/a31-other-gates.c
+          cp probe/a31-other-gates.c reports/
+          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o\n' > probe/Makefile
       - name: Compile against native kernel clock headers only
         run: |
           set -o pipefail
@@ -95,7 +98,14 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/pll-elf.txt
           llvm-nm --undefined-only probe/a31-pll.o > reports/pll-unresolved.txt
           cp probe/a31-pll.o reports/
-          sha256sum reports/a31-infracfg.* reports/a31-top-fixed.* reports/a31-top-mux.* reports/a31-pll.* > reports/SHA256SUMS
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel-6.6/drivers/clk/mediatek -I$PWD/probe/include" \
+            a31-other-gates.o 2>&1 | tee reports/other-gates-compile.log
+          llvm-readelf -h probe/a31-other-gates.o | tee reports/other-gates-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/other-gates-elf.txt
+          llvm-nm --undefined-only probe/a31-other-gates.o > reports/other-gates-unresolved.txt
+          cp probe/a31-other-gates.o reports/
+          sha256sum reports/a31-infracfg.* reports/a31-top-fixed.* reports/a31-top-mux.* reports/a31-pll.* reports/a31-other-gates.* > reports/SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
