@@ -19,6 +19,10 @@ BOOT_MAGIC = b"ANDROID!"
 DT_TABLE_MAGIC = 0xD7B7AB1E
 AVB_FOOTER_MAGIC = b"AVBf"
 SAMSUNG_MARKER = b"SEANDROIDENFORCE"
+A31_RAMDISK_IDENTITIES = (
+    b"ro.product.bootimage.device=a31\n",
+    b"ro.product.bootimage.model=SM-A315F\n",
+)
 
 
 def align(value, page):
@@ -103,6 +107,20 @@ def build(stock, image, dtb, partition_size=None):
     ramdisk = stock[ro:ro + info["ramdisk_size"]]
     if not ramdisk.startswith(b"\x1f\x8b"):
         raise ValueError("stock A31 ramdisk is not gzip-compressed")
+    try:
+        ramdisk_uncompressed = gzip.decompress(ramdisk)
+    except (OSError, EOFError) as error:
+        raise ValueError("stock A31 ramdisk gzip stream is invalid") from error
+    missing_identities = [
+        identity.rstrip(b"\n").decode("ascii")
+        for identity in A31_RAMDISK_IDENTITIES
+        if identity not in ramdisk_uncompressed
+    ]
+    if missing_identities:
+        raise ValueError(
+            "stock ramdisk is not the audited SM-A315F/a31 image: missing "
+            + ", ".join(missing_identities)
+        )
     second = b""
     recovery_dtbo = b""
     dt_table = build_dt_table(dtb, page)
@@ -137,6 +155,7 @@ def build(stock, image, dtb, partition_size=None):
         "partition_size": partition_size,
         "stock_boot_sha256": hashlib.sha256(stock).hexdigest(),
         "stock_ramdisk_sha256": hashlib.sha256(ramdisk).hexdigest(),
+        "stock_ramdisk_identity": "SM-A315F/a31",
         "replacement_image_sha256": hashlib.sha256(image).hexdigest(),
         "compressed_kernel_sha256": hashlib.sha256(kernel).hexdigest(),
         "compressed_kernel_size": len(kernel),

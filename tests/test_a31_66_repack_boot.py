@@ -17,7 +17,12 @@ class A31BootRepackTest(unittest.TestCase):
     def fixture(self):
         page = 2048
         kernel = gz(b"old kernel")
-        ramdisk = gz(b"070701 synthetic ramdisk")
+        ramdisk_payload = (
+            b"070701 synthetic ramdisk\n"
+            b"ro.product.bootimage.device=a31\n"
+            b"ro.product.bootimage.model=SM-A315F\n"
+        )
+        ramdisk = gz(ramdisk_payload)
         header = bytearray(page)
         header[:8] = b"ANDROID!"
         struct.pack_into("<I", header, 8, len(kernel))
@@ -51,6 +56,23 @@ class A31BootRepackTest(unittest.TestCase):
         image[56:60] = b"ARMd"
         with self.assertRaisesRegex(ValueError, "unexpected A31 board"):
             build(bytes(stock), bytes(image), b"\xd0\x0d\xfe\xed" + bytes(124))
+
+    def test_rejects_wrong_ramdisk_identity(self):
+        stock, _ = self.fixture()
+        info = parse_boot_v2(stock)
+        wrong_ramdisk = gz(
+            b"ro.product.bootimage.device=a41\n"
+            b"ro.product.bootimage.model=SM-A415F\n"
+        )
+        header = bytearray(stock[:info["page_size"]])
+        struct.pack_into("<I", header, 16, len(wrong_ramdisk))
+        rebuilt = header + stock[info["kernel_offset"]:info["ramdisk_offset"]]
+        rebuilt += wrong_ramdisk
+        rebuilt = bytes(rebuilt).ljust(33554432, b"\0")
+        image = bytearray(4096)
+        image[56:60] = b"ARMd"
+        with self.assertRaisesRegex(ValueError, "not the audited SM-A315F/a31"):
+            build(rebuilt, bytes(image), b"\xd0\x0d\xfe\xed" + bytes(124))
 
 
 if __name__ == "__main__":
