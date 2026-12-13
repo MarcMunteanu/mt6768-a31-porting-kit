@@ -10,6 +10,12 @@ class BootConfigTest(unittest.TestCase):
         self.assertEqual("pass", result["status"])
         self.assertFalse(result["boundaries"]["physical_boot_verified"])
 
+    def test_pstore_console_and_pmsg_are_audited(self):
+        requirements = "CONFIG_PSTORE=y\nCONFIG_PSTORE_RAM=y\nCONFIG_PSTORE_CONSOLE=y\nCONFIG_PSTORE_PMSG=y\n"
+        result = audit(requirements, requirements)
+        self.assertEqual("y", result["groups"]["diagnostics"]["CONFIG_PSTORE_CONSOLE"])
+        self.assertEqual("y", result["groups"]["diagnostics"]["CONFIG_PSTORE_PMSG"])
+
     def test_missing_or_module_setting_fails(self):
         result = audit(
             "CONFIG_EXT4_FS=y\nCONFIG_DM_VERITY=m\n",

@@ -43,7 +43,10 @@ def audit(config_text, requirement_text):
             "CONFIG_FS_ENCRYPTION_INLINE_CRYPT", "CONFIG_BLK_INLINE_ENCRYPTION",
         ],
         "storage": ["CONFIG_MMC", "CONFIG_MMC_BLOCK"],
-        "diagnostics": ["CONFIG_PSTORE", "CONFIG_PSTORE_RAM"],
+        "diagnostics": [
+            "CONFIG_PSTORE", "CONFIG_PSTORE_RAM",
+            "CONFIG_PSTORE_CONSOLE", "CONFIG_PSTORE_PMSG",
+        ],
         "android": [
             "CONFIG_ANDROID_BINDER_IPC", "CONFIG_ANDROID_BINDERFS",
             "CONFIG_CGROUPS", "CONFIG_SECCOMP", "CONFIG_SECURITY_SELINUX",
