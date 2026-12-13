@@ -8,15 +8,17 @@ class FakeFdt:
         self.missing_clock = missing_clock
         self.nodes = {
             "/": ["intc", "clock", "pinctrl", "regulator", "mmc@11230000"],
-            "/intc": [], "/clock": [], "/pinctrl": [], "/regulator": [],
+            "/intc": [], "/clock": [],
+            "/pinctrl": ["mmc-state"], "/pinctrl/mmc-state": [],
+            "/regulator": ["vemc"], "/regulator/vemc": [],
             "/mmc@11230000": [],
         }
         self.cell_props = {
             ("/intc", "phandle"): [1],
             ("/clock", "phandle"): [2],
             ("/clock", "#clock-cells"): [1],
-            ("/pinctrl", "phandle"): [3],
-            ("/regulator", "phandle"): [4],
+            ("/pinctrl/mmc-state", "phandle"): [3],
+            ("/regulator/vemc", "phandle"): [4],
             ("/mmc@11230000", "clocks"): [99 if missing_clock else 2, 7],
             ("/mmc@11230000", "pinctrl-0"): [3],
             ("/mmc@11230000", "vmmc-supply"): [4],

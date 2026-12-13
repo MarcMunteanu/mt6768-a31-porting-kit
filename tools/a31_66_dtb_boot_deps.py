@@ -83,15 +83,33 @@ def provider_record(fdt: Fdt, providers: dict[int, str], phandle: int) -> dict:
     path = providers.get(phandle)
     if path is None:
         return {"phandle": phandle, "path": None, "valid": False, "reason": "missing"}
-    status = optional_strings(fdt, path, "status")
-    compatible = optional_strings(fdt, path, "compatible")
-    enabled = not status or status == ["okay"] or status == ["ok"]
+    lineage = []
+    current = path
+    while True:
+        lineage.append(current)
+        if current == "/":
+            break
+        current = current.rsplit("/", 1)[0] or "/"
+    disabled_at = []
+    compatible = []
+    compatible_owner = None
+    for candidate in lineage:
+        status = optional_strings(fdt, candidate, "status")
+        if status and status not in (["okay"], ["ok"]):
+            disabled_at.append(candidate)
+        if not compatible:
+            compatible = optional_strings(fdt, candidate, "compatible")
+            if compatible:
+                compatible_owner = candidate
+    enabled = not disabled_at
     valid = enabled and bool(compatible)
     return {
         "phandle": phandle,
         "path": path,
-        "status": status[0] if status else "okay (implicit)",
+        "status": "okay (implicit through ancestry)" if enabled else "disabled",
         "compatible": compatible,
+        "compatible_owner": compatible_owner,
+        "disabled_at": disabled_at,
         "valid": valid,
         "reason": "ok" if valid else "disabled-or-no-compatible",
     }
