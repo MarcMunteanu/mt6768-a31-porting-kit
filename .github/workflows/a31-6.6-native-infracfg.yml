@@ -170,6 +170,21 @@ jobs:
           cp tools/a31_native_clock/mm_rdma_guard.h probe/
           cp probe/mm_rdma_guard.h reports/
           cp probe/a31-mm-switch.c probe/mm_switch.h reports/
+          python3 - "$donor" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          donor = Path(sys.argv[1]).read_text()
+          native = Path("probe/a31-mm-switch.c").read_text()
+          def parents(source, name):
+              match, = re.findall(r'static const char \* const ' + name + r'\[\] = \{([^{}]*)\};', source)
+              return re.findall(r'"([^"]+)"', match)
+          assert parents(donor, "mm_parents") == parents(native, "a31_mm_parents")
+          assert len(parents(native, "a31_mm_parents")) == 8
+          assert re.search(r'\bstatic const struct clk_ops a31_mm_ccf_ops\b', native)
+          for token in ("clk_hw_register(dev, &m->hw)", "clk_hw_unregister(&m->hw)", "m->snapshot(m->snapshot_data, &rdma)"):
+              assert token in native
+          PY
           PYTHONPATH=tools python3 - "$donor" <<'PY'
           from pathlib import Path
           import sys
@@ -297,6 +312,10 @@ jobs:
           grep -q ' a31_mm_fixture_guarded_set_parent$' reports/mm-switch-defined.txt
           grep -q ' a31_mm_fixture_mmio_set_parent$' reports/mm-switch-defined.txt
           if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
+          grep -q ' a31_mm_ccf_register_fixture$' reports/mm-switch-defined.txt
+          grep -q ' a31_mm_ccf_unregister_fixture$' reports/mm-switch-defined.txt
+          grep -q ' clk_hw_register$' reports/mm-switch-unresolved.txt
+          grep -q ' clk_hw_unregister$' reports/mm-switch-unresolved.txt
           cp probe/a31-mm-switch.o reports/
           (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h mm_rdma_mmio.h > SHA256SUMS)
       - uses: actions/upload-artifact@v4
