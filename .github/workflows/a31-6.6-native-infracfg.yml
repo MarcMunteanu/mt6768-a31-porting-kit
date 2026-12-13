@@ -5,6 +5,7 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - tools/a31_66_native_infracfg.py
+      - tools/a31_66_native_top_fixed.py
       - .github/workflows/a31-6.6-native-infracfg.yml
 permissions:
   contents: read
@@ -46,7 +47,9 @@ jobs:
           rm probe/invalid-source.c
           cp kernel-modules-6.6/include/dt-bindings/clock/mt6768-clk.h probe/include/dt-bindings/clock/
           cp probe/a31-infracfg.c reports/
-          printf 'obj-m := a31-infracfg.o\n' > probe/Makefile
+          python3 tools/a31_66_native_top_fixed.py "$donor" probe/a31-top-fixed.c
+          cp probe/a31-top-fixed.c reports/
+          printf 'obj-m := a31-infracfg.o a31-top-fixed.o\n' > probe/Makefile
       - name: Compile against native kernel clock headers only
         run: |
           set -o pipefail
@@ -61,7 +64,14 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/elf.txt
           llvm-nm --undefined-only probe/a31-infracfg.o > reports/unresolved.txt
           cp probe/a31-infracfg.o reports/
-          sha256sum reports/a31-infracfg.* > reports/SHA256SUMS
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel-6.6/drivers/clk/mediatek -I$PWD/probe/include" \
+            a31-top-fixed.o 2>&1 | tee reports/top-fixed-compile.log
+          llvm-readelf -h probe/a31-top-fixed.o | tee reports/top-fixed-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/top-fixed-elf.txt
+          llvm-nm --undefined-only probe/a31-top-fixed.o > reports/top-fixed-unresolved.txt
+          cp probe/a31-top-fixed.o reports/
+          sha256sum reports/a31-infracfg.* reports/a31-top-fixed.* > reports/SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
