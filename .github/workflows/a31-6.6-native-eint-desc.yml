@@ -165,7 +165,7 @@ jobs:
           llvm-nm --defined-only "kernel/$dir/pinctrl-a31-mt6768-candidate.o" > reports/full/candidate-defined.txt
           grep -Eq '[[:space:]]a31_native_pinctrl_driver$' reports/full/candidate-defined.txt
           ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/full/candidate-defined.txt
-          python3 -c 'from pathlib import Path; p=Path("kernel/arch/arm64/boot/Image"); assert p.read_bytes()[56:60] == b"ARM\\x64"'
+          python3 -c 'from pathlib import Path; p=Path("kernel/arch/arm64/boot/Image"); assert p.read_bytes()[56:60] == bytes.fromhex("41524d64")'
           cp kernel/arch/arm64/boot/Image kernel/System.map reports/full/
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/full/kernel.release
           sha256sum kernel/vmlinux > reports/full/vmlinux.sha256
