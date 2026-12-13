@@ -2,6 +2,7 @@
 """Check A31 early-log fixed reservations against the resolved DTB."""
 import argparse
 import json
+import struct
 import subprocess
 from itertools import combinations
 from pathlib import Path
@@ -49,6 +50,36 @@ def conflicts(regions, targets=TARGETS):
     return result
 
 
+def header_reservations(blob):
+    if len(blob) < 40:
+        raise ValueError("truncated FDT header")
+    magic, total, structure, strings, reserve, version, *_ = struct.unpack_from(">10I", blob)
+    if magic != 0xd00dfeed or total > len(blob) or total < 40 or version < 17:
+        raise ValueError("unsupported or truncated FDT")
+    end = min(structure, strings, total)
+    if reserve < 40 or reserve % 8 or reserve >= end:
+        raise ValueError("invalid FDT reservation offset")
+    result = []
+    while reserve + 16 <= end:
+        address, size = struct.unpack_from(">QQ", blob, reserve)
+        reserve += 16
+        if address == 0 and size == 0:
+            return result
+        if size == 0 or address + size > 1 << 64:
+            raise ValueError("invalid FDT header reservation range")
+        result.append({"node": "fdt-header-reservation-" + str(len(result)),
+                       "start": address, "end": address + size})
+    raise ValueError("unterminated FDT reservation table")
+
+
+def header_conflicts(regions, header):
+    # An identical duplicated reservation describes the same range. Treat it
+    # as evidence, not a conflict; report partial overlap for review.
+    return [{"first": a, "second": b} for a in regions if a["node"] in TARGETS
+            for b in header if (a["start"], a["end"]) != (b["start"], b["end"])
+            and max(a["start"], b["start"]) < min(a["end"], b["end"])]
+
+
 def audit(dtb):
     def query(*args):
         return subprocess.check_output(["fdtget", *map(str, args)], text=True).split()
@@ -69,13 +100,14 @@ def audit(dtb):
         for start, end in decode_reg(cells(node, "reg"), ac, sc):
             regions.append({"node": name, "start": start, "end": end})
     missing = sorted(TARGETS - {r["node"] for r in regions})
-    overlap = conflicts(regions)
+    header = header_reservations(dtb.read_bytes())
+    overlap = conflicts(regions) + header_conflicts(regions, header)
     return {
         "schema": 1, "dtb": str(dtb), "address_cells": ac, "size_cells": sc,
-        "fixed_regions": regions, "dynamic_or_no_reg": dynamic, "disabled": disabled,
+        "fixed_regions": regions, "header_reservations": header, "dynamic_or_no_reg": dynamic, "disabled": disabled,
         "missing_targets": missing, "overlaps": overlap,
         "ready": not missing and not overlap,
-        "boundary": "Static DT sibling ranges only; excludes dynamic allocations, FDT header reservations and runtime memory validation.",
+        "boundary": "Static DT sibling and header reservation ranges only; excludes dynamic allocations and runtime memory validation.",
     }
 
 

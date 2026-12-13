@@ -1,5 +1,6 @@
 import importlib.util
 import unittest
+import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,3 +32,22 @@ class A31ReservedMemoryTests(unittest.TestCase):
         self.assertEqual(MODULE.conflicts([a, b]), [])
         self.assertEqual(MODULE.conflicts([a, b, c]), [{"first": a, "second": c}])
         self.assertEqual(MODULE.conflicts([b, c]), [])
+
+    def test_header_reservation_ranges(self):
+        entries = struct.pack(">QQQQ", 0x1000, 0x2000, 0, 0)
+        blob = struct.pack(">10I", 0xd00dfeed, 72, 72, 72, 40, 17, 16, 0, 0, 0) + entries
+        self.assertEqual(MODULE.header_reservations(blob), [
+            {"node": "fdt-header-reservation-0", "start": 0x1000, "end": 0x3000}])
+
+    def test_unterminated_header_reservations_rejected(self):
+        blob = struct.pack(">10I", 0xd00dfeed, 56, 56, 56, 40, 17, 16, 0, 0, 0) + struct.pack(">QQ", 1, 2)
+        with self.assertRaisesRegex(ValueError, "unterminated"):
+            MODULE.header_reservations(blob)
+
+    def test_partial_header_overlap_detected(self):
+        target = {"node": "ramoops@4d010000", "start": 10, "end": 20}
+        duplicate = {"node": "header", "start": 10, "end": 20}
+        partial = {"node": "header", "start": 15, "end": 25}
+        self.assertEqual(MODULE.header_conflicts([target], [duplicate]), [])
+        self.assertEqual(MODULE.header_conflicts([target], [partial]),
+                         [{"first": target, "second": partial}])
