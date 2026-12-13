@@ -9,6 +9,7 @@ on:
       - tools/a31_66_native_pinctrl.py
       - tools/a31_66_native_pwrap.py
       - tools/a31_66_native_mmc.py
+      - tools/a31_66_native_regulator.py
 permissions:
   contents: read
 jobs:
@@ -237,6 +238,44 @@ jobs:
             grep -Eq 'Machine:.*AArch64' reports/candidate-elf.txt
             llvm-nm --undefined-only reports/candidate.o > reports/candidate-unresolved.txt
             printf '%s\n' '{"scope":"native MMC MT6768 timing compile fixture","physical_storage_verified":false,"flashable":false}' > reports/mmc-scope.json
+            exit 0
+          fi
+          if [ "$DOMAIN" = regulator ]; then
+            curl --fail --location --retry 3 \
+              https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5/drivers/regulator/mt6358-regulator.c \
+              -o reports/contracts/stock-regulator.c
+            test "$(git hash-object reports/contracts/stock-regulator.c)" = e1deacbc7665864110639bba957e75665c8f37f6
+            python3 tools/a31_66_native_regulator.py reports/contracts probe/candidate.c reports/regulator-contract.json
+            PYTHONPATH=tools python3 - <<'PY'
+          from pathlib import Path
+          from a31_66_native_regulator import generate, ranges
+          p = Path("reports/contracts")
+          args = [(p / x).read_bytes() for x in ("native.c", "donor.c", "native-registers.h", "donor-registers.h", "native-mfd-core.c")]
+          source, report = generate(*args)
+          assert source == Path("probe/candidate.c").read_text()
+          assert report["vmc_selector_count"] == 33
+          assert report["vmc_ranges"] == ranges((p / "stock-regulator.c").read_text(), "mt_volt_range5")
+          anchor = "static const struct mt6358_regulator_info mt6366_regulators[] = {"
+          assert source.split(anchor)[1] == args[0].decode().split(anchor)[1]
+          for i in range(5):
+              changed = args.copy()
+              changed[i] += b"\n"
+              try:
+                  generate(*changed)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError("unreviewed source accepted")
+          print("PASS: 33 stock VMC selectors, nine register offsets, five pin rejections, unchanged MT6366")
+          PY
+            cp probe/candidate.c reports/a31-regulator-native.c
+            cp probe/candidate.c "$kernel/drivers/regulator/mt6358-regulator.c"
+            make -C "$kernel" ARCH=arm64 LLVM=1 -j2 "$NATIVE_OBJECT" \
+              2>&1 | tee reports/candidate-build.log
+            cp "$kernel/$NATIVE_OBJECT" reports/candidate.o
+            llvm-readelf -h reports/candidate.o | tee reports/candidate-elf.txt
+            grep -Eq 'Machine:.*AArch64' reports/candidate-elf.txt
+            llvm-nm --undefined-only reports/candidate.o > reports/candidate-unresolved.txt
             exit 0
           fi
           printf 'obj-m := candidate.o\n' > probe/Makefile
