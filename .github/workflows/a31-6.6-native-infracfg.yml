@@ -294,29 +294,11 @@ jobs:
           llvm-nm --undefined-only probe/a31-mm-switch.o > reports/mm-switch-unresolved.txt
           llvm-nm --defined-only probe/a31-mm-switch.o > reports/mm-switch-defined.txt
           grep -q ' a31_mm_fixture_set_parent$' reports/mm-switch-defined.txt
-          grep -q ' a31_mm_fixture_guarded_set_parent
+          grep -q ' a31_mm_fixture_guarded_set_parent$' reports/mm-switch-defined.txt
+          grep -q ' a31_mm_fixture_mmio_set_parent$' reports/mm-switch-defined.txt
           if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
           cp probe/a31-mm-switch.o reports/
           (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h mm_rdma_mmio.h > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-native-infracfg-probe
-          path: reports/
- reports/mm-switch-defined.txt
-          grep -q ' a31_mm_fixture_mmio_set_parent
-          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
-          cp probe/a31-mm-switch.o reports/
-          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h > SHA256SUMS) > reports/SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-native-infracfg-probe
-          path: reports/
- reports/mm-switch-defined.txt
-          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
-          cp probe/a31-mm-switch.o reports/
-          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h > SHA256SUMS) > reports/SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
