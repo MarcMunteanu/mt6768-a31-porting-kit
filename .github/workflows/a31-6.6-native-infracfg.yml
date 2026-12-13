@@ -11,6 +11,7 @@ on:
       - tools/a31_66_native_other_gates.py
       - tools/a31_66_native_gate_provider.py
       - tools/a31_66_native_top_transaction.py
+      - tools/a31_66_native_top_complete.py
       - tools/a31_66_native_apmixed_transaction.py
       - tools/a31_66_native_peri_transaction.py
       - 'tools/a31_native_clock/**'
@@ -170,6 +171,35 @@ jobs:
           cp tools/a31_native_clock/mm_rdma_guard.h probe/
           cp probe/mm_rdma_guard.h reports/
           cp probe/a31-mm-switch.c probe/mm_switch.h reports/
+          python3 tools/a31_66_native_top_complete.py probe probe/a31-top-complete.c
+          cp probe/a31-top-complete.c reports/
+          PYTHONPATH=tools python3 - <<'PY'
+          import re
+          import shutil
+          import tempfile
+          from pathlib import Path
+          from a31_66_native_top_complete import generate
+          s = Path("probe")
+          out = generate(s)
+          ids = re.search(r'static const unsigned int top_fixture_ids\[\] = \{(.*?)\n\};', out, re.S)[1]
+          assert len(set(re.findall(r'CLK_TOP_\w+', ids))) == 131
+          assert out.index('data->hws[CLK_TOP_MM_SEL] = &mm->hw;') < out.index('ret = a31_mux_register(dev, dev->of_node, lock, data);')
+          assert out.count('a31_mm_ccf_unregister_fixture(mm);') == 2
+          for old, new in [('case CLK_TOP_MM_SEL:', 'case CLK_TOP_AXI_SEL:'),
+                           ('undo_fixed:\n    a31_top_fixed_unregister(data);', 'undo_fixed:\n    return 0;'),
+                           ('static const unsigned int top_fixture_ids[] = {', 'static const unsigned int top_fixture_ids[] = {\nCLK_TOP_MM_SEL,')]:
+              with tempfile.TemporaryDirectory() as d:
+                  p = Path(d)
+                  shutil.copy(s / 'a31-mm-switch.c', p)
+                  (p / 'a31-top-transaction.c').write_text((s / 'a31-top-transaction.c').read_text().replace(old, new, 1))
+                  try:
+                      generate(p)
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError(old)
+          print("PASS: 131 slots, MM registration and rollback order, 3 negative cases")
+          PY
           python3 - "$donor" <<'PY'
           import re
           import sys
@@ -207,7 +237,7 @@ jobs:
           sed -i 's/GATE_MTK_FLAGS(CLK_APMIXED_SSUSB26M,/GATE_MTK_FLAGS(CLK_APMIXED_ARMPLL,/' collision-test/a31-other-gates.c
           if python3 tools/a31_66_native_apmixed_transaction.py collision-test collision-test/rejected.c; then exit 1; fi
           test ! -e collision-test/rejected.c
-          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o a31-audio.o a31-gate-provider.o a31-top-transaction.o a31-apmixed-transaction.o a31-peri-transaction.o a31-mm-switch.o\n' > probe/Makefile
+          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o a31-audio.o a31-gate-provider.o a31-top-transaction.o a31-apmixed-transaction.o a31-peri-transaction.o a31-mm-switch.o a31-top-complete.o\n' > probe/Makefile
       - name: Compile against native kernel clock headers only
         run: |
           set -o pipefail
@@ -317,7 +347,18 @@ jobs:
           grep -q ' clk_hw_register$' reports/mm-switch-unresolved.txt
           grep -q ' clk_hw_unregister$' reports/mm-switch-unresolved.txt
           cp probe/a31-mm-switch.o reports/
-          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h mm_rdma_mmio.h > SHA256SUMS)
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel-6.6/drivers/clk/mediatek -I$PWD/probe/include" \
+            a31-top-complete.o 2>&1 | tee reports/top-complete-compile.log
+          llvm-readelf -h probe/a31-top-complete.o | tee reports/top-complete-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/top-complete-elf.txt
+          llvm-nm --defined-only probe/a31-top-complete.o > reports/top-complete-defined.txt
+          llvm-nm --undefined-only probe/a31-top-complete.o > reports/top-complete-unresolved.txt
+          grep -q ' a31_top_complete_prepare$' reports/top-complete-defined.txt
+          grep -q ' a31_top_complete_cleanup$' reports/top-complete-defined.txt
+          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/top-complete-defined.txt reports/top-complete-unresolved.txt; then exit 1; fi
+          cp probe/a31-top-complete.o reports/
+          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* a31-top-complete.* mm_switch.h mm_rdma_guard.h mm_rdma_mmio.h > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
