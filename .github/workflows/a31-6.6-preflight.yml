@@ -884,9 +884,13 @@ jobs:
           cp reports/mt6768-a31-storage-composed.dtb "$bundle/dt/"
           cp reports/a31-early-log-memory.dtbo "$bundle/dt/"
           cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"
+          # Preserve the exact MFD/MUIC set already linked and load-order tested.
+          # The earlier standalone core probe has different IRQ compile flags.
           cp reports/s2mu106-muic-paired/*.ko "$bundle/modules/"
-          cp reports/mod-s2mu106-core.ko reports/s2mu106_fuelgauge.ko \
-            "$bundle/modules/"
+          cp reports/s2mu106_fuelgauge.ko "$bundle/modules/"
+          for paired in reports/s2mu106-muic-paired/*.ko; do
+            cmp "$paired" "$bundle/modules/${paired##*/}"
+          done
 
           test "$(od -An -tx1 -j 56 -N 4 "$bundle/Image" | tr -d ' \n')" = 41524d64
           test "$(od -An -tx1 -N 4 "$bundle/dt/mt6768-a31-storage-composed.dtb" | tr -d ' \n')" = d00dfeed
