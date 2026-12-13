@@ -92,13 +92,15 @@ def boot_id(kernel, ramdisk, second, recovery_dtbo, dt_table):
     return digest.digest().ljust(32, b"\0")
 
 
-def build(stock, image, dtb, partition_size=None):
+def build(stock, image, dtb, partition_size=None, layout_profile="stock-partition"):
     info = parse_boot_v2(stock)
     if info["board"] != "SRPSL24A005":
         raise ValueError(f"unexpected A31 board field: {info['board']!r}")
     page = info["page_size"]
+    if layout_profile not in ("stock-partition", "working-unpadded"):
+        raise ValueError(f"unsupported layout profile: {layout_profile}")
     if partition_size is None:
-        partition_size = len(stock)
+        partition_size = 33554432 if layout_profile == "working-unpadded" else len(stock)
     if partition_size != 33554432:
         raise ValueError("expected the A31 32 MiB boot partition image")
 
@@ -138,11 +140,14 @@ def build(stock, image, dtb, partition_size=None):
     for part in (kernel, ramdisk, second, dt_table):
         output.extend(part)
         output.extend(b"\0" * (align(len(output), page) - len(output)))
-    payload_size = len(output) + len(SAMSUNG_MARKER)
-    output.extend(SAMSUNG_MARKER)
+    marker_present = layout_profile == "stock-partition"
+    if marker_present:
+        output.extend(SAMSUNG_MARKER)
+    payload_size = len(output)
     if len(output) > partition_size - 64:
         raise ValueError("rebuilt boot payload does not fit the A31 partition")
-    output.extend(b"\0" * (partition_size - len(output)))
+    if layout_profile == "stock-partition":
+        output.extend(b"\0" * (partition_size - len(output)))
 
     verified = parse_boot_v2(output)
     if verified["kernel_size"] != len(kernel) or verified["dtb_size"] != len(dt_table):
@@ -152,6 +157,7 @@ def build(stock, image, dtb, partition_size=None):
         "board": info["board"],
         "header_version": info["header_version"],
         "page_size": page,
+        "layout_profile": layout_profile,
         "partition_size": partition_size,
         "stock_boot_sha256": hashlib.sha256(stock).hexdigest(),
         "stock_ramdisk_sha256": hashlib.sha256(ramdisk).hexdigest(),
@@ -162,7 +168,9 @@ def build(stock, image, dtb, partition_size=None):
         "replacement_dtb_sha256": hashlib.sha256(dtb).hexdigest(),
         "dt_table_sha256": hashlib.sha256(dt_table).hexdigest(),
         "dt_table_size": len(dt_table),
-        "payload_size_with_samsung_marker": payload_size,
+        "payload_size": payload_size,
+        "samsung_marker_present": marker_present,
+        "output_size": len(output),
         "output_sha256": hashlib.sha256(output).hexdigest(),
         "avb_footer_present": output[-64:-60] == AVB_FOOTER_MAGIC,
         "signed": False,
@@ -174,14 +182,20 @@ def build(stock, image, dtb, partition_size=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stock-boot", required=True, type=Path)
+    parser.add_argument("--stock-boot", "--donor-boot", dest="stock_boot", required=True, type=Path)
+    parser.add_argument(
+        "--layout-profile",
+        choices=("stock-partition", "working-unpadded"),
+        default="stock-partition",
+    )
     parser.add_argument("--image", required=True, type=Path)
     parser.add_argument("--dtb", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args()
     output, report = build(
-        args.stock_boot.read_bytes(), args.image.read_bytes(), args.dtb.read_bytes()
+        args.stock_boot.read_bytes(), args.image.read_bytes(), args.dtb.read_bytes(),
+        layout_profile=args.layout_profile,
     )
     args.out.write_bytes(output)
     args.report.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
