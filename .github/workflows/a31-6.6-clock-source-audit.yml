@@ -1,0 +1,60 @@
+name: A31 MT6768 clock linkage diagnosis
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-clock-source-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch only pinned clock sources and Kbuild metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r url revision < <(python3 -c 'import json; s=next(s for s in json.load(open("sources/a31-6.6.lock.json"))["sources"] if s["name"]=="kernel-modules-6.6"); print(s["url"], s["revision"])')
+          git init clock-source
+          git -C clock-source remote add origin "$url"
+          git -C clock-source sparse-checkout init --cone
+          git -C clock-source sparse-checkout set drivers/clk/mediatek
+          git -C clock-source fetch --no-tags --depth=1 --filter=blob:none origin "$revision"
+          git -C clock-source checkout --detach FETCH_HEAD
+          test "$(git -C clock-source rev-parse HEAD)" = "$revision"
+          mkdir -p clock-evidence
+          printf '%s\n' "$revision" > clock-evidence/source-revision.txt
+          for file in Kconfig Makefile clk-mt6768.c clk-fmeter-mt6768.c; do
+            git -C clock-source show "$revision:drivers/clk/mediatek/$file" > "clock-evidence/$file"
+            test -s "clock-evidence/$file"
+          done
+      - name: Record original license, registration, and Kbuild mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd clock-evidence
+          {
+            echo '=== original config declaration ==='
+            grep -n -A18 -B2 -E '^config COMMON_CLK_MT6768([[:space:]]|$)' Kconfig || true
+            echo '=== object relationships ==='
+            grep -n -E 'COMMON_CLK_MT6768|clk-mt6768|clk-fmeter-mt6768' Makefile || true
+            for file in clk-mt6768.c clk-fmeter-mt6768.c; do
+              echo "=== $file: original license header ==="
+              head -n 30 "$file"
+              echo "=== $file: registration and module metadata ==="
+              grep -n -E 'CLK_OF_DECLARE|OF_DECLARE|MODULE_LICENSE|MODULE_DEVICE_TABLE|MODULE_IMPORT_NS|module_init|module_exit|module_platform_driver|builtin_platform_driver|initcall|platform_driver_register|platform_driver_unregister|EXPORT_SYMBOL|mediatek,(topckgen|infracfg_ao)' "$file" || true
+            done
+          } | tee diagnosis.txt
+          sha256sum Kconfig Makefile clk-mt6768.c clk-fmeter-mt6768.c > SHA256SUMS
+          cat diagnosis.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-mt6768-clock-linkage-evidence
+          path: clock-evidence/
+          if-no-files-found: error
