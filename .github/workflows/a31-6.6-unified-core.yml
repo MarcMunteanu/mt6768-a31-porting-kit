@@ -1,0 +1,113 @@
+name: A31 unified native clock pinctrl EINT kernel
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-unified-core.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-eint-descriptor-NOT-FLASHABLE
+          run-id: 49162640890
+          github-token: ${{ github.token }}
+          path: pins
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-eint-debounce-NOT-FLASHABLE
+          run-id: 49162964321
+          github-token: ${{ github.token }}
+          path: debounce
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-clock-fixed-NOT-FLASHABLE
+          run-id: 49165990430
+          github-token: ${{ github.token }}
+          path: clocks
+      - name: Verify exact inputs and reproduce unified source
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          for artifact in pins debounce clocks; do
+            (cd "$artifact" && sha256sum -c SHA256SUMS)
+          done
+          git init kernel
+          git -C kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C kernel fetch --depth=1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel checkout --detach FETCH_HEAD
+          test "$(git -C kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel apply --check "$PWD/pins/full/a31-pinctrl-kbuild.patch"
+          git -C kernel apply "$PWD/pins/full/a31-pinctrl-kbuild.patch"
+          git -C kernel apply --check "$PWD/debounce/a31-eint-debounce.patch"
+          git -C kernel apply "$PWD/debounce/a31-eint-debounce.patch"
+          cmp kernel/drivers/pinctrl/mediatek/mtk-eint.c debounce/mtk-eint-a31.c
+          dir=drivers/clk/mediatek
+          src="$dir/clk-a31-mt6768-candidate.c"
+          hdr=include/dt-bindings/clock/mt6768-clk.h
+          test ! -e "kernel/$src"
+          cp clocks/link/a31-clock-candidate.c "kernel/$src"
+          if test -e "kernel/$hdr"; then
+            cmp clocks/mt6768-clk.h "kernel/$hdr"
+          else
+            cp clocks/mt6768-clk.h "kernel/$hdr"
+            git -C kernel add -N "$hdr"
+          fi
+          ! grep -F clk-a31-mt6768-candidate.o "kernel/$dir/Makefile"
+          printf '\nobj-$(CONFIG_COMMON_CLK_MEDIATEK) += clk-a31-mt6768-candidate.o\n' >> "kernel/$dir/Makefile"
+          git -C kernel add -N "$src"
+          # Include all newly applied pin files in the reproducible patch.
+          git -C kernel ls-files --others --exclude-standard -z | xargs -0 -r git -C kernel add -N --
+          git -C kernel diff --binary > reports/unified-core.patch
+          test -s reports/unified-core.patch
+          cp pins/full/kernel.config kernel/.config
+          cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' > reports/source-lock.txt
+      - name: Compile all native candidates in one real Image
+        run: |
+          set -euo pipefail
+          aptopts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get "${aptopts[@]}" update
+          sudo apt-get "${aptopts[@]}" install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc cpio rsync lz4 zstd kmod
+          make -C kernel ARCH=arm64 LLVM=1 olddefconfig
+          for config in ARCH_MEDIATEK COMMON_CLK_MEDIATEK PINCTRL_MTK_PARIS EINT_MTK MMC_MTK MTK_PMIC_WRAP MFD_MT6397 REGULATOR_MT6358; do
+            grep -Fx "CONFIG_${config}=y" kernel/.config
+          done
+          cp kernel/.config reports/kernel.config
+          make -C kernel ARCH=arm64 LLVM=1 -j"$(nproc)" Image 2>&1 | tee reports/build.log
+          test -s kernel/vmlinux
+          test -s kernel/System.map
+          test -s kernel/arch/arm64/boot/Image
+          python3 -c 'from pathlib import Path; assert Path("kernel/arch/arm64/boot/Image").read_bytes()[56:60] == bytes.fromhex("41524d64")'
+          llvm-nm --defined-only kernel/vmlinux > reports/vmlinux-defined.txt
+          for symbol in mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
+            grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
+          done
+          for obj in drivers/clk/mediatek/clk-a31-mt6768-candidate.o drivers/pinctrl/mediatek/pinctrl-a31-mt6768-candidate.o; do
+            test -s "kernel/$obj"
+            llvm-readelf -h "kernel/$obj" | grep -E 'Machine:.*AArch64'
+            llvm-nm --defined-only "kernel/$obj" > "reports/$(basename "$obj").symbols"
+            ! grep -Eq '[[:space:]](init_module|cleanup_module)$' "reports/$(basename "$obj").symbols"
+          done
+          cp kernel/arch/arm64/boot/Image kernel/System.map reports/
+          make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
+          sha256sum kernel/vmlinux > reports/vmlinux.sha256
+          printf '%s\n' 'Unified compile/link only. Candidates are not registered; no board DT integration or physical boot. MSDCPLL and MM MUX unresolved. NOT FLASHABLE.' > reports/status.txt
+      - name: Hash results
+        if: always()
+        run: |
+          mkdir -p reports
+          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-unified-core-NOT-FLASHABLE
+          path: reports/
