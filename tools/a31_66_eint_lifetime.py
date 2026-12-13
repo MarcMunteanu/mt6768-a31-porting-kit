@@ -98,6 +98,59 @@ EXPORT_SYMBOL_GPL(mtk_eint_do_init);""")
 		return;
 
 	gpiochip_unlock_as_irq(gpio_c, gpio_n);""")
+    # Refuse geometry that would make wake_mask/cur_mask smaller than
+    # the IRQ domain. The legacy 212-line/6-port descriptor is inconsistent
+    # with the native 32-lines-per-bank implementation.
+    s = replace(s, """	int i;
+
+	/* If clients don't assign a specific regs, let's use generic one */""",
+        """	int i;
+
+	if (a31 && (!eint->hw->ap_num ||
+		    DIV_ROUND_UP(eint->hw->ap_num, 32) != eint->hw->ports ||
+		    eint->hw->ports > (unsigned int)eint->hw->port_mask + 1 ||
+		    eint->hw->db_cnt > eint->hw->ap_num))
+		return -EINVAL;
+
+	/* If clients don't assign a specific regs, let's use generic one */""")
+    # A tail bank can contain reserved bits; never index past dual_edge.
+    s = replace(s, """			status &= ~BIT(offset);
+
+			/*""",
+        """			status &= ~BIT(offset);
+			if (of_device_is_compatible(eint->dev->of_node,
+						    "mediatek,mt6768-pinctrl") &&
+			    index >= eint->hw->ap_num) {
+				writel_relaxed(BIT(offset), reg -
+					eint->regs->stat + eint->regs->mask_set);
+				continue;
+			}
+
+			/*""")
+    # Validate the requested line and mapping before touching debounce MMIO.
+    s = replace(s, """	if (!eint->hw->db_time)
+		return -EOPNOTSUPP;
+
+	virq = irq_find_mapping(eint->domain, eint_num);""",
+        """	if (!eint->hw->db_time)
+		return -EOPNOTSUPP;
+
+	if (of_device_is_compatible(eint->dev->of_node,
+				    "mediatek,mt6768-pinctrl") &&
+	    (eint_num >= eint->hw->ap_num || eint_num >= eint->hw->db_cnt ||
+	     !eint->domain))
+		return -EINVAL;
+
+	virq = irq_find_mapping(eint->domain, eint_num);""")
+    s = replace(s, """	d = irq_get_irq_data(virq);
+
+	set_offset""",
+        """	d = irq_get_irq_data(virq);
+	if (of_device_is_compatible(eint->dev->of_node,
+				    "mediatek,mt6768-pinctrl") && !d)
+		return -EINVAL;
+
+	set_offset""")
     return s
 
 
