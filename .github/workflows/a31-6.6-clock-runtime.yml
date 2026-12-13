@@ -46,8 +46,13 @@ jobs:
           assert r["provider_count"] == 18
           assert r["shared_root_windows_count"] == 16
           assert r["no_root_overlap"] == ["/mfg_cfg@13000000", "/mmsys_config@14000000"]
+          assert r["shared_root_or_soc_count"] == 17
+          assert r["no_root_or_soc_overlap"] == ["/mfg_cfg@13000000"]
+          mm = r["providers"]["/mmsys_config@14000000"]
+          assert [v["node"] for v in mm["shared_soc_windows"]] == ["/soc/dispsys_config@14000000"]
+          assert mm["shared_soc_windows"][0]["ranges"] == [{"start":"0x14000000","end_exclusive":"0x14001000"}]
           assert not r["registration_allowed"]
-          print("18 providers: 16 share at least one root-level register range. No registration authorized.")
+          print("18 providers: 17 share at least one root or identity-mapped SoC range. No registration authorized.")
           PY
       - name: Fetch actual registration implementations and restore effective stock factor flags
         run: |
