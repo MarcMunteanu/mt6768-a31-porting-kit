@@ -117,6 +117,17 @@ This kit holds the **patches and documentation**, not gigabytes of upstream sour
 
 ## A31 Linux 6.6 track — experimental, pinned and non-flashable
 
+The exact currently-running A315F Atrocious V6 public0 boot supplied by the
+device owner is recorded as a **working legacy donor**, separately from the
+stock boot contract. Its hashes, boot-v2 layout, embedded config inventory,
+ramdisk identity, DT-table identity and audited charging values are pinned in
+[`sources/a31-working-boot-atrocious-v6-public0.json`](sources/a31-working-boot-atrocious-v6-public0.json).
+The binary itself is not committed. This evidence confirms legacy support for
+RTL8187/RTL8822BU, S2MU106 charging/battery and the user's Android 16/17 ramdisk
+contract; it does not make those drivers Linux 6.6-compatible by itself and it
+does not prove AVB is globally disabled. Charging limits will not be copied
+without preserving the original thermal, cable and PD/MUIC safety controls.
+
 The 6.6 effort is separate from the GSI system-image engine and the historical
 4.14/4.19 work. Its reproducible source lock is
 [`sources/a31-6.6.lock.json`](sources/a31-6.6.lock.json), and the completed,
