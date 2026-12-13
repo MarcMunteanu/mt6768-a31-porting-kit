@@ -8,6 +8,7 @@ on:
       - configs/a31_6.6_storage.fragment
       - tools/a31_66_native_pinctrl.py
       - tools/a31_66_native_pwrap.py
+      - tools/a31_66_native_mmc.py
 permissions:
   contents: read
 jobs:
@@ -201,6 +202,42 @@ jobs:
               raise AssertionError("unreviewed PWRAP source accepted")
           PY
             cp probe/candidate.c reports/pwrap-native-diagnostics.c
+          fi
+          if [ "$DOMAIN" = mmc ]; then
+            python3 tools/a31_66_native_mmc.py reports/contracts/native.c \
+              reports/contracts/donor.c reports/contracts/mtk-mmc.h probe/candidate.c
+            PYTHONPATH=tools python3 - <<'PY'
+          from pathlib import Path
+          from a31_66_native_mmc import generate
+          p = Path("reports/contracts")
+          args = [(p / x).read_bytes() for x in ("native.c", "donor.c", "mtk-mmc.h")]
+          result = generate(*args)
+          assert result == Path("probe/candidate.c").read_text()
+          assert result.count('.a31_pop_count = 8,') == 1
+          assert result.count('"mediatek,mt6768-mmc"') == 1
+          for i in range(3):
+              changed = args.copy()
+              changed[i] += b"\n"
+              try:
+                  generate(*changed)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError("unreviewed source accepted")
+          PY
+            cp probe/candidate.c reports/a31-mmc-native.c
+            # Compile in the native directory to retain relative MMC core
+            # headers. Do not import the donor's incompatible RPMB or error
+            # reporting interfaces, or enable this candidate in an image.
+            cp probe/candidate.c "$kernel/$DONOR_DIR/mtk-sd.c"
+            make -C "$kernel" ARCH=arm64 LLVM=1 -j2 "$NATIVE_OBJECT" \
+              2>&1 | tee reports/candidate-build.log
+            cp "$kernel/$NATIVE_OBJECT" reports/candidate.o
+            llvm-readelf -h reports/candidate.o | tee reports/candidate-elf.txt
+            grep -Eq 'Machine:.*AArch64' reports/candidate-elf.txt
+            llvm-nm --undefined-only reports/candidate.o > reports/candidate-unresolved.txt
+            printf '%s\n' '{"scope":"native MMC MT6768 timing compile fixture","physical_storage_verified":false,"flashable":false}' > reports/mmc-scope.json
+            exit 0
           fi
           printf 'obj-m := candidate.o\n' > probe/Makefile
           python3 - <<'PY'
