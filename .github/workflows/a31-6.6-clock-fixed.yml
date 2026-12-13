@@ -1,0 +1,81 @@
+name: A31 native MT6768 fixed clock port
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - tools/a31_66_native_clock_fixed.py
+      - .github/workflows/a31-6.6-clock-fixed.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-storage-pinctrl
+          run-id: 49155996989
+          github-token: ${{ github.token }}
+          path: baseline
+      - name: Fetch and verify pinned clock sources
+        run: |
+          set -euo pipefail
+          mkdir -p reports probe
+          git init kernel
+          git -C kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C kernel fetch --depth=1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel checkout --detach FETCH_HEAD
+          git init donor
+          git -C donor remote add origin https://gitlab.com/mt6768-dev/kernel-modules-6.6.git
+          git -C donor sparse-checkout init --cone
+          git -C donor sparse-checkout set drivers/clk/mediatek include/dt-bindings/clock
+          git -C donor fetch --depth=1 --filter=blob:none origin 7628b5e9c3356a3cc780ff097bb2cddd5db91307
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          test "$(git -C donor rev-parse HEAD)" = 7628b5e9c3356a3cc780ff097bb2cddd5db91307
+          (cd baseline && sha256sum -c SHA256SUMS)
+          cp donor/drivers/clk/mediatek/*6768* reports/
+          cp donor/include/dt-bindings/clock/*6768* reports/
+          for name in clk-mtk.h clk-gate.h clk-mux.h clk-pll.h; do
+            cp "kernel/drivers/clk/mediatek/$name" "reports/native-$name"
+            cp "donor/drivers/clk/mediatek/$name" "reports/donor-$name"
+          done
+      - name: Generate real MT6768 native clock candidate
+        run: |
+          set -euo pipefail
+          python3 tools/a31_66_native_clock_fixed.py donor/drivers/clk/mediatek probe/candidate.c reports/fixed-clock-contract.json
+          cp probe/candidate.c reports/
+          cat reports/fixed-clock-contract.json
+      - name: Compile candidate against native clock API
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev
+          cp baseline/kernel.config kernel/.config
+          make -C kernel ARCH=arm64 LLVM=1 olddefconfig
+          grep -Fx CONFIG_COMMON_CLK_MEDIATEK=y kernel/.config
+          make -C kernel ARCH=arm64 LLVM=1 -j2 modules_prepare
+          printf 'obj-m := candidate.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" candidate.o 2>&1 | tee reports/build.log
+          cp probe/candidate.o reports/
+          llvm-readelf -h reports/candidate.o > reports/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/elf.txt
+          llvm-nm --undefined-only reports/candidate.o > reports/undefined.txt
+          grep -Eq '[[:space:]]mtk_clk_register_factors$' reports/undefined.txt
+          ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/undefined.txt
+          printf '%s\n' 'Native fixed/factor registration calls compiled; mux/gate/PLL and live provider registration remain unverified.' > reports/status.txt
+      - name: Hash results
+        if: always()
+        run: |
+          mkdir -p reports
+          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-clock-fixed-NOT-FLASHABLE
+          path: reports/
