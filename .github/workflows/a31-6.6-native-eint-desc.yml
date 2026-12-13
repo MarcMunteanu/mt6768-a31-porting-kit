@@ -93,6 +93,39 @@ jobs:
           ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/driver-defined.txt
           ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/driver-undefined.txt
           printf '%s\n' 'Native Paris probe binding compiled; no live registration, MODPOST, runtime or hardware validation.' > reports/driver-status.txt
+      - name: Link native Paris, MT6768 pinctrl and EINT objects
+        run: |
+          set -euo pipefail
+          grep -Fx CONFIG_PINCTRL_MTK_PARIS=y kernel/.config
+          dir=drivers/pinctrl/mediatek
+          # Reproduce the previously compiled common adaptation from pinned source.
+          python3 tools/a31_66_native_pinctrl.py "donor/$dir/pinctrl-mt6768.c" \
+            "donor/$dir/pinctrl-mtk-common-v2.c" "kernel/$dir/pinctrl-mtk-common-v2.c" regenerated
+          cmp regenerated/a31-pinctrl-common-native.c pinctrl/a31-pinctrl-common-native.c
+          cp regenerated/a31-pinctrl-common-native.c "kernel/$dir/pinctrl-mtk-common-v2.c"
+          mkdir -p reports/link
+          make -C kernel ARCH=arm64 LLVM=1 -j2 \
+            "$dir/pinctrl-mtk-common-v2.o" "$dir/pinctrl-paris.o" "$dir/mtk-eint.o" \
+            2>&1 | tee reports/link/build.log
+          for obj in pinctrl-mtk-common-v2 pinctrl-paris mtk-eint; do
+            cp "kernel/$dir/$obj.o" reports/link/
+            llvm-readelf -h "reports/link/$obj.o" | grep -E 'Machine:.*AArch64'
+          done
+          ld.lld -r -o reports/link/a31-pinctrl-eint-linked.o reports/driver_candidate.o \
+            reports/link/pinctrl-mtk-common-v2.o reports/link/pinctrl-paris.o reports/link/mtk-eint.o
+          llvm-readelf -h reports/link/a31-pinctrl-eint-linked.o > reports/link/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/link/elf.txt
+          llvm-nm --defined-only reports/link/a31-pinctrl-eint-linked.o > reports/link/defined.txt
+          llvm-nm --undefined-only reports/link/a31-pinctrl-eint-linked.o > reports/link/undefined.txt
+          for symbol in a31_native_pinctrl_driver mtk_paris_pinctrl_probe mtk_eint_do_init mtk_hw_set_value; do
+            grep -Eq "[[:space:]]${symbol}$" reports/link/defined.txt
+            ! grep -Eq "[[:space:]]${symbol}$" reports/link/undefined.txt
+          done
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/link/defined.txt
+          cp kernel/.config reports/link/kernel.config
+          cp regenerated/a31-pinctrl-common-native.c reports/link/
+          cp "kernel/$dir/pinctrl-paris.c" "kernel/$dir/mtk-eint.c" reports/link/
+          printf '%s\n' 'Relocatable ARM64 link only; unresolved kernel-core symbols retained for inspection. No driver registration, full vmlinux link, MODPOST, or flash certification.' > reports/link/status.txt
       - name: Hash results
         if: always()
         run: |
