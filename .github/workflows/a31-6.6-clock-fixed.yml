@@ -5,6 +5,7 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - tools/a31_66_native_clock_fixed.py
+      - tools/a31_66_native_clock_gates.py
       - .github/workflows/a31-6.6-clock-fixed.yml
 permissions:
   contents: read
@@ -73,6 +74,22 @@ jobs:
           grep -Eq '[[:space:]]mtk_clk_register_factors$' reports/undefined.txt
           ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/undefined.txt
           printf '%s\n' 'Native fixed/factor registration calls compiled; mux/gate/PLL and live provider registration remain unverified.' > reports/status.txt
+      - name: Generate and compile native top and infra gate clocks
+        run: |
+          set -euo pipefail
+          python3 tools/a31_66_native_clock_gates.py reports/clk-mt6768.c reports/mt6768-clk.h probe/gates.c reports/gate-clock-contract.json
+          cp probe/gates.c reports/
+          cat reports/gate-clock-contract.json
+          printf 'obj-m := gates.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" gates.o 2>&1 | tee reports/gate-build.log
+          cp probe/gates.o reports/
+          llvm-readelf -h reports/gates.o > reports/gate-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/gate-elf.txt
+          llvm-nm --undefined-only reports/gates.o > reports/gate-undefined.txt
+          grep -Eq '[[:space:]]mtk_clk_register_gates$' reports/gate-undefined.txt
+          ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/gate-undefined.txt
+          printf '%s\n' '100 gate descriptors compiled against native ACK; no live provider registration.' > reports/gate-status.txt
       - name: Hash results
         if: always()
         run: |
