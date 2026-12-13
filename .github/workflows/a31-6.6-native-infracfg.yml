@@ -1,0 +1,69 @@
+name: A31 native infracfg compile probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - tools/a31_66_native_infracfg.py
+      - .github/workflows/a31-6.6-native-infracfg.yml
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize pinned sources
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess as s
+          for entry in json.load(open("sources/a31-6.6.lock.json"))["sources"]:
+              n = entry["name"]
+              if n not in ("kernel-6.6", "kernel-modules-6.6"):
+                  continue
+              def git(*args): s.run(["git", "-C", n, *args], check=True)
+              s.run(["git", "init", n], check=True)
+              git("remote", "add", "origin", entry["url"])
+              if n == "kernel-modules-6.6":
+                  git("sparse-checkout", "init", "--cone")
+                  git("sparse-checkout", "set", "drivers/clk/mediatek", "include/dt-bindings/clock")
+              git("fetch", "--depth=1", "--no-tags", "origin", entry["revision"])
+              git("checkout", "--detach", "FETCH_HEAD")
+              assert s.check_output(["git","-C",n,"rev-parse","HEAD"],text=True).strip() == entry["revision"]
+          PY
+      - name: Generate native C code and verify source pin rejection
+        run: |
+          mkdir -p probe/include/dt-bindings/clock reports
+          donor=kernel-modules-6.6/drivers/clk/mediatek/clk-mt6768.c
+          python3 tools/a31_66_native_infracfg.py "$donor" probe/a31-infracfg.c
+          cp "$donor" probe/invalid-source.c
+          echo '/* changed */' >> probe/invalid-source.c
+          if python3 tools/a31_66_native_infracfg.py probe/invalid-source.c probe/rejected.c; then
+            exit 1
+          fi
+          rm probe/invalid-source.c
+          cp kernel-modules-6.6/include/dt-bindings/clock/mt6768-clk.h probe/include/dt-bindings/clock/
+          cp probe/a31-infracfg.c reports/
+          printf 'obj-m := a31-infracfg.o\n' > probe/Makefile
+      - name: Compile against native kernel clock headers only
+        run: |
+          set -o pipefail
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 gki_defconfig
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 modules_prepare
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel-6.6/drivers/clk/mediatek -I$PWD/probe/include" \
+            a31-infracfg.o 2>&1 | tee reports/compile.log
+          llvm-readelf -h probe/a31-infracfg.o | tee reports/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/elf.txt
+          llvm-nm --undefined-only probe/a31-infracfg.o > reports/unresolved.txt
+          cp probe/a31-infracfg.o reports/
+          sha256sum reports/a31-infracfg.* > reports/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-native-infracfg-probe
+          path: reports/
