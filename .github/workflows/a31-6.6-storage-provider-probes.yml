@@ -5,6 +5,7 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - .github/workflows/a31-6.6-storage-provider-probes.yml
+      - configs/a31_6.6_storage.fragment
 permissions:
   contents: read
 jobs:
@@ -75,10 +76,10 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
           "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
             "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
-          "$kernel/scripts/config" --file "$kernel/.config" \
-            -e MFD_MT6397 -e MTK_PMIC_WRAP -e REGULATOR -e REGULATOR_MT6358
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           grep -Fx "CONFIG_$CONFIG=y" "$kernel/.config"
+          python3 tools/a31_66_boot_config.py --config "$kernel/.config" \
+            --requirements configs/a31_6.6_storage.fragment --out reports/storage-config.json
           cp "$kernel/.config" reports/kernel.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 modules_prepare
       - name: Compile native baseline objects
@@ -105,6 +106,36 @@ jobs:
           mkdir -p probe
           cp "$donor/$SOURCE" probe/candidate.c
           cp probe/candidate.c reports/
+          # Capture native and donor contracts even if the candidate fails.
+          mkdir -p reports/contracts
+          cp "$kernel/$NATIVE_OBJECT" reports/native-baseline.o
+          cp "$kernel/${NATIVE_OBJECT%.o}.c" reports/contracts/native.c
+          cp "$donor/$SOURCE" reports/contracts/donor.c
+          if [ "$DOMAIN" = pinctrl ]; then
+            for file in pinctrl-mtk-common-v2.h pinctrl-mtk-common-v2.c pinctrl-paris.h pinctrl-paris.c; do
+              cp "$kernel/$DONOR_DIR/$file" "reports/contracts/native-$file"
+              cp "$donor/$DONOR_DIR/$file" "reports/contracts/donor-$file"
+            done
+          elif [ "$DOMAIN" = pwrap ]; then
+            mkdir -p probe/include/linux/soc/mediatek
+            cp "$donor/include/linux/soc/mediatek/pmic_wrap.h" probe/include/linux/soc/mediatek/
+            cp probe/include/linux/soc/mediatek/pmic_wrap.h reports/contracts/
+          elif [ "$DOMAIN" = mmc ]; then
+            for file in mtk-mmc.h mtk-mmc-dbg.h rpmb-mtk.h; do
+              if [ -f "$donor/$DONOR_DIR/$file" ]; then
+                cp "$donor/$DONOR_DIR/$file" probe/
+                cp "$donor/$DONOR_DIR/$file" reports/contracts/
+              fi
+            done
+          elif [ "$DOMAIN" = regulator ]; then
+            for file in include/linux/mfd/mt6358/registers.h include/linux/regulator/mt6358-regulator.h; do
+              cp "$kernel/$file" "reports/contracts/native-$(basename "$file")"
+              cp "$donor/$file" "reports/contracts/donor-$(basename "$file")"
+            done
+            cp "$kernel/drivers/mfd/mt6397-core.c" reports/contracts/native-mfd-core.c
+            # Native regulator already compiled. Preserve the donor failure
+            # as evidence; do not overlay incompatible MFD enums/registers.
+          fi
           # Only chip data headers are allowed from the donor pinctrl directory.
           # Framework headers and functions are resolved against native ACK.
           if [ "$DOMAIN" = pinctrl ]; then
@@ -129,7 +160,7 @@ jobs:
           print(json.dumps(report))
           PY
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
-            KCFLAGS="-I$kernel/$DONOR_DIR -I$kernel/drivers/pinctrl/mediatek" \
+            KCFLAGS="-I$PWD/probe/include -I$kernel/$DONOR_DIR -I$kernel/drivers/pinctrl/mediatek -ferror-limit=0" \
             candidate.o 2>&1 | tee reports/candidate-build.log
           llvm-readelf -h probe/candidate.o | tee reports/candidate-elf.txt
           grep -Eq 'Machine:.*AArch64' reports/candidate-elf.txt
@@ -139,7 +170,7 @@ jobs:
         if: always()
         run: |
           cd reports
-          find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
