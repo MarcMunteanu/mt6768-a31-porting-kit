@@ -115,8 +115,9 @@ def generate(raw, stock, header):
         chunks.append(f" GATE_MTK({ident}, {name}, {parent}, &apmixed_cg_regs, {shift}, &mtk_clk_gate_ops_no_setclr_inv),")
     chunks += ["};", "static int __used a31_register_apmixed_gates(struct device *dev, struct device_node *node, struct clk_hw_onecell_data *data)",
                "{ return mtk_clk_register_gates(dev, node, a31_apmixed_gates, ARRAY_SIZE(a31_apmixed_gates), data); }"]
+    registered = seen - {ids[item["id"]] for item in blocked}
     return "\n".join(chunks)+"\n", {"pll_source":10,"pll_candidate":9,"apmixed_gates":10,"blocked":blocked,
-                                    "missing_apmixed_ids":sorted(set(range(ids["CLK_APMIXED_NR_CLK"]))-seen),
+                                    "missing_apmixed_ids":sorted(set(range(ids["CLK_APMIXED_NR_CLK"]))-registered),
                                     "provider_registered":False,"flashable":False}
 
 
