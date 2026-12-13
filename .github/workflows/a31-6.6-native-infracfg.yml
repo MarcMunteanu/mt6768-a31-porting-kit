@@ -15,6 +15,7 @@ on:
       - tools/a31_66_native_peri_transaction.py
       - 'tools/a31_native_clock/**'
       - tests/a31_mm_switch_test.c
+      - tests/a31_mm_rdma_guard_test.c
       - tools/a31_66_native_audio.py
       - tests/test_a31_66_native_top_fixed.py
       - .github/workflows/a31-6.6-native-infracfg.yml
@@ -33,6 +34,9 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -pedantic -Itools/a31_native_clock \
             tests/a31_mm_switch_test.c -o /tmp/a31-mm-switch-test
           /tmp/a31-mm-switch-test
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined \
+            -Itools/a31_native_clock tests/a31_mm_rdma_guard_test.c -o /tmp/a31-rdma-guard-test
+          /tmp/a31-rdma-guard-test
       - name: Materialize pinned sources
         run: |
           python3 - <<'PY'
@@ -124,6 +128,31 @@ jobs:
           PY
           cp tools/a31_native_clock/mm_switch.c probe/a31-mm-switch.c
           cp tools/a31_native_clock/mm_switch.h probe/
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5/drivers/clk/mediatek/clk-mt6768-pg.c \
+            -o stock-pg.c
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5/drivers/misc/mediatek/video/mt6768/dispsys/ddp_rdma_ex.c \
+            -o stock-rdma.c
+          test "$(git hash-object stock-pg.c)" = 64b7f7ec69147ef114ac8383009e504da0a3b7b0
+          test "$(git hash-object stock-rdma.c)" = 059d0112e30123cb54193a2dbee180efd9fffd6e
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          pg = Path("stock-pg.c").read_text()
+          rdma = Path("stock-rdma.c").read_text()
+          assert 'if (!strcmp(clk_name, "mm_sel") && subsys_is_on(SYS_DIS))' in pg
+          body = rdma.split("void polling_rdma_output_line_is_not_zero(void)", 1)[1].split("struct DDP_MODULE_DRIVER", 1)[0]
+          for token in ["polling_rdma_output_line_enable", "!primary_display_is_video_mode()", "while (loop_cnt < 1*1000)", "DISP_REG_RDMA_OUT_LINE_CNT", "DISP_REG_RDMA_DBG_OUT1", "udelay(1)"]:
+              assert token in body, token
+          Path("reports/rdma-guard-scope.json").write_text(json.dumps({
+              "stock_power_gate": "SYS_DIS", "stock_poll_limit": 1000,
+              "timeout_behavior": "return error and block latch instead of legacy diagnostic only",
+              "live_display_callbacks_ported": False, "hardware_activation": False
+          }, indent=2) + "\n")
+          PY
+          cp tools/a31_native_clock/mm_rdma_guard.h probe/
+          cp probe/mm_rdma_guard.h reports/
           cp probe/a31-mm-switch.c probe/mm_switch.h reports/
           PYTHONPATH=tools python3 - "$donor" <<'PY'
           from pathlib import Path
@@ -248,7 +277,24 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/mm-switch-elf.txt
           llvm-nm --undefined-only probe/a31-mm-switch.o > reports/mm-switch-unresolved.txt
           llvm-nm --defined-only probe/a31-mm-switch.o > reports/mm-switch-defined.txt
-          grep -q ' a31_mm_fixture_set_parent$' reports/mm-switch-defined.txt
+          grep -q ' a31_mm_fixture_set_parent          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
+          cp probe/a31-mm-switch.o reports/
+          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h mm_rdma_guard.h > SHA256SUMS) > reports/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-native-infracfg-probe
+          path: reports/
+ reports/mm-switch-defined.txt
+          grep -q ' a31_mm_fixture_guarded_set_parent          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
+          cp probe/a31-mm-switch.o reports/
+          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h > SHA256SUMS) > reports/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-native-infracfg-probe
+          path: reports/
+ reports/mm-switch-defined.txt
           if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/mm-switch-defined.txt reports/mm-switch-unresolved.txt; then exit 1; fi
           cp probe/a31-mm-switch.o reports/
           (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* a31-mm-switch.* mm_switch.h > SHA256SUMS) > reports/SHA256SUMS

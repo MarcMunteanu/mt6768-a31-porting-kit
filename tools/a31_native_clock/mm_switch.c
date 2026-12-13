@@ -10,6 +10,7 @@
 #include <linux/regmap.h>
 #include <linux/spinlock.h>
 #include "mm_switch.h"
+#include "mm_rdma_guard.h"
 
 #define A31_MM_CFG 0x40
 #define A31_MM_SET 0x44
@@ -92,5 +93,19 @@ static int __used a31_mm_fixture_set_parent(struct a31_mm_state *state,
     ret = a31_mm_switch(state, &mm_ops, &ctx, parent);
     spin_unlock_irqrestore(lock, flags);
     return ret;
+}
+/* Compile the real guard policy with the switch, still without a device
+ * binding. The caller must supply validated live display callbacks.
+ */
+static int __used a31_mm_fixture_guarded_set_parent(struct a31_mm_state *state,
+                                                    struct regmap *map,
+                                                    spinlock_t *lock,
+                                                    struct a31_rdma_guard *guard,
+                                                    unsigned int parent)
+{
+    if (!guard || !guard->ops)
+        return -EINVAL;
+    return a31_mm_fixture_set_parent(state, map, lock, a31_rdma_check,
+                                     guard, parent);
 }
 MODULE_LICENSE("GPL");
