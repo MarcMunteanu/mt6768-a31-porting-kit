@@ -38,22 +38,42 @@ static inline int a31_rdma_check(void *arg)
         !ops->poll_enabled || !ops->video_mode || !ops->output_line ||
         !ops->running || !ops->delay_us)
         return -EINVAL;
+    v = ~0U;
     ret = ops->display_powered(guard->ctx, &v);
-    if (ret || !v)
+    if (ret)
         return ret;
+    if (v > 1U)
+        return -EAGAIN;
+    if (!v)
+        return 0;
+    v = ~0U;
     ret = ops->poll_enabled(guard->ctx, &v);
-    if (ret || !v)
+    if (ret)
         return ret;
+    if (v > 1U)
+        return -EAGAIN;
+    if (!v)
+        return 0;
+    v = ~0U;
     ret = ops->video_mode(guard->ctx, &v);
-    if (ret || v)
+    if (ret)
         return ret;
+    if (v > 1U)
+        return -EAGAIN;
+    if (v)
+        return 0;
     for (i = 0; i < A31_RDMA_POLL_LIMIT; i++) {
         ret = ops->output_line(guard->ctx, &v);
         if (ret || v)
             return ret;
+        v = ~0U;
         ret = ops->running(guard->ctx, &v);
-        if (ret || !v)
+        if (ret)
             return ret;
+        if (v > 1U)
+            return -EAGAIN;
+        if (!v)
+            return 0;
         ops->delay_us(guard->ctx);
     }
     return -ETIMEDOUT;

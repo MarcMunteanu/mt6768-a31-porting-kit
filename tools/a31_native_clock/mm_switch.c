@@ -11,6 +11,7 @@
 #include <linux/spinlock.h>
 #include "mm_switch.h"
 #include "mm_rdma_guard.h"
+#include "mm_rdma_mmio.h"
 
 #define A31_MM_CFG 0x40
 #define A31_MM_SET 0x44
@@ -107,5 +108,18 @@ static int __used a31_mm_fixture_guarded_set_parent(struct a31_mm_state *state,
         return -EINVAL;
     return a31_mm_fixture_set_parent(state, map, lock, a31_rdma_check,
                                      guard, parent);
+}
+/* Compile-only connection to a caller-owned RDMA0 mapping. */
+static int __used a31_mm_fixture_mmio_set_parent(struct a31_mm_state *state,
+                                                 struct regmap *map,
+                                                 spinlock_t *lock,
+                                                 struct a31_rdma_mmio *rdma,
+                                                 unsigned int parent)
+{
+    struct a31_rdma_guard guard = { &a31_rdma_mmio_ops, rdma };
+
+    if (!rdma)
+        return -EINVAL;
+    return a31_mm_fixture_guarded_set_parent(state, map, lock, &guard, parent);
 }
 MODULE_LICENSE("GPL");

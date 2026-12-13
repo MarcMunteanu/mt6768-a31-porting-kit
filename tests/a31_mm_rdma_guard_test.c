@@ -31,7 +31,15 @@ int main(void)
     unsigned int i;
     assert(a31_rdma_check(NULL) == -EINVAL);
     assert(a31_rdma_check(&guard) == 0 && m.reads == 0);
-    m.on = 1;
+    m.on = 2;
+    assert(a31_rdma_check(&guard) == -EAGAIN && m.reads == 0);
+    m.on = 1; m.enabled = 2;
+    assert(a31_rdma_check(&guard) == -EAGAIN && m.reads == 0);
+    m.enabled = 1; m.video = 2;
+    assert(a31_rdma_check(&guard) == -EAGAIN && m.reads == 0);
+    m.video = 0; m.run = 2;
+    assert(a31_rdma_check(&guard) == -EAGAIN && m.delays == 0);
+    m = (struct mock){.on=1};
     assert(a31_rdma_check(&guard) == 0 && m.reads == 0);
     m.enabled = m.video = 1;
     assert(a31_rdma_check(&guard) == 0 && m.reads == 0);
