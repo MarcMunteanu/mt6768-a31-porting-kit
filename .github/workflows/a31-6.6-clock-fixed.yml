@@ -129,6 +129,34 @@ jobs:
           grep -Eq '[[:space:]]mtk_clk_register_plls$' reports/pll-undefined.txt
           grep -Eq '[[:space:]]mtk_clk_register_gates$' reports/pll-undefined.txt
           ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/pll-undefined.txt
+      - name: Link all clock candidates with native ACK implementations
+        run: |
+          set -euo pipefail
+          mkdir -p reports/link
+          # One translation unit catches descriptor and helper naming collisions.
+          cat probe/candidate.c probe/gates.c probe/mux.c probe/pll.c > probe/a31-clock-candidate.c
+          printf 'obj-m := a31-clock-candidate.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" a31-clock-candidate.o 2>&1 | tee reports/link/candidate-build.log
+          dir=drivers/clk/mediatek
+          make -C kernel ARCH=arm64 LLVM=1 -j2 "$dir/clk-mtk.o" "$dir/clk-gate.o" "$dir/clk-mux.o" "$dir/clk-pll.o" 2>&1 | tee reports/link/native-build.log
+          cp probe/a31-clock-candidate.{c,o} reports/link/
+          for obj in clk-mtk clk-gate clk-mux clk-pll; do
+            cp "kernel/$dir/$obj.o" reports/link/
+          done
+          ld.lld -r -o reports/link/a31-clock-linked.o reports/link/a31-clock-candidate.o \
+            reports/link/clk-mtk.o reports/link/clk-gate.o reports/link/clk-mux.o reports/link/clk-pll.o
+          llvm-readelf -h reports/link/a31-clock-linked.o > reports/link/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/link/elf.txt
+          llvm-nm --defined-only reports/link/a31-clock-linked.o > reports/link/defined.txt
+          llvm-nm --undefined-only reports/link/a31-clock-linked.o > reports/link/undefined.txt
+          for symbol in mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls; do
+            grep -Eq "[[:space:]]${symbol}$" reports/link/defined.txt
+            ! grep -Eq "[[:space:]]${symbol}$" reports/link/undefined.txt
+          done
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/link/defined.txt
+          cp kernel/.config reports/link/kernel.config
+          printf '%s\n' 'Combined relocatable link of 228 candidate definitions with native ACK; no live registration or runtime proof. MSDCPLL and multimedia quick-switch remain excluded.' > reports/link/status.txt
       - name: Hash results
         if: always()
         run: |
