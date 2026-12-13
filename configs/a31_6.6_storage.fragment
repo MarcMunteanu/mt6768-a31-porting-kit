@@ -1,3 +1,6 @@
 # A31 MT6768 storage-controller gate. Board wiring follows in a separate DT step.
 # Built-in is required for the first root-filesystem boot path.
+# Run108 artifact had ARCH_MEDIATEK disabled despite a successful MMC build.
+# Integration profile only; actual provider bindings and driver availability remain separate gates.
+CONFIG_ARCH_MEDIATEK=y
 CONFIG_MMC_MTK=y
