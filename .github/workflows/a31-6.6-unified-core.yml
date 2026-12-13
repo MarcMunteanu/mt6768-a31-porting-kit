@@ -35,19 +35,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: a31-eint-lifetime-NOT-FLASHABLE
-          run-id: 49166677656
+          run-id: 49169179019
           github-token: ${{ github.token }}
           path: lifetime
       - uses: actions/download-artifact@v4
         with:
           name: a31-msdcpll-NOT-FLASHABLE
-          run-id: 49167411347
+          run-id: 49168960863
           github-token: ${{ github.token }}
           path: msdcpll
       - uses: actions/download-artifact@v4
         with:
           name: a31-clock-fixed-NOT-FLASHABLE
-          run-id: 49167627826
+          run-id: 49168323580
           github-token: ${{ github.token }}
           path: providers
       - name: Verify exact inputs and reproduce unified source
@@ -77,7 +77,10 @@ jobs:
           hdr=include/dt-bindings/clock/mt6768-clk.h
           test ! -e "kernel/$src"
           cmp clocks/link/a31-clock-candidate.c providers/link/a31-clock-candidate.c
-          cat msdcpll/candidate.c tools/a31_66_native_clock_infra.inc.c tools/a31_66_native_clock_top_apmixed.inc.c > "kernel/$src"
+          cat msdcpll/mm/mm-readonly.c providers/peripheral/peripheral.c tools/a31_66_native_clock_infra.inc.c tools/a31_66_native_clock_top_apmixed.inc.c > "kernel/$src"
+          cp msdcpll/mm/contract.json reports/mm-clock-contract.json
+          cp providers/peripheral/contract.json reports/peripheral-clock-contract.json
+          grep -F 'CLK_TOP_MM_SEL, "mm_sel"' "kernel/$src" | grep -F 'a31_mm_ro_ops'
           cp msdcpll/msdcpll-contract.json reports/
           grep -F '.id = CLK_APMIXED_MSDCPLL' "kernel/$src" | grep -F '.pd_reg = 0x0340'
           if test -e "kernel/$hdr"; then
@@ -95,7 +98,7 @@ jobs:
           test -s reports/unified-core.patch
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49166677656' 'msdcpll 49167411347' 'providers 49167627826' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169179019' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -123,7 +126,7 @@ jobs:
             llvm-nm --defined-only "kernel/$obj" > "reports/$(basename "$obj").symbols"
             ! grep -Eq '[[:space:]](init_module|cleanup_module)$' "reports/$(basename "$obj").symbols"
           done
-          for symbol in a31_native_pinctrl_driver a31_eint_release a31_top_driver a31_apmixed_driver a31_infra_driver; do
+          for symbol in a31_native_pinctrl_driver a31_eint_release a31_top_driver a31_apmixed_driver a31_infra_driver a31_mm_ro_ops a31_mm_ro_get_parent a31_register_mm_clks a31_register_mfgcfg_clks a31_register_audio_clks; do
             grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
           done
           cp kernel/arch/arm64/boot/Image kernel/System.map reports/
@@ -146,7 +149,7 @@ jobs:
           PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only, including EINT lifetime and all three provider candidates plus source-supported MSDCPLL correction. No registered drivers, board DT integration or physical boot. MM MUX and hardware verification unresolved. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only: 311 descriptor candidates, EINT lifetime v2, three provider lifecycles, read-only MM MUX and source-supported MSDCPLL correction. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
