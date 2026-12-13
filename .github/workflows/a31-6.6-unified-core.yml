@@ -79,7 +79,7 @@ jobs:
           cmp clocks/link/a31-clock-candidate.c providers/link/a31-clock-candidate.c
           cat msdcpll/candidate.c tools/a31_66_native_clock_infra.inc.c tools/a31_66_native_clock_top_apmixed.inc.c > "kernel/$src"
           cp msdcpll/msdcpll-contract.json reports/
-          grep -F '.id = CLK_APMIXED_MSDCPLL' "kernel/$src" | grep -F '.pd_reg = 0x0340"
+          grep -F '.id = CLK_APMIXED_MSDCPLL' "kernel/$src" | grep -F '.pd_reg = 0x0340'
           if test -e "kernel/$hdr"; then
             cmp clocks/mt6768-clk.h "kernel/$hdr"
           else
