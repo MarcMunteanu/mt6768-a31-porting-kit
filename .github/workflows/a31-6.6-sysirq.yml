@@ -42,7 +42,7 @@ jobs:
           grep -F 'irq_domain_alloc_irqs_parent' reports/source/irq-mtk-sysirq.c
           grep -F 'irq-mtk-sysirq.o' kernel/drivers/irqchip/Makefile | tee reports/sysirq-kbuild.txt
           grep -E '^obj-\$\(CONFIG_ARCH_MEDIATEK\).*irq-mtk-sysirq\.o' kernel/drivers/irqchip/Makefile > reports/sysirq-kconfig.txt
-          grep -A20 '^config ARCH_MEDIATEK
+          grep -A20 '^config ARCH_MEDIATEK$' kernel/arch/arm64/Kconfig.platforms >> reports/sysirq-kconfig.txt
           grep -nE 'VMCH|vmch|of_match|regulators_node' reports/source/mt6358-regulator.c > reports/vmch-binding.txt
       - name: Validate native sysirq Kconfig and compile early IRQ and regulator objects
         run: |
@@ -53,41 +53,6 @@ jobs:
           cp baseline/kernel.config kernel/.config
           make -C kernel ARCH=arm64 LLVM=1 olddefconfig
           for sym in ARCH_MEDIATEK ARM_GIC_V3 IRQ_DOMAIN_HIERARCHY REGULATOR_MT6358 MFD_MT6397; do
-            grep -Fx "CONFIG_${sym}=y" kernel/.config
-          done
-          cp kernel/.config reports/kernel.config
-          make -C kernel ARCH=arm64 LLVM=1 -j2 modules_prepare
-          make -C kernel ARCH=arm64 LLVM=1 -j2 drivers/irqchip/irq-mtk-sysirq.o drivers/regulator/mt6358-regulator.o drivers/mfd/mt6397-core.o 2>&1 | tee reports/build.log
-          for obj in drivers/irqchip/irq-mtk-sysirq.o drivers/regulator/mt6358-regulator.o drivers/mfd/mt6397-core.o; do
-            cp "kernel/$obj" reports/
-            llvm-readelf -h "kernel/$obj" | grep -E 'Machine:.*AArch64'
-            llvm-nm --defined-only "kernel/$obj" > "reports/$(basename "$obj").symbols"
-          done
-          grep -Eq '[[:space:]]mtk_sysirq_set_type$' reports/irq-mtk-sysirq.o.symbols
-          grep -Eq '[[:space:]]mtk_sysirq_of_init$' reports/irq-mtk-sysirq.o.symbols
-          printf '%s\n' 'Native sysirq, MFD and regulator build only. Existing DT parent and polarity are unchanged; board binding and physical validation remain mandatory.' > reports/status.txt
-      - name: Hash results
-        if: always()
-        run: |
-          mkdir -p reports
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-sysirq-regulator-NOT-FLASHABLE
-          path: reports/
- kernel/arch/arm64/Kconfig.platforms >> reports/sysirq-kconfig.txt
-          grep -nE 'VMCH|vmch|of_match|regulators_node' reports/source/mt6358-regulator.c > reports/vmch-binding.txt
-      - name: Validate native sysirq Kconfig and compile early IRQ and regulator objects
-        run: |
-          set -euo pipefail
-          aptopts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
-          sudo apt-get "${aptopts[@]}" update
-          sudo apt-get "${aptopts[@]}" install -y clang llvm lld flex bison libelf-dev libssl-dev
-          cp baseline/kernel.config kernel/.config
-          kernel/scripts/config --file kernel/.config -e MTK_SYSIRQ
-          make -C kernel ARCH=arm64 LLVM=1 olddefconfig
-          for sym in MTK_SYSIRQ ARM_GIC_V3 IRQ_DOMAIN_HIERARCHY REGULATOR_MT6358 MFD_MT6397; do
             grep -Fx "CONFIG_${sym}=y" kernel/.config
           done
           cp kernel/.config reports/kernel.config
