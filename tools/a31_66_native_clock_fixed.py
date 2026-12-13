@@ -10,6 +10,8 @@ import json
 import re
 from pathlib import Path
 
+DONOR_PIN = "39f9a9e0098983cd9d7264b823442b2c17a99c754b8bdb864bb2b1072b536eeb"
+
 DECL = re.compile(
     r"(?m)^[ \t]*static\s+(?:const\s+)?struct\s+"
     r"(mtk_fixed_clk|mtk_fixed_factor)\s+(\w+)\s*\[\s*\]"
@@ -66,6 +68,11 @@ def generate(source):
     for kind, name, body, count in tables:
         fn = ("mtk_clk_register_fixed_clks" if kind == "mtk_fixed_clk"
               else "mtk_clk_register_factors")
+        # Donor FACTOR sets flags=0; native FACTOR adds CLK_SET_RATE_PARENT.
+        # Preserve the donor's rate propagation policy explicitly.
+        if kind == "mtk_fixed_factor":
+            body = re.sub(r'\bFACTOR\s*\(([^()]*)\)',
+                          lambda m: "FACTOR_FLAGS(" + m[1] + ", 0)", body)
         chunks += [f"static const struct {kind} {name}[] = {{" + body + "};",
                    f"static int __used a31_register_{name}(struct clk_hw_onecell_data *data)",
                    "{", f"\treturn {fn}({name}, ARRAY_SIZE({name}), data);", "}", ""]
@@ -80,12 +87,14 @@ def main():
     p.add_argument("report", type=Path)
     a = p.parse_args()
     paths = sorted(a.donor_dir.glob("*6768*.c"))
-    matches = [f for f in paths if "mediatek,mt6768-topckgen" in f.read_text()
+    matches = [f for f in paths if '"mediatek,topckgen"' in f.read_text()
                and DECL.search(uncomment(f.read_text()))]
     if len(matches) != 1:
         raise ValueError("ambiguous MT6768 top clock source: " + repr(matches))
     source = matches[0]
     raw = source.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != DONOR_PIN:
+        raise ValueError("unreviewed MT6768 clock source")
     result, tables = generate(raw.decode())
     a.out.write_text(result)
     a.report.write_text(json.dumps({"donor_file": source.name,
