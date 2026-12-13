@@ -10,6 +10,7 @@ on:
       - tools/a31_66_native_clock_pll.py
       - tools/a31_66_native_clock_audio.py
       - tools/a31_66_native_clock_infra.inc.c
+      - tools/a31_66_native_clock_top_apmixed.inc.c
       - .github/workflows/a31-6.6-clock-fixed.yml
 permissions:
   contents: read
@@ -185,6 +186,32 @@ jobs:
           ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/provider/defined.txt
           ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/provider/undefined.txt
           printf '%s\n' 'Infrastructure provider candidate compiled; requires explicit Samsung A31 root compatible, reviewed TOP/APMIXED parents and DT. No initcall or runtime claim.' > reports/provider/status.txt
+      - name: Compile sparse-ID TOP and APMIXED provider lifecycle
+        run: |
+          set -euo pipefail
+          mkdir -p reports/top-apmixed
+          cat probe/a31-clock-candidate.c tools/a31_66_native_clock_top_apmixed.inc.c > probe/a31-top-apmixed.c
+          printf 'obj-m := a31-top-apmixed.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" a31-top-apmixed.o 2>&1 | tee reports/top-apmixed/build.log
+          cp probe/a31-top-apmixed.{c,o} reports/top-apmixed/
+          llvm-readelf -h reports/top-apmixed/a31-top-apmixed.o > reports/top-apmixed/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/top-apmixed/elf.txt
+          llvm-nm --defined-only reports/top-apmixed/a31-top-apmixed.o > reports/top-apmixed/defined.txt
+          llvm-nm --undefined-only reports/top-apmixed/a31-top-apmixed.o > reports/top-apmixed/undefined.txt
+          for symbol in a31_top_driver a31_apmixed_driver a31_top_probe a31_apmixed_probe a31_top_remove a31_apmixed_remove; do
+            grep -Eq "[[:space:]]${symbol}$" reports/top-apmixed/defined.txt
+          done
+          for symbol in mtk_alloc_clk_data mtk_free_clk_data mtk_clk_unregister_fixed_clks mtk_clk_unregister_factors mtk_clk_unregister_muxes mtk_clk_unregister_gates mtk_clk_unregister_composites mtk_clk_unregister_plls; do
+            grep -Eq "[[:space:]]${symbol}$" reports/top-apmixed/undefined.txt
+            grep -Eq "[[:space:]]${symbol}$" reports/link/defined.txt
+          done
+          for symbol in of_clk_add_hw_provider of_clk_del_provider; do
+            grep -Eq "[[:space:]]${symbol}$" reports/top-apmixed/undefined.txt
+          done
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/top-apmixed/defined.txt
+          ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/top-apmixed/undefined.txt
+          printf '%s\n' 'Sparse ID allocation and provider unwind compiled only; MM workaround, PLL semantics and hardware identification remain activation gates.' > reports/top-apmixed/status.txt
       - name: Hash results
         if: always()
         run: |
