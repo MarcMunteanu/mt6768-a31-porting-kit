@@ -837,12 +837,33 @@ jobs:
           clock="$modules/drivers/clk/mediatek"
           test -s "$kernel/Module.symvers"
           test -s "$clock/clk-mt6768.o"
-          # Keep the pinned driver's own Kbuild and module metadata.
-          # Full modpost is mandatory; do not downgrade undefined symbols to warnings.
-          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$clock" \
-            CONFIG_COMMON_CLK_MT6768=m KCFLAGS="-I$modules/include" \
-            clk-mt6768.ko 2>&1 | tee reports/a31-mt6768-clock-link.log
-          module="$clock/clk-mt6768.ko"
+          # The pinned source has GPL metadata and a tristate Kconfig, but
+          # its downstream Kbuild uses srctree/src wildcard guards. Do not
+          # reuse the standalone object or assume it was compiled as a module.
+          # Stage a fresh external Kbuild probe; leave the donor unchanged.
+          stage="$RUNNER_TEMP/a31-clock-module-probe"
+          mkdir "$stage"
+          cp "$clock/clk-mt6768.c" "$stage/"
+          printf '%s\n' 'obj-m := clk-mt6768.o' > "$stage/Makefile"
+          python3 - "$stage/clk-mt6768.c" <<'PY'
+          from pathlib import Path
+          import sys
+
+          p = Path(sys.argv[1])
+          source = p.read_text()
+          assert source.count('MODULE_LICENSE("GPL");') == 1
+          assert source.count("static const struct of_device_id of_match_clk_mt6768[]") == 1
+          assert "MODULE_DEVICE_TABLE" not in source
+          anchor = "};\n\nstatic int clk_mt6768_probe("
+          assert source.count(anchor) == 1
+          p.write_text(source.replace(anchor, "};\nMODULE_DEVICE_TABLE(of, of_match_clk_mt6768);\n\nstatic int clk_mt6768_probe(", 1))
+          PY
+          diff -u "$clock/clk-mt6768.c" "$stage/clk-mt6768.c" > reports/a31-mt6768-clock-probe.patch || test "$?" -eq 1
+          # Full modpost is mandatory; never suppress missing symbols.
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$stage" \
+            KCFLAGS="-I$clock -I$modules/include" modules \
+            2>&1 | tee reports/a31-mt6768-clock-link.log
+          module="$stage/clk-mt6768.ko"
           test -s "$module"
           llvm-readelf -h "$module" | tee reports/a31-mt6768-clock-module-elf.txt
           grep -Eq 'Machine:.*AArch64' reports/a31-mt6768-clock-module-elf.txt
