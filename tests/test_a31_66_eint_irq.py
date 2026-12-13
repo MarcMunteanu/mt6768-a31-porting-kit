@@ -17,6 +17,12 @@ class FdtMock:
 class TestIrq(unittest.TestCase):
     def test_plan(self):
         self.assertEqual(plan(FdtMock()), EXPECTED)
+    def test_gic_self_parent_maintenance_ppi(self):
+        f = FdtMock()
+        f.nodes["/gic"]["interrupt-parent"] = [1]
+        f.nodes["/gic"]["interrupts"] = [1, 9, 4, 0]
+        self.assertEqual(plan(f), EXPECTED)
+
     def test_nested_interrupt_domains(self):
         f = FdtMock()
         pmic = next(n for n in EXPECTED if "mt6358-pmic" in n)

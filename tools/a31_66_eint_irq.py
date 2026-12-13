@@ -56,14 +56,17 @@ def irq_parent(fdt, node, handles):
             parent = current.rsplit("/", 1)[0] or "/"
             if parent not in fdt.nodes:
                 raise ValueError("missing parent node: " + parent)
-        if parent in seen:
-            raise ValueError("interrupt parent cycle at " + parent)
-        seen.add(parent)
+        # of_irq_find_parent stops at a domain with #interrupt-cells
+        # before following that domain's parent. This also preserves the
+        # GIC's own maintenance PPI, whose interrupt-parent is itself.
         if "#interrupt-cells" in fdt.nodes[parent]:
             width = fdt.cells(parent, "#interrupt-cells")
             if len(width) != 1 or not 1 <= width[0] <= 16:
                 raise ValueError("invalid interrupt width at " + parent)
             return parent
+        if parent in seen:
+            raise ValueError("interrupt parent cycle at " + parent)
+        seen.add(parent)
         current = parent
 
 
