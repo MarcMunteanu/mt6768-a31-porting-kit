@@ -75,6 +75,10 @@ def provider_map(fdt: Fdt) -> dict[int, str]:
             fdt, node, "linux,phandle"
         )
         if values:
+            if len(values) != 1 or values[0] in (0, 0xffffffff):
+                raise ValueError(f"invalid phandle at {node}")
+            if values[0] in providers:
+                raise ValueError(f"duplicate phandle {values[0]:x}: {providers[values[0]]} and {node}")
             providers[values[0]] = node
     return providers
 
@@ -154,8 +158,16 @@ def audit(fdt: Fdt, node: str = "/mmc@11230000") -> dict:
     }
     if not fdt.cells(node, "interrupts"):
         raise ValueError("eMMC interrupts property is empty")
-    if not fdt.strings(node, "clock-names"):
+    names = fdt.strings(node, "clock-names")
+    if not names:
         raise ValueError("eMMC clock-names property is empty")
+    if all(value in providers for value in required["clocks"]) and len(names) != len(required["clocks"]):
+        raise ValueError("eMMC clock-names count differs from clock specifier count")
+    for name, values in required.items():
+        if not values:
+            raise ValueError(f"eMMC {name} property is empty")
+    if len(required["vmmc-supply"]) != 1:
+        raise ValueError("eMMC vmmc-supply must be one phandle")
     resolved = {
         name: [provider_record(fdt, providers, value) for value in values]
         for name, values in required.items()

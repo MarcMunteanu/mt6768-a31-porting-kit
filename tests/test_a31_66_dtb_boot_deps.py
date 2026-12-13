@@ -30,7 +30,7 @@ class FakeFdt:
             ("/clock", "compatible"): ["mediatek,mt6768-clk"],
             ("/pinctrl", "compatible"): ["mediatek,mt6768-pinctrl"],
             ("/regulator", "compatible"): ["regulator-fixed"],
-            ("/mmc@11230000", "clock-names"): ["source", "hclk"],
+            ("/mmc@11230000", "clock-names"): ["source"],
         }
 
     def children(self, node):
@@ -62,6 +62,31 @@ class BootDependencyAuditTest(unittest.TestCase):
         # With the provider missing its #clock-cells stride is unknowable, so
         # both remaining cells are conservatively reported rather than hidden.
         self.assertEqual(["clocks:63", "clocks:7"], report["summary"]["failures"])
+
+
+    def test_duplicate_phandles_rejected(self):
+        fdt = FakeFdt()
+        fdt.cell_props[("/regulator/vemc", "phandle")] = [2]
+        with self.assertRaisesRegex(ValueError, "duplicate phandle"):
+            audit(fdt)
+
+    def test_clock_name_count_mismatch_rejected(self):
+        fdt = FakeFdt()
+        fdt.string_props[("/mmc@11230000", "clock-names")] = ["source", "hclk"]
+        with self.assertRaisesRegex(ValueError, "clock-names count"):
+            audit(fdt)
+
+    def test_empty_pinctrl_rejected(self):
+        fdt = FakeFdt()
+        fdt.cell_props[("/mmc@11230000", "pinctrl-0")] = []
+        with self.assertRaisesRegex(ValueError, "pinctrl-0 property is empty"):
+            audit(fdt)
+
+    def test_invalid_regulator_reference_count_rejected(self):
+        fdt = FakeFdt()
+        fdt.cell_props[("/mmc@11230000", "vmmc-supply")] = [4, 4]
+        with self.assertRaisesRegex(ValueError, "one phandle"):
+            audit(fdt)
 
 
 if __name__ == "__main__":
