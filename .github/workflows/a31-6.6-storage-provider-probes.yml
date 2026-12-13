@@ -7,6 +7,7 @@ on:
       - .github/workflows/a31-6.6-storage-provider-probes.yml
       - configs/a31_6.6_storage.fragment
       - tools/a31_66_native_pinctrl.py
+      - tools/a31_66_native_pwrap.py
 permissions:
   contents: read
 jobs:
@@ -180,6 +181,26 @@ jobs:
             cp "$kernel/$DONOR_DIR/pinctrl-mtk-common-v2.o" reports/
             llvm-readelf -h reports/pinctrl-mtk-common-v2.o | tee reports/native-common-elf.txt
             grep -Eq 'Machine:.*AArch64' reports/native-common-elf.txt
+          fi
+          if [ "$DOMAIN" = pwrap ]; then
+            python3 tools/a31_66_native_pwrap.py reports/contracts/donor.c probe/candidate.c
+            PYTHONPATH=tools python3 - <<'PY'
+          from pathlib import Path
+          from a31_66_native_pwrap import generate, CALL
+          raw = Path("reports/contracts/donor.c").read_bytes()
+          out = generate(raw)
+          assert out == Path("probe/candidate.c").read_text()
+          assert out.count('pr_err("A31 PWRAP: %s: %s\\n",') == 6
+          for a,b in CALL.findall(raw.decode()):
+              assert a + ', ' + b in out
+          try:
+              generate(raw + b"\n")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("unreviewed PWRAP source accepted")
+          PY
+            cp probe/candidate.c reports/pwrap-native-diagnostics.c
           fi
           printf 'obj-m := candidate.o\n' > probe/Makefile
           python3 - <<'PY'
