@@ -1,6 +1,9 @@
 import unittest
+import struct
+import tempfile
+from pathlib import Path
 
-from tools.a31_66_dtb_boot_deps import audit
+from tools.a31_66_dtb_boot_deps import Fdt, audit, provider_map
 
 
 class FakeFdt:
@@ -87,6 +90,31 @@ class BootDependencyAuditTest(unittest.TestCase):
         fdt.cell_props[("/mmc@11230000", "vmmc-supply")] = [4, 4]
         with self.assertRaisesRegex(ValueError, "one phandle"):
             audit(fdt)
+
+
+    def test_exact_node_names_with_and_without_unit_address(self):
+        def padded(data):
+            return data + b"\0" * (-len(data) % 4)
+        def token(value):
+            return struct.pack(">I", value)
+        def node(name, phandle):
+            return (token(1) + padded(name.encode() + b"\0") +
+                    struct.pack(">IIII", 3, 4, 0, phandle) + token(2))
+        body = (token(1) + padded(b"\0") +
+                node("gpio@10005000", 0x2d) + node("gpio", 0x157) +
+                token(2) + token(9))
+        strings = b"phandle\0"
+        off_struct = 56
+        off_strings = off_struct + len(body)
+        header = struct.pack(">10I", 0xd00dfeed, off_strings + len(strings),
+                             off_struct, off_strings, 40, 17, 16, 0,
+                             len(strings), len(body))
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "fixture.dtb"
+            file.write_bytes(header + b"\0" * 16 + body + strings)
+            fdt = Fdt(file)
+            self.assertEqual(fdt.cells("/gpio", "phandle"), [0x157])
+            self.assertEqual(provider_map(fdt), {0x2d: "/gpio@10005000", 0x157: "/gpio"})
 
 
 if __name__ == "__main__":

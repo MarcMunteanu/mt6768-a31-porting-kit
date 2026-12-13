@@ -10,40 +10,93 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import struct
 from pathlib import Path
 
 
 class Fdt:
-    def __init__(self, dtb: Path):
-        self.dtb = dtb
+    """Read exact node paths from FDT structure tokens.
 
-    def _get(self, *args: str) -> str:
-        if args[0] == "-l":
-            command = ["fdtget", "-l", str(self.dtb), args[1]]
-        elif args[0] == "-t":
-            command = ["fdtget", "-t", args[1], str(self.dtb), args[2], args[3]]
-        else:
-            raise ValueError(f"unsupported fdtget operation: {args[0]}")
-        result = subprocess.run(
-            command,
-            check=False,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        if result.returncode:
-            raise KeyError(" ".join(args))
-        return result.stdout.strip()
+    libfdt path lookup can treat an omitted unit address as a match for
+    an earlier sibling, e.g. /gpio and /gpio@10005000. Preserve exact names.
+    """
+    def __init__(self, dtb: Path):
+        data = dtb.read_bytes()
+        if len(data) < 40:
+            raise ValueError("truncated FDT header")
+        magic, total, off_struct, off_strings, _, version, _, _, strings_size, struct_size = struct.unpack_from(">10I", data)
+        if magic != 0xd00dfeed or version < 17 or total > len(data):
+            raise ValueError("invalid FDT header")
+        end = off_struct + struct_size
+        str_end = off_strings + strings_size
+        if min(off_struct, off_strings) < 40 or end > total or str_end > total:
+            raise ValueError("invalid FDT block bounds")
+        self.nodes = {}
+        stack = []
+        pos = off_struct
+        while pos + 4 <= end:
+            token, = struct.unpack_from(">I", data, pos)
+            pos += 4
+            if token == 1:
+                stop = data.index(b"\0", pos, end)
+                name = data[pos:stop].decode("ascii")
+                pos = (stop + 4) & ~3
+                if "/" in name or (not stack and name) or (stack and not name):
+                    raise ValueError("invalid FDT node name")
+                node = "/" if not stack else stack[-1].rstrip("/") + "/" + name
+                if node in self.nodes:
+                    raise ValueError("duplicate exact FDT node: " + node)
+                self.nodes[node] = {}
+                stack.append(node)
+            elif token == 2:
+                if not stack:
+                    raise ValueError("unbalanced FDT node")
+                stack.pop()
+            elif token == 3:
+                if not stack or pos + 8 > end:
+                    raise ValueError("invalid FDT property")
+                size, nameoff = struct.unpack_from(">II", data, pos)
+                pos += 8
+                if pos + size > end or nameoff >= strings_size:
+                    raise ValueError("invalid FDT property bounds")
+                first = off_strings + nameoff
+                last = data.index(b"\0", first, str_end)
+                name = data[first:last].decode("ascii")
+                if name in self.nodes[stack[-1]]:
+                    raise ValueError("duplicate FDT property: " + name)
+                self.nodes[stack[-1]][name] = data[pos:pos + size]
+                pos = (pos + size + 3) & ~3
+            elif token == 4:
+                continue
+            elif token == 9:
+                if stack or "/" not in self.nodes:
+                    raise ValueError("unbalanced FDT structure")
+                return
+            else:
+                raise ValueError("unknown FDT token")
+        raise ValueError("unterminated FDT structure")
 
     def children(self, node: str) -> list[str]:
-        return self._get("-l", node).split()
+        if node not in self.nodes:
+            raise KeyError(node)
+        prefix = node.rstrip("/") + "/"
+        return [path[len(prefix):] for path in self.nodes
+                if path.startswith(prefix) and path != node
+                and "/" not in path[len(prefix):]]
 
     def strings(self, node: str, prop: str) -> list[str]:
-        return self._get("-t", "s", node, prop).split()
+        value = self.nodes[node][prop]
+        if not value:
+            return []
+        if not value.endswith(b"\0"):
+            raise ValueError("unterminated FDT string property: " + prop)
+        return [part.decode("ascii") for part in value[:-1].split(b"\0")]
 
     def cells(self, node: str, prop: str) -> list[int]:
-        return [int(value, 16) for value in self._get("-t", "x", node, prop).split()]
+        value = self.nodes[node][prop]
+        if len(value) % 4:
+            raise ValueError("invalid FDT cell property: " + prop)
+        return list(struct.unpack(">" + "I" * (len(value) // 4), value))
 
 
 def all_nodes(fdt: Fdt, node: str = "/") -> list[str]:
@@ -200,7 +253,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         report = audit(Fdt(args.dtb), args.node)
-    except (KeyError, ValueError) as error:
+    except (KeyError, ValueError, OSError, struct.error) as error:
         report = {
             "schema": 1,
             "mode": "offline-resolved-dtb-provider-audit",
