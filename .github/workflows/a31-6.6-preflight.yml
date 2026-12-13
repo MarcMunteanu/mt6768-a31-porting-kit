@@ -20,6 +20,7 @@ on:
       - tools/a31_66_boot_config.py
       - tools/a31_66_repack_boot.py
       - tools/a31_66_dtb_boot_deps.py
+      - tools/a31_66_reserved_memory.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
       - kernel/a31-6.6/dts/a31-storage.dts
@@ -42,6 +43,7 @@ on:
       - tests/test_a31_66_boot_config.py
       - tests/test_a31_66_repack_boot.py
       - tests/test_a31_66_dtb_boot_deps.py
+      - tests/test_a31_66_reserved_memory.py
       - .github/workflows/a31-6.6-preflight.yml
 
 permissions:
@@ -316,6 +318,9 @@ jobs:
           test "$(fdtget -t s "$output" "$ramoops" status)" = okay
           sha256sum reports/a31-early-log-memory.dtbo "$base" "$output" \
             | tee reports/a31-early-log-memory-composition.sha256
+          python3 tools/a31_66_reserved_memory.py \
+            --dtb "$output" \
+            --out reports/a31-early-log-memory-overlaps.json
 
       - name: Stage and register S2MU106 MFD core
         run: |
