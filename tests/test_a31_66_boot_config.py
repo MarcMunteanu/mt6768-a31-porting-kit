@@ -16,6 +16,10 @@ class BootConfigTest(unittest.TestCase):
         self.assertEqual("y", result["groups"]["diagnostics"]["CONFIG_PSTORE_CONSOLE"])
         self.assertEqual("y", result["groups"]["diagnostics"]["CONFIG_PSTORE_PMSG"])
 
+    def test_empty_requirements_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "No CONFIG requirements found"):
+            audit("CONFIG_MMC_MTK=y\n", "# malformed or empty fragment\n")
+
     def test_missing_or_module_setting_fails(self):
         result = audit(
             "CONFIG_EXT4_FS=y\nCONFIG_DM_VERITY=m\n",

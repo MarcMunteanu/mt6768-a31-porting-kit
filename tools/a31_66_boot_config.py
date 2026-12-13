@@ -31,6 +31,8 @@ def parse_requirements(text):
 def audit(config_text, requirement_text):
     config = parse_config(config_text)
     required = parse_requirements(requirement_text)
+    if not required:
+        raise ValueError("No CONFIG requirements found")
     mismatches = {
         key: {"expected": expected, "actual": config.get(key, "absent")}
         for key, expected in sorted(required.items())
