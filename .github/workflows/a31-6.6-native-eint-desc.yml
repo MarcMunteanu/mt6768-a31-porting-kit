@@ -14,7 +14,7 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p test_a31_66_native_eint_desc.py -v
@@ -126,6 +126,50 @@ jobs:
           cp regenerated/a31-pinctrl-common-native.c reports/link/
           cp "kernel/$dir/pinctrl-paris.c" "kernel/$dir/mtk-eint.c" reports/link/
           printf '%s\n' 'Relocatable ARM64 link only; unresolved kernel-core symbols retained for inspection. No driver registration, full vmlinux link, MODPOST, or flash certification.' > reports/link/status.txt
+      - name: Integrate candidate into Kbuild and build a real kernel Image
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y dwarves bc cpio rsync lz4 zstd kmod
+          dir=drivers/pinctrl/mediatek
+          src="$dir/pinctrl-a31-mt6768-candidate.c"
+          test ! -e "kernel/$src"
+          cp probe/driver_candidate.c "kernel/$src"
+          for header in probe/*6768*.h; do
+            dest="$dir/$(basename "$header")"
+            if test -e "kernel/$dest"; then
+              cmp "$header" "kernel/$dest"
+            else
+              cp "$header" "kernel/$dest"
+              git -C kernel add -N "$dest"
+            fi
+          done
+          grep -Fx CONFIG_PINCTRL_MTK_PARIS=y kernel/.config
+          grep -Fx CONFIG_EINT_MTK=y kernel/.config
+          ! grep -F 'pinctrl-a31-mt6768-candidate.o' "kernel/$dir/Makefile"
+          printf '\nobj-$(CONFIG_PINCTRL_MTK_PARIS) += pinctrl-a31-mt6768-candidate.o\n' >> "kernel/$dir/Makefile"
+          git -C kernel add -N "$src"
+          mkdir -p reports/full
+          git -C kernel diff --binary -- "$dir" > reports/full/a31-pinctrl-kbuild.patch
+          test -s reports/full/a31-pinctrl-kbuild.patch
+          make -C kernel ARCH=arm64 LLVM=1 olddefconfig
+          cp kernel/.config reports/full/kernel.config
+          make -C kernel ARCH=arm64 LLVM=1 -j"$(nproc)" Image 2>&1 | tee reports/full/build.log
+          test -s kernel/vmlinux
+          test -s kernel/System.map
+          test -s kernel/arch/arm64/boot/Image
+          test -s "kernel/$dir/pinctrl-a31-mt6768-candidate.o"
+          llvm-nm --defined-only kernel/vmlinux > reports/full/vmlinux-defined.txt
+          for symbol in mtk_paris_pinctrl_probe mtk_eint_do_init mtk_hw_set_value; do
+            grep -Eq "[[:space:]]${symbol}$" reports/full/vmlinux-defined.txt
+          done
+          llvm-nm --defined-only "kernel/$dir/pinctrl-a31-mt6768-candidate.o" > reports/full/candidate-defined.txt
+          grep -Eq '[[:space:]]a31_native_pinctrl_driver$' reports/full/candidate-defined.txt
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/full/candidate-defined.txt
+          python3 -c 'from pathlib import Path; p=Path("kernel/arch/arm64/boot/Image"); assert p.read_bytes()[56:60] == b"ARM\\x64"'
+          cp kernel/arch/arm64/boot/Image kernel/System.map reports/full/
+          make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/full/kernel.release
+          sha256sum kernel/vmlinux > reports/full/vmlinux.sha256
+          printf '%s\n' 'Full Image build with the native pinctrl candidate compiled into Kbuild; platform registration and physical boot remain unverified. NOT FLASHABLE.' > reports/full/status.txt
       - name: Hash results
         if: always()
         run: |
