@@ -12,6 +12,7 @@ on:
       - tools/a31_66_native_gate_provider.py
       - tools/a31_66_native_top_transaction.py
       - tools/a31_66_native_apmixed_transaction.py
+      - tools/a31_66_native_peri_transaction.py
       - tools/a31_66_native_audio.py
       - tests/test_a31_66_native_top_fixed.py
       - .github/workflows/a31-6.6-native-infracfg.yml
@@ -90,12 +91,31 @@ jobs:
           cp probe/a31-top-transaction.c reports/
           python3 tools/a31_66_native_apmixed_transaction.py probe probe/a31-apmixed-transaction.c
           cp probe/a31-apmixed-transaction.c reports/
+          python3 tools/a31_66_native_peri_transaction.py "$donor" probe/a31-other-gates.c probe/a31-peri-transaction.c
+          cp probe/a31-peri-transaction.c reports/
+          PYTHONPATH=tools python3 - "$donor" <<'PY'
+          from pathlib import Path
+          import sys
+          from a31_66_native_peri_transaction import generate
+          raw = Path(sys.argv[1]).read_bytes()
+          gates = Path("probe/a31-other-gates.c").read_text()
+          assert generate(raw, gates) == Path("probe/a31-peri-transaction.c").read_text()
+          for source, table in [(raw + b"\n", gates),
+                                (raw, gates.replace('"periaxi_disable", "axi_ck", &peri_cg_regs, 31', '"periaxi_disable", "axi_ck", &peri_cg_regs, 30')),
+                                (raw, gates.replace(".set_ofs = 0x20C,", ".set_ofs = 0x208,"))]:
+              try:
+                  generate(source, table)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError("invalid PERICFG input accepted")
+          PY
           mkdir -p collision-test
           cp probe/a31-pll.c probe/a31-other-gates.c collision-test/
           sed -i 's/GATE_MTK_FLAGS(CLK_APMIXED_SSUSB26M,/GATE_MTK_FLAGS(CLK_APMIXED_ARMPLL,/' collision-test/a31-other-gates.c
           if python3 tools/a31_66_native_apmixed_transaction.py collision-test collision-test/rejected.c; then exit 1; fi
           test ! -e collision-test/rejected.c
-          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o a31-audio.o a31-gate-provider.o a31-top-transaction.o a31-apmixed-transaction.o\n' > probe/Makefile
+          printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o a31-audio.o a31-gate-provider.o a31-top-transaction.o a31-apmixed-transaction.o a31-peri-transaction.o\n' > probe/Makefile
       - name: Compile against native kernel clock headers only
         run: |
           set -o pipefail
@@ -178,7 +198,18 @@ jobs:
           grep -q ' a31_apmixed_fixture_cleanup$' reports/apmixed-transaction-defined.txt
           if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/apmixed-transaction-defined.txt reports/apmixed-transaction-unresolved.txt; then exit 1; fi
           cp probe/a31-apmixed-transaction.o reports/
-          sha256sum reports/a31-infracfg.* reports/a31-top-fixed.* reports/a31-top-mux.* reports/a31-pll.* reports/a31-other-gates.* reports/a31-audio.* reports/a31-gate-provider.* reports/a31-top-transaction.* reports/a31-apmixed-transaction.* > reports/SHA256SUMS
+          make -C kernel-6.6 ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel-6.6/drivers/clk/mediatek -I$PWD/probe/include" \
+            a31-peri-transaction.o 2>&1 | tee reports/peri-transaction-compile.log
+          llvm-readelf -h probe/a31-peri-transaction.o | tee reports/peri-transaction-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/peri-transaction-elf.txt
+          llvm-nm --undefined-only probe/a31-peri-transaction.o > reports/peri-transaction-unresolved.txt
+          llvm-nm --defined-only probe/a31-peri-transaction.o > reports/peri-transaction-defined.txt
+          grep -q ' a31_peri_fixture_prepare$' reports/peri-transaction-defined.txt
+          grep -q ' a31_peri_fixture_cleanup$' reports/peri-transaction-defined.txt
+          if grep -Eq ' (init_module|cleanup_module|of_clk_add_hw_provider|platform_driver_register)$' reports/peri-transaction-defined.txt reports/peri-transaction-unresolved.txt; then exit 1; fi
+          cp probe/a31-peri-transaction.o reports/
+          (cd reports && sha256sum a31-infracfg.* a31-top-fixed.* a31-top-mux.* a31-pll.* a31-other-gates.* a31-audio.* a31-gate-provider.* a31-top-transaction.* a31-apmixed-transaction.* a31-peri-transaction.* > SHA256SUMS) > reports/SHA256SUMS
       - uses: actions/upload-artifact@v4
         if: always()
         with:
