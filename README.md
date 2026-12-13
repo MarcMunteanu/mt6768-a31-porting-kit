@@ -159,11 +159,13 @@ names. `tools/a31_66_sources.py` refuses moved source tips.
 The checked boot contract records A31 header-v2 facts (2048-byte page, 32 MiB
 partition, load offsets, board identifier and Samsung trailer) from a pinned
 public recovery reference, but deliberately rejects that reference's permissive
-command line and test AVB key. A testable production-derived `boot.img` still
-requires the exact stock A31 `boot.img.lz4` (or matching AP firmware) so its
-ramdisk, command line, DT table and Samsung/AVB layout can be audited and
-preserved. No synthetic or donor-device boot image is published as an A31
-result.
+command line and test AVB key. An exact SM-A315F stock boot image from firmware marker `A315FXXU5DXJ1` has now
+been supplied and audited by SHA-256. It confirms header v2, 2048-byte pages, a
+32 MiB partition, board `SRPSL24A005`, one Android DT-table entry, the production
+ramdisk and an AVB 1.0 footer. The proprietary binary is not committed. The
+repacker preserves the stock ramdisk/header contract and replaces only the
+kernel and DT table, but emits an explicitly unsigned candidate without copying
+the stale stock AVB footer. No physical boot or flash-safe release is claimed.
 
 Remaining kernel work includes the device-specific MT6768 storage controller,
 clock/regulator/power dependencies, complete A31 board DT, charger/USB-PD,
