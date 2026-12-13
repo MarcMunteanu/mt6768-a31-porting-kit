@@ -5,6 +5,7 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - tools/a31_66_clock_dt_identity.py
+      - tools/a31_66_storage_clock_closure.py
       - .github/workflows/a31-6.6-clock-dt.yml
 permissions:
   contents: read
@@ -27,6 +28,18 @@ jobs:
           run-id: 49165990430
           github-token: ${{ github.token }}
           path: clocks
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-msdcpll-NOT-FLASHABLE
+          run-id: 49167411347
+          github-token: ${{ github.token }}
+          path: msdcpll
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-clock-dt-NOT-FLASHABLE
+          run-id: 49167321248
+          github-token: ${{ github.token }}
+          path: prior-audit
       - name: Stage A31 root identity and audit storage dependency closure
         run: |
           set -euo pipefail
@@ -48,6 +61,13 @@ jobs:
           assert emmc["crypto_clk"]["unresolved_possible_parents"] == ["msdcpll"]
           assert not r["flashable"] and not r["provider_registered"]
           PY
+      - name: Verify corrected storage clock ancestry without changing the DT
+        run: |
+          set -euo pipefail
+          for artifact in msdcpll prior-audit; do (cd "$artifact" && sha256sum -c SHA256SUMS); done
+          cmp prior-audit/clock-ancestry.json reports/clock-ancestry.json
+          python3 tools/a31_66_storage_clock_closure.py clocks/link/a31-clock-candidate.c msdcpll/candidate.c clocks/mt6768-clk.h reports/clock-ancestry.json reports/storage-clock-closure.json
+          cat reports/storage-clock-closure.json
       - name: Hash results
         if: always()
         run: |
