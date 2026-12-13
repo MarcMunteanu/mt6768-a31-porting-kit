@@ -230,6 +230,7 @@ jobs:
       - name: Compile and apply A31 storage wiring overlay
         run: |
           cpp -P -nostdinc -undef -x assembler-with-cpp \
+            -I source-bundle/kernel-6.6/include \
             -I source-bundle/kernel-modules-6.6/include \
             kernel/a31-6.6/dts/a31-storage.dts \
             > reports/a31-storage.preprocessed.dts
