@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/a31-6.6-storage-provider-probes.yml
       - configs/a31_6.6_storage.fragment
+      - tools/a31_66_native_pinctrl.py
 permissions:
   contents: read
 jobs:
@@ -143,6 +144,42 @@ jobs:
               test -f "$f"
               cp "$f" probe/
             done
+          fi
+          if [ "$DOMAIN" = pinctrl ]; then
+            python3 tools/a31_66_native_pinctrl.py \
+              reports/contracts/donor.c reports/contracts/donor-pinctrl-mtk-common-v2.c \
+              reports/contracts/native-pinctrl-mtk-common-v2.c probe
+            PYTHONPATH=tools python3 - <<'PY'
+          from pathlib import Path
+          from a31_66_native_pinctrl import generate
+          p = Path("reports/contracts")
+          args = [(p / name).read_bytes() for name in
+                  ("donor.c", "donor-pinctrl-mtk-common-v2.c", "native-pinctrl-mtk-common-v2.c")]
+          s, n = generate(*args)
+          assert s == Path("probe/a31-pinctrl-native.c").read_text()
+          assert n == Path("probe/a31-pinctrl-common-native.c").read_text()
+          assert "arch_initcall(" not in s and "platform_driver_register(" not in s
+          assert "FLAG_RACE_FREE_ACCESS" not in s and "FLAG_DRIVE_SET_RAW" not in s
+          for i in range(3):
+              bad = args.copy()
+              bad[i] += b"\n"
+              try:
+                  generate(*bad)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError("source pin rejection failed")
+          PY
+            cp probe/a31-pinctrl-native.c probe/a31-pinctrl-common-native.c reports/
+            cp probe/a31-pinctrl-native.c probe/candidate.c
+            # Compile the real native framework with the scoped change,
+            # not an invented FLAG_* definition in the candidate.
+            cp probe/a31-pinctrl-common-native.c "$kernel/$DONOR_DIR/pinctrl-mtk-common-v2.c"
+            make -C "$kernel" ARCH=arm64 LLVM=1 -j2 "$DONOR_DIR/pinctrl-mtk-common-v2.o" \
+              2>&1 | tee reports/native-common-build.log
+            cp "$kernel/$DONOR_DIR/pinctrl-mtk-common-v2.o" reports/
+            llvm-readelf -h reports/pinctrl-mtk-common-v2.o | tee reports/native-common-elf.txt
+            grep -Eq 'Machine:.*AArch64' reports/native-common-elf.txt
           fi
           printf 'obj-m := candidate.o\n' > probe/Makefile
           python3 - <<'PY'
