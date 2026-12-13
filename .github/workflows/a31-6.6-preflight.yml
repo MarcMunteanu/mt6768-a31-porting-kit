@@ -910,6 +910,42 @@ jobs:
           path: a31-6.6-integration-bundle/
           if-no-files-found: error
           compression-level: 6
+          include-hidden-files: true
+
+      - name: Download uploaded integration bundle for round-trip verification
+        uses: actions/download-artifact@v4
+        with:
+          name: a31-6.6-integration-bundle-${{ github.sha }}
+          path: uploaded-integration-bundle
+
+      - name: Verify uploaded integration bundle
+        run: |
+          cd uploaded-integration-bundle
+          test -s .config
+          sha256sum --check SHA256SUMS | tee ../reports/a31-integration-upload-checksums.txt
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          manifest = json.loads(Path("manifest.json").read_text())
+          assert manifest["head_commit"] == os.environ["GITHUB_SHA"]
+          expected = {entry["path"]: entry for entry in manifest["files"]}
+          actual = {p.as_posix() for p in Path(".").rglob("*") if p.is_file()}
+          assert actual == set(expected) | {"manifest.json", "SHA256SUMS"}, (actual, expected.keys())
+          for name, entry in expected.items():
+              p = Path(name)
+              assert p.stat().st_size == entry["size"], name
+              with p.open("rb") as stream:
+                  assert hashlib.file_digest(stream, "sha256").hexdigest() == entry["sha256"], name
+          assert ".config" in expected
+          report = {"status": "pass", "head_commit": manifest["head_commit"],
+                    "manifest_files_verified": len(expected),
+                    "config_present": True, "physical_boot_verified": False}
+          Path("../reports/a31-integration-upload-verification.json").write_text(
+              json.dumps(report, indent=2) + "\n")
+          PY
 
       - name: Compile MT6768 clock provider object against final ARM64 config
         timeout-minutes: 10
