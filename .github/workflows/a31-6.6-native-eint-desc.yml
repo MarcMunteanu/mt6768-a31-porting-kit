@@ -88,46 +88,10 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/driver-elf.txt
           llvm-nm --defined-only reports/driver_candidate.o > reports/driver-defined.txt
           llvm-nm --undefined-only reports/driver_candidate.o > reports/driver-undefined.txt
-          grep -Eq '[[:space:]]a31_native_pinctrl_driver        if: always()
-        run: |
-          mkdir -p reports
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-eint-descriptor-NOT-FLASHABLE
-          path: reports/
- reports/driver-defined.txt
-          grep -Eq '[[:space:]]mtk_paris_pinctrl_probe        if: always()
-        run: |
-          mkdir -p reports
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-eint-descriptor-NOT-FLASHABLE
-          path: reports/
- reports/driver-undefined.txt
-          ! grep -Eq '[[:space:]](init_module|cleanup_module)        if: always()
-        run: |
-          mkdir -p reports
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-eint-descriptor-NOT-FLASHABLE
-          path: reports/
- reports/driver-defined.txt
-          ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)        if: always()
-        run: |
-          mkdir -p reports
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-eint-descriptor-NOT-FLASHABLE
-          path: reports/
- reports/driver-undefined.txt
+          grep -Eq '[[:space:]]a31_native_pinctrl_driver$' reports/driver-defined.txt
+          grep -Eq '[[:space:]]mtk_paris_pinctrl_probe$' reports/driver-undefined.txt
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/driver-defined.txt
+          ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/driver-undefined.txt
           printf '%s\n' 'Native Paris probe binding compiled; no live registration, MODPOST, runtime or hardware validation.' > reports/driver-status.txt
       - name: Hash results
         if: always()
