@@ -9,6 +9,7 @@ on:
       - tools/a31_66_native_clock_mux.py
       - tools/a31_66_native_clock_pll.py
       - tools/a31_66_native_clock_audio.py
+      - tools/a31_66_native_clock_peripheral.py
       - tools/a31_66_native_clock_infra.inc.c
       - tools/a31_66_native_clock_top_apmixed.inc.c
       - .github/workflows/a31-6.6-clock-fixed.yml
@@ -212,6 +213,25 @@ jobs:
           ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/top-apmixed/defined.txt
           ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/top-apmixed/undefined.txt
           printf '%s\n' 'Sparse ID allocation and provider unwind compiled only; MM workaround, PLL semantics and hardware identification remain activation gates.' > reports/top-apmixed/status.txt
+      - name: Compile remaining 74 stock-matched peripheral gates
+        run: |
+          set -euo pipefail
+          mkdir -p reports/peripheral
+          python3 tools/a31_66_native_clock_peripheral.py reports/clk-mt6768.c reports/stock-clk-mt6768.c reports/mt6768-clk.h probe/peripheral.c reports/peripheral/contract.json
+          cat reports/peripheral/contract.json
+          printf 'obj-m := peripheral.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" peripheral.o 2>&1 | tee reports/peripheral/build.log
+          cp probe/peripheral.{c,o} reports/peripheral/
+          llvm-readelf -h reports/peripheral/peripheral.o > reports/peripheral/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/peripheral/elf.txt
+          llvm-nm --defined-only reports/peripheral/peripheral.o > reports/peripheral/defined.txt
+          llvm-nm --undefined-only reports/peripheral/peripheral.o > reports/peripheral/undefined.txt
+          for table in mm mfgcfg gce peri audio mipi0a mipi0b mipi1a mipi1b mipi2a mipi2b venc vdec cam img; do
+            grep -Eq "[[:space:]]a31_register_${table}_clks$" reports/peripheral/defined.txt
+          done
+          grep -Eq '[[:space:]]mtk_clk_register_gates$' reports/peripheral/undefined.txt
+          ! grep -Eq '[[:space:]](__platform_driver_register|of_clk_add_hw_provider)$' reports/peripheral/undefined.txt
       - name: Hash results
         if: always()
         run: |
