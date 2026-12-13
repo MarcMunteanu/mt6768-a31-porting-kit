@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -50,3 +51,28 @@ class A31SixSixSourceTests(unittest.TestCase):
             [entry["name"] for entry in entries],
             ["kernel-6.6", "a31-stock", "kernel-modules-6.6", "mt6768-connectivity-6.6"],
         )
+
+    def test_materialize_uses_pinned_commit_after_branch_moves(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote = root / "upstream"
+            subprocess.run(["git", "init", "-b", "stable", str(remote)], check=True, capture_output=True)
+            def git(*args):
+                return MODULE.run(["git", "-C", str(remote), *args])
+            git("config", "user.name", "Source fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            (remote / "payload").write_text("pinned")
+            git("add", "payload")
+            git("commit", "-m", "pinned")
+            pinned = git("rev-parse", "HEAD")
+            (remote / "payload").write_text("new branch tip")
+            git("commit", "-am", "advance branch")
+            self.assertNotEqual(git("rev-parse", "HEAD"), pinned)
+            entry = source("kernel", pinned)
+            # Local transport fixture: manifest URL validation is tested separately.
+            entry["url"] = remote.as_uri()
+            report = MODULE.materialize([entry], root / "checkout")
+            self.assertEqual(report[0]["revision"], pinned)
+            tree = Path(report[0]["path"])
+            self.assertEqual((tree / "payload").read_text(), "pinned")
+            self.assertEqual(MODULE.run(["git", "-C", str(tree), "rev-parse", "HEAD"]), pinned)
