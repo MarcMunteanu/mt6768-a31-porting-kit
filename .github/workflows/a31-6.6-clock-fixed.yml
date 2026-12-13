@@ -42,7 +42,11 @@ jobs:
           cp donor/include/dt-bindings/clock/*6768* reports/
           for name in clk-mtk.h clk-gate.h clk-mux.h clk-pll.h; do
             cp "kernel/drivers/clk/mediatek/$name" "reports/native-$name"
-            cp "donor/drivers/clk/mediatek/$name" "reports/donor-$name"
+            if test -f "donor/drivers/clk/mediatek/$name"; then
+              cp "donor/drivers/clk/mediatek/$name" "reports/donor-$name"
+            else
+              printf '%s\n' "$name absent from pinned donor" >> reports/donor-missing-headers.txt
+            fi
           done
       - name: Generate real MT6768 native clock candidate
         run: |
