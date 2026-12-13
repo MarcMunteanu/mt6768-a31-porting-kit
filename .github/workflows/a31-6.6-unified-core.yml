@@ -56,11 +56,23 @@ jobs:
           run-id: 49170495278
           github-token: ${{ github.token }}
           path: runtime
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-composite-unwind-NOT-FLASHABLE
+          run-id: 49171224871
+          github-token: ${{ github.token }}
+          path: composite
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-pwrap-unwind-NOT-FLASHABLE
+          run-id: 49172562061
+          github-token: ${{ github.token }}
+          path: pwrap
       - name: Verify exact inputs and reproduce unified source
         run: |
           set -euo pipefail
           mkdir -p reports
-          for artifact in pins debounce clocks lifetime msdcpll providers runtime; do
+          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap; do
             (cd "$artifact" && sha256sum -c SHA256SUMS)
           done
           git init kernel
@@ -109,13 +121,26 @@ jobs:
           ! grep -F clk-a31-mt6768-candidate.o "kernel/$dir/Makefile"
           printf '\nobj-$(CONFIG_COMMON_CLK_MEDIATEK) += clk-a31-mt6768-candidate.o\n' >> "kernel/$dir/Makefile"
           git -C kernel add -N "$src"
+          # Reuse only the previously tested native cleanup patches, not a
+          # speculative MT6765-to-MT6768 PMIC binding.
+          git -C kernel apply --check "$PWD/composite/clock-composite-unwind.patch"
+          git -C kernel apply "$PWD/composite/clock-composite-unwind.patch"
+          cmp kernel/drivers/clk/mediatek/clk-mtk.c composite/clk-mtk.c
+          git -C kernel apply --check "$PWD/pwrap/pwrap-unwind.patch"
+          git -C kernel apply "$PWD/pwrap/pwrap-unwind.patch"
+          cmp kernel/drivers/soc/mediatek/mtk-pmic-wrap.c pwrap/mtk-pmic-wrap.c
+          grep -F 'PASS: 9 failure prefixes and sparse absent-first-slot case' composite/test/after.log
+          grep -F 'PASS: six PMIC clock unwind cases' pwrap/test/after.log
+          cp composite/test/after.log reports/composite-unwind-test.log
+          cp pwrap/test/after.log reports/pwrap-unwind-test.log
+          cp pwrap/test/register-audit.json reports/pwrap-register-audit.json
           # Include all newly applied pin files in the reproducible patch.
           git -C kernel ls-files --others --exclude-standard -z | xargs -0 -r git -C kernel add -N --
           git -C kernel diff --binary > reports/unified-core.patch
           test -s reports/unified-core.patch
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -124,7 +149,7 @@ jobs:
           sudo apt-get "${aptopts[@]}" update
           sudo apt-get "${aptopts[@]}" install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc cpio rsync lz4 zstd kmod
           make -C kernel ARCH=arm64 LLVM=1 olddefconfig
-          for config in ARCH_MEDIATEK COMMON_CLK_MEDIATEK PINCTRL_MTK_PARIS EINT_MTK MMC_MTK MTK_PMIC_WRAP MFD_MT6397 REGULATOR_MT6358; do
+          for config in ARCH_MEDIATEK ARM_GIC_V3 IRQ_DOMAIN_HIERARCHY COMMON_CLK_MEDIATEK PINCTRL_MTK_PARIS EINT_MTK MMC_MTK MTK_PMIC_WRAP MFD_MT6397 REGULATOR_MT6358; do
             grep -Fx "CONFIG_${config}=y" kernel/.config
           done
           cp kernel/.config reports/kernel.config
@@ -134,7 +159,7 @@ jobs:
           test -s kernel/arch/arm64/boot/Image
           python3 -c 'from pathlib import Path; assert Path("kernel/arch/arm64/boot/Image").read_bytes()[56:60] == bytes.fromhex("41524d64")'
           llvm-nm --defined-only kernel/vmlinux > reports/vmlinux-defined.txt
-          for symbol in mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
+          for symbol in mtk_sysirq_of_init mtk_sysirq_set_type pwrap_probe mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
             grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
           done
           for obj in drivers/clk/mediatek/clk-a31-mt6768-candidate.o drivers/pinctrl/mediatek/pinctrl-a31-mt6768-candidate.o; do
@@ -166,7 +191,7 @@ jobs:
           PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics and EINT geometry v3. Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP unwind repairs. Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
