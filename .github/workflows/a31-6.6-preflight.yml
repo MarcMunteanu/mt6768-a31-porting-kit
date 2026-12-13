@@ -21,6 +21,8 @@ on:
       - tools/a31_66_repack_boot.py
       - tools/a31_66_dtb_boot_deps.py
       - tools/a31_66_provider_sources.py
+      - tools/a31_66_clock_abi.py
+      - tests/test_a31_66_clock_abi.py
       - tools/a31_66_reserved_memory.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
@@ -65,6 +67,15 @@ jobs:
             --manifest sources/a31-6.6.lock.json \
             --destination source-bundle \
             --out reports/a31-6.6-sources.json
+
+      - name: Reject incompatible unadapted clock framework before full build
+        run: |
+          # This is a fail-closed source comparison, not a runtime ABI proof.
+          # The unadapted donor must not be linked to a different C contract.
+          python3 tools/a31_66_clock_abi.py \
+            --donor source-bundle/kernel-modules-6.6/drivers/clk/mediatek \
+            --kernel source-bundle/kernel-6.6/drivers/clk/mediatek \
+            --out reports/a31-clock-abi-contract.json
 
       - name: Validate pinned A31 boot packaging contract
         run: |
