@@ -58,8 +58,12 @@ jobs:
       - name: Compile candidate against native clock API
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev
+          # Only Ubuntu archive packages are required; do not query unrelated
+          # third-party runner repositories (one returned HTTP 403).
+          aptopts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get "${aptopts[@]}" update
+          sudo apt-get "${aptopts[@]}" install -y clang llvm lld flex bison libelf-dev libssl-dev
           cp baseline/kernel.config kernel/.config
           make -C kernel ARCH=arm64 LLVM=1 olddefconfig
           grep -Fx CONFIG_COMMON_CLK_MEDIATEK=y kernel/.config
