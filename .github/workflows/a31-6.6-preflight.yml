@@ -20,6 +20,7 @@ on:
       - tools/a31_66_boot_config.py
       - tools/a31_66_repack_boot.py
       - tools/a31_66_dtb_boot_deps.py
+      - tools/a31_66_provider_sources.py
       - tools/a31_66_reserved_memory.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
@@ -327,6 +328,15 @@ jobs:
           python3 tools/a31_66_reserved_memory.py \
             --dtb "$output" \
             --out reports/a31-early-log-memory-overlaps.json
+
+      - name: Inventory boot-critical provider driver bindings
+        run: |
+          python3 tools/a31_66_provider_sources.py \
+            --dependencies reports/a31-emmc-boot-dependencies.json \
+            --kernel source-bundle/kernel-6.6 \
+            --modules source-bundle/kernel-modules-6.6 \
+            --out reports/a31-boot-provider-sources.json
+          cat reports/a31-boot-provider-sources.json >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stage and register S2MU106 MFD core
         run: |
