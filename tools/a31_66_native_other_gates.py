@@ -50,7 +50,7 @@ def generate(raw):
                 reg, = re.findall(r'static const struct mtk_gate_regs ' + bank + r' = \{[^{}]*\};', source)
                 lines.append(reg)
                 emitted.add(bank)
-            rows.append(f'GATE_MTK({ident}, {name}, {parent}, &{bank}, {bit}, {op}),')
+            rows.append(f'GATE_MTK_FLAGS({ident}, {name}, {parent}, &{bank}, {bit}, {op}, CLK_OPS_PARENT_ENABLE),')
         lines += [f'static const struct mtk_gate {provider}_gates[] = {{'] + rows + ['};']
         limit = 'CLK_' + provider.upper() + '_NR_CLK'
         lines += [f'static_assert({e[1]} >= 0 && {e[1]} < {limit});' for e in entries]

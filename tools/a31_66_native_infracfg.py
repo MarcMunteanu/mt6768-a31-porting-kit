@@ -36,7 +36,7 @@ def generate(raw):
     for i, ident, name, parent, bit in entries:
         if not 0 <= int(bit) < 32:
             raise ValueError("invalid shift")
-        lines.append(f"GATE_MTK({ident}, {name}, {parent}, &ifr{i}_cg_regs, {bit}, &mtk_clk_gate_ops_{ops[int(i)]}),")
+        lines.append(f"GATE_MTK_FLAGS({ident}, {name}, {parent}, &ifr{i}_cg_regs, {bit}, &mtk_clk_gate_ops_{ops[int(i)]}, CLK_OPS_PARENT_ENABLE),")
     lines.append("};")
     for _, ident, _, _, _ in entries:
         lines.append(f"static_assert({ident} >= 0 && {ident} < CLK_IFR_NR_CLK);")

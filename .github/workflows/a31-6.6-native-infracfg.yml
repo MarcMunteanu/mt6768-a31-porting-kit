@@ -63,6 +63,22 @@ jobs:
           cp probe/a31-pll.c reports/
           python3 tools/a31_66_native_other_gates.py "$donor" probe/a31-other-gates.c
           cp probe/a31-other-gates.c reports/
+          # Both pinned donor gate registration paths require the parent
+          # clock to be enabled around operations; ACK adds only SET_RATE_PARENT.
+          test "$(grep -Fc 'init.flags = gate->flags | CLK_SET_RATE_PARENT | CLK_OPS_PARENT_ENABLE;' kernel-modules-6.6/drivers/clk/mediatek/clk-gate.c)" -eq 2
+          test "$(grep -Fc 'init.flags = flags | CLK_SET_RATE_PARENT;' kernel-6.6/drivers/clk/mediatek/clk-gate.c)" -eq 1
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          counts = {}
+          for name, expected in [("a31-infracfg", 86), ("a31-other-gates", 98)]:
+              lines = Path(f"probe/{name}.c").read_text().splitlines()
+              rows = [line.strip() for line in lines if line.strip().startswith("GATE_MTK")]
+              assert len(rows) == expected
+              assert all(row.startswith("GATE_MTK_FLAGS(") and row.endswith(", CLK_OPS_PARENT_ENABLE),") for row in rows)
+              counts[name] = len(rows)
+          Path("reports/gate-parent-enable.json").write_text(json.dumps({"gate_counts": counts, "donor_parent_enable_preserved": True, "hardware_verified": False}, indent=2) + "\n")
+          PY
           python3 tools/a31_66_native_audio.py "$donor" probe/a31-audio.c
           cp probe/a31-audio.c reports/
           printf 'obj-m := a31-infracfg.o a31-top-fixed.o a31-top-mux.o a31-pll.o a31-other-gates.o a31-audio.o\n' > probe/Makefile
