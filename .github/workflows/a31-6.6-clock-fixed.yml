@@ -7,6 +7,7 @@ on:
       - tools/a31_66_native_clock_fixed.py
       - tools/a31_66_native_clock_gates.py
       - tools/a31_66_native_clock_mux.py
+      - tools/a31_66_native_clock_pll.py
       - .github/workflows/a31-6.6-clock-fixed.yml
 permissions:
   contents: read
@@ -110,6 +111,24 @@ jobs:
           llvm-nm --undefined-only reports/mux.o > reports/mux-undefined.txt
           grep -Eq '[[:space:]]mtk_clk_register_muxes$' reports/mux-undefined.txt
           ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/mux-undefined.txt
+      - name: Generate and compile native PLL and APMIXED gate subset
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5/drivers/clk/mediatek/clk-mt6768.c -o reports/stock-clk-mt6768.c
+          test "$(git hash-object reports/stock-clk-mt6768.c)" = a6a64b0f444b72c0d93de1f2931b3cfeae89629d
+          python3 tools/a31_66_native_clock_pll.py reports/clk-mt6768.c reports/stock-clk-mt6768.c reports/mt6768-clk.h probe/pll.c reports/pll-clock-contract.json
+          cp probe/pll.c reports/
+          cat reports/pll-clock-contract.json
+          printf 'obj-m := pll.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" pll.o 2>&1 | tee reports/pll-build.log
+          cp probe/pll.o reports/
+          llvm-readelf -h reports/pll.o > reports/pll-elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/pll-elf.txt
+          llvm-nm --undefined-only reports/pll.o > reports/pll-undefined.txt
+          grep -Eq '[[:space:]]mtk_clk_register_plls$' reports/pll-undefined.txt
+          grep -Eq '[[:space:]]mtk_clk_register_gates$' reports/pll-undefined.txt
+          ! grep -Eq '[[:space:]](of_clk_add_provider|of_clk_add_hw_provider|__platform_driver_register)$' reports/pll-undefined.txt
       - name: Hash results
         if: always()
         run: |
