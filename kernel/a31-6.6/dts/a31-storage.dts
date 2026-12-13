@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * A31 board-specific removable-SD card-detect wiring.
+ * The pinned MT6768 base already supplies the eMMC and SD host nodes.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	fragment@0 {
+		target-path = "/mmc@11240000";
+
+		__overlay__ {
+			cd-gpios = <&pio 9 GPIO_ACTIVE_HIGH>;
+		};
+	};
+};

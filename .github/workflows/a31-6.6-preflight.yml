@@ -227,6 +227,46 @@ jobs:
           sha256sum "$base" "$overlay" "$output" \
             | tee reports/a31-pmic-composition.sha256
 
+      - name: Compile and apply A31 storage wiring overlay
+        run: |
+          cpp -P -nostdinc -undef -x assembler-with-cpp \
+            -I source-bundle/kernel-modules-6.6/include \
+            kernel/a31-6.6/dts/a31-storage.dts \
+            > reports/a31-storage.preprocessed.dts
+          dtc -@ -I dts -O dtb \
+            -o reports/a31-storage.dtbo \
+            reports/a31-storage.preprocessed.dts
+          base=reports/mt6768-a31-pmic-composed.dtb
+          output=reports/mt6768-a31-storage-composed.dtb
+          emmc=/mmc@11230000
+          sd=/mmc@11240000
+          test "$(fdtget -t s "$base" "$emmc" compatible)" = mediatek,mt6768-mmc
+          test "$(fdtget -t s "$base" "$emmc" status)" = okay
+          test "$(fdtget -t u "$base" "$emmc" bus-width)" = 8
+          fdtget "$base" "$emmc" non-removable >/dev/null
+          fdtget "$base" "$emmc" mmc-hs200-1_8v >/dev/null
+          fdtget "$base" "$emmc" mmc-hs400-1_8v >/dev/null
+          fdtget "$base" "$emmc" cap-mmc-hw-reset >/dev/null
+          before_emmc="$(sha256sum "$base" | cut -d' ' -f1)"
+          fdtoverlay -v -i "$base" -o "$output" reports/a31-storage.dtbo \
+            | tee reports/a31-storage-overlay-compose.txt
+          test -s "$output"
+          test "$(fdtget -t s "$output" "$emmc" compatible)" = mediatek,mt6768-mmc
+          test "$(fdtget -t u "$output" "$emmc" bus-width)" = 8
+          fdtget "$output" "$emmc" non-removable >/dev/null
+          test "$(fdtget -t s "$output" "$sd" compatible)" = mediatek,mt6768-mmc
+          test "$(fdtget -t s "$output" "$sd" status)" = okay
+          test "$(fdtget -t u "$output" "$sd" bus-width)" = 4
+          fdtget "$output" "$sd" no-mmc >/dev/null
+          read -r controller gpio flags <<EOF
+          $(fdtget -t u "$output" "$sd" cd-gpios)
+          EOF
+          test -n "$controller"
+          test "$gpio" = 9
+          test "$flags" = 0
+          sha256sum reports/a31-storage.dtbo "$base" "$output" \
+            | tee reports/a31-storage-composition.sha256
+
       - name: Stage and register S2MU106 MFD core
         run: |
           stage="$(mktemp -d)"
@@ -721,16 +761,18 @@ jobs:
           cp reports/mt6768-a31-pmic-composed.dtb "$bundle/dt/"
           cp reports/a31-minimal-identity.dtbo "$bundle/dt/"
           cp reports/a31-s2mu106-mfd.dtbo "$bundle/dt/"
+          cp reports/a31-storage.dtbo "$bundle/dt/"
+          cp reports/mt6768-a31-storage-composed.dtb "$bundle/dt/"
           cp reports/s2mu106-muic-paired/*.ko "$bundle/modules/"
           cp reports/mod-s2mu106-core.ko reports/s2mu106_fuelgauge.ko \
             "$bundle/modules/"
 
           test "$(od -An -tx1 -j 56 -N 4 "$bundle/Image" | tr -d ' \n')" = 41524d64
-          test "$(od -An -tx1 -N 4 "$bundle/dt/mt6768-a31-pmic-composed.dtb" | tr -d ' \n')" = d00dfeed
-          test "$(fdtget -t s "$bundle/dt/mt6768-a31-pmic-composed.dtb" / model)" = \
+          test "$(od -An -tx1 -N 4 "$bundle/dt/mt6768-a31-storage-composed.dtb" | tr -d ' \n')" = d00dfeed
+          test "$(fdtget -t s "$bundle/dt/mt6768-a31-storage-composed.dtb" / model)" = \
             'Samsung Galaxy A31'
-          node="$(fdtget -t s "$bundle/dt/mt6768-a31-pmic-composed.dtb" /__symbols__ s2mu106)"
-          test "$(fdtget -t x "$bundle/dt/mt6768-a31-pmic-composed.dtb" "$node" reg)" = 3d
+          node="$(fdtget -t s "$bundle/dt/mt6768-a31-storage-composed.dtb" /__symbols__ s2mu106)"
+          test "$(fdtget -t x "$bundle/dt/mt6768-a31-storage-composed.dtb" "$node" reg)" = 3d
 
           : > "$bundle/module-vermagic.txt"
           for module in "$bundle"/modules/*.ko; do
