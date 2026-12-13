@@ -39,24 +39,54 @@ def validate_domain(eint, domain):
         raise ValueError("additional interrupt cells consumed")
 
 
+def irq_parent(fdt, node, handles):
+    """Follow of_irq_find_parent semantics, not inherited properties alone."""
+    seen = {node}
+    current = node
+    while True:
+        props = fdt.nodes[current]
+        if "interrupt-parent" in props:
+            value = fdt.cells(current, "interrupt-parent")
+            if len(value) != 1 or value[0] not in handles:
+                raise ValueError("invalid interrupt-parent at " + current)
+            parent = handles[value[0]]
+        else:
+            if current == "/":
+                raise ValueError("missing interrupt parent at " + node)
+            parent = current.rsplit("/", 1)[0] or "/"
+            if parent not in fdt.nodes:
+                raise ValueError("missing parent node: " + parent)
+        if parent in seen:
+            raise ValueError("interrupt parent cycle at " + parent)
+        seen.add(parent)
+        if "#interrupt-cells" in fdt.nodes[parent]:
+            width = fdt.cells(parent, "#interrupt-cells")
+            if len(width) != 1 or not 1 <= width[0] <= 16:
+                raise ValueError("invalid interrupt width at " + parent)
+            return parent
+        current = parent
+
+
 def plan(fdt):
     if fdt.cells(PCTL, "#interrupt-cells") != [4]:
         raise ValueError("unexpected pinctrl interrupt width")
-    ph = fdt.cells(PCTL, "phandle")
-    if len(ph) != 1:
-        raise ValueError("invalid controller phandle")
+    handles = {}
+    for node, props in fdt.nodes.items():
+        values = [fdt.cells(node, key) for key in ("phandle", "linux,phandle") if key in props]
+        if not values:
+            continue
+        value = values[0]
+        if (len(value) != 1 or value[0] in (0, 0xffffffff) or
+                any(v != value for v in values) or value[0] in handles):
+            raise ValueError("invalid or duplicate phandle at " + node)
+        handles[value[0]] = node
     consumers = {}
     for node, props in fdt.nodes.items():
         if "interrupts-extended" in props or "interrupt-map" in props:
             raise ValueError("extended interrupt graph needs review")
         if "interrupts" not in props:
             continue
-        current = node
-        while "interrupt-parent" not in fdt.nodes[current]:
-            if current == "/":
-                raise ValueError("missing interrupt parent")
-            current = current.rsplit("/", 1)[0] or "/"
-        if fdt.cells(current, "interrupt-parent") == ph:
+        if irq_parent(fdt, node, handles) == PCTL:
             consumers[node] = fdt.cells(node, "interrupts")
     if consumers != EXPECTED:
         raise ValueError("unexpected EINT consumer graph: " + repr(consumers))
