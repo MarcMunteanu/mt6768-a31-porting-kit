@@ -32,11 +32,29 @@ jobs:
           run-id: 49165990430
           github-token: ${{ github.token }}
           path: clocks
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-eint-lifetime-NOT-FLASHABLE
+          run-id: 49166677656
+          github-token: ${{ github.token }}
+          path: lifetime
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-msdcpll-NOT-FLASHABLE
+          run-id: 49167411347
+          github-token: ${{ github.token }}
+          path: msdcpll
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-clock-fixed-NOT-FLASHABLE
+          run-id: 49167627826
+          github-token: ${{ github.token }}
+          path: providers
       - name: Verify exact inputs and reproduce unified source
         run: |
           set -euo pipefail
           mkdir -p reports
-          for artifact in pins debounce clocks; do
+          for artifact in pins debounce clocks lifetime msdcpll providers; do
             (cd "$artifact" && sha256sum -c SHA256SUMS)
           done
           git init kernel
@@ -49,11 +67,19 @@ jobs:
           git -C kernel apply --check "$PWD/debounce/a31-eint-debounce.patch"
           git -C kernel apply "$PWD/debounce/a31-eint-debounce.patch"
           cmp kernel/drivers/pinctrl/mediatek/mtk-eint.c debounce/mtk-eint-a31.c
+          git -C kernel apply --check "$PWD/lifetime/eint-lifetime.patch"
+          git -C kernel apply "$PWD/lifetime/eint-lifetime.patch"
+          for src in mtk-eint.c pinctrl-paris.c pinctrl-mtk-common-v2.c; do
+            cmp "kernel/drivers/pinctrl/mediatek/$src" "lifetime/source/$src"
+          done
           dir=drivers/clk/mediatek
           src="$dir/clk-a31-mt6768-candidate.c"
           hdr=include/dt-bindings/clock/mt6768-clk.h
           test ! -e "kernel/$src"
-          cp clocks/link/a31-clock-candidate.c "kernel/$src"
+          cmp clocks/link/a31-clock-candidate.c providers/link/a31-clock-candidate.c
+          cat msdcpll/candidate.c tools/a31_66_native_clock_infra.inc.c tools/a31_66_native_clock_top_apmixed.inc.c > "kernel/$src"
+          cp msdcpll/msdcpll-contract.json reports/
+          grep -F '.id = CLK_APMIXED_MSDCPLL' "kernel/$src" | grep -F '.pd_reg = 0x0340"
           if test -e "kernel/$hdr"; then
             cmp clocks/mt6768-clk.h "kernel/$hdr"
           else
@@ -69,7 +95,7 @@ jobs:
           test -s reports/unified-core.patch
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49166677656' 'msdcpll 49167411347' 'providers 49167627826' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -97,10 +123,30 @@ jobs:
             llvm-nm --defined-only "kernel/$obj" > "reports/$(basename "$obj").symbols"
             ! grep -Eq '[[:space:]](init_module|cleanup_module)$' "reports/$(basename "$obj").symbols"
           done
+          for symbol in a31_native_pinctrl_driver a31_eint_release a31_top_driver a31_apmixed_driver a31_infra_driver; do
+            grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
+          done
           cp kernel/arch/arm64/boot/Image kernel/System.map reports/
+          # Samsung boot partition is limited; quantify compression without packing or flashing.
+          gzip -n -9 -c reports/Image > reports/Image.gz
+          gzip -dc reports/Image.gz | cmp - reports/Image
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          raw = Path("reports/Image").stat().st_size
+          gz = Path("reports/Image.gz").stat().st_size
+          partition = 32 * 1024 * 1024
+          assert gz < partition
+          Path("reports/image-size.json").write_text(json.dumps({
+              "raw_bytes": raw, "gzip_bytes": gz, "partition_bytes": partition,
+              "remaining_before_ramdisk_dtb_headers": partition-gz,
+              "bootloader_compression_compatibility_verified": False,
+              "flashable": False
+          }, indent=2)+"\n")
+          PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only. Candidates are not registered; no board DT integration or physical boot. MSDCPLL and MM MUX unresolved. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only, including EINT lifetime and all three provider candidates plus source-supported MSDCPLL correction. No registered drivers, board DT integration or physical boot. MM MUX and hardware verification unresolved. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
