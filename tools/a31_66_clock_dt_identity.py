@@ -38,7 +38,7 @@ def verify(path, digest):
     return raw
 
 
-def tables(source, binding):
+def tables(source, binding, expected_count=235):
     ids = {k:int(v) for k,v in re.findall(r"(?m)^#define\s+(CLK_\w+)\s+(\d+)\s*$", binding)}
     parents = {k:re.findall(r'"([^"]+)"', v) for k,v in
                re.findall(r"static const char \* const (\w+)\[\]\s*=\s*\{([^{}]*)\};",source)}
@@ -61,7 +61,7 @@ def tables(source, binding):
         add(ident,name,ancestry)
     for ident,name in re.findall(r'\.id\s*=\s*(CLK_APMIXED_\w+)\s*,\s*\.name\s*=\s*"([^"]+)"',source):
         add(ident,name,["clk26m"])
-    if len(graph) != 235:
+    if len(graph) != expected_count:
         raise ValueError("unexpected descriptor count " + str(len(graph)))
     return graph, byid
 
