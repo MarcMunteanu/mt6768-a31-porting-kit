@@ -18,8 +18,10 @@ on:
       - tools/a31_66_sources.py
       - tools/a31_66_boot_contract.py
       - tools/a31_66_boot_config.py
+      - tools/a31_66_repack_boot.py
       - kernel/a31-6.6/dts/a31-minimal.dts
       - kernel/a31-6.6/dts/a31-s2mu106-mfd.dts
+      - kernel/a31-6.6/dts/a31-storage.dts
       - patches/a31-6.6/0001-add-a31-minimal-dtbo-target.patch
       - patches/a31-6.6/0003-register-a31-minimal-kbuild-dtbo-source.patch
       - patches/a31-6.6/0004-mt6768-dts-kconfig-compat.patch
@@ -30,9 +32,12 @@ on:
       - sources/a31-6.6.lock.json
       - sources/a31-6.6-dts-foundations.json
       - sources/a31-6.6-boot-contract.json
+      - sources/a31-6.6-storage-evidence.json
+      - sources/a31-stock-boot-a315fxxu5dxj1.json
       - tests/test_a31_66_inventory.py
       - tests/test_a31_66_sources.py
       - tests/test_a31_66_boot_config.py
+      - tests/test_a31_66_repack_boot.py
       - .github/workflows/a31-6.6-preflight.yml
 
 permissions:
