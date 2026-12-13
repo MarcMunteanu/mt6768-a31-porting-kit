@@ -9,6 +9,7 @@ on:
       - tools/a31_66_native_clock_mux.py
       - tools/a31_66_native_clock_pll.py
       - tools/a31_66_native_clock_audio.py
+      - tools/a31_66_native_clock_infra.inc.c
       - .github/workflows/a31-6.6-clock-fixed.yml
 permissions:
   contents: read
@@ -161,6 +162,29 @@ jobs:
           ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/link/defined.txt
           cp kernel/.config reports/link/kernel.config
           printf '%s\n' 'Combined relocatable link of 235 candidate definitions with native ACK; no live registration or runtime proof. MSDCPLL and multimedia quick-switch remain excluded.' > reports/link/status.txt
+      - name: Compile native infrastructure provider probe and removal binding
+        run: |
+          set -euo pipefail
+          mkdir -p reports/provider
+          cat probe/a31-clock-candidate.c tools/a31_66_native_clock_infra.inc.c > probe/a31-infra-candidate.c
+          printf 'obj-m := a31-infra-candidate.o\n' > probe/Makefile
+          make -C kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/probe" \
+            KCFLAGS="-I$PWD/kernel/drivers/clk/mediatek -I$PWD/donor/include" a31-infra-candidate.o 2>&1 | tee reports/provider/build.log
+          cp probe/a31-infra-candidate.{c,o} reports/provider/
+          llvm-readelf -h reports/provider/a31-infra-candidate.o > reports/provider/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/provider/elf.txt
+          llvm-nm --defined-only reports/provider/a31-infra-candidate.o > reports/provider/defined.txt
+          llvm-nm --undefined-only reports/provider/a31-infra-candidate.o > reports/provider/undefined.txt
+          for symbol in a31_infra_driver a31_infra_probe a31_infra_desc; do
+            grep -Eq "[[:space:]]${symbol}$" reports/provider/defined.txt
+          done
+          for symbol in mtk_clk_simple_probe mtk_clk_simple_remove; do
+            grep -Eq "[[:space:]]${symbol}$" reports/provider/undefined.txt
+            grep -Eq "[[:space:]]${symbol}$" reports/link/defined.txt
+          done
+          ! grep -Eq '[[:space:]](init_module|cleanup_module)$' reports/provider/defined.txt
+          ! grep -Eq '[[:space:]](__platform_driver_register|platform_driver_unregister)$' reports/provider/undefined.txt
+          printf '%s\n' 'Infrastructure provider candidate compiled; requires explicit Samsung A31 root compatible, reviewed TOP/APMIXED parents and DT. No initcall or runtime claim.' > reports/provider/status.txt
       - name: Hash results
         if: always()
         run: |
