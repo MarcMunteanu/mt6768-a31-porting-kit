@@ -44,10 +44,23 @@ def materialize(sources: list[dict[str, str]], destination: Path) -> list[dict[s
     report = []
     for source in sources:
         tree = destination / source["name"]
-        run(["git", "clone", "--depth", "1", "--branch", source["branch"], source["url"], str(tree)])
+        # Fetch the immutable revision, not the moving branch tip.
+        run(["git", "init", str(tree)])
+        run(["git", "-C", str(tree), "remote", "add", "origin", source["url"]])
+        try:
+            run(["git", "-C", str(tree), "fetch", "--no-tags", "--depth", "1", "origin", source["revision"]])
+            run(["git", "-C", str(tree), "checkout", "--detach", "FETCH_HEAD"])
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(
+                f"{source['name']}: unable to materialize pinned revision "
+                f"{source['revision']}: {exc.output}"
+            ) from exc
         actual = run(["git", "-C", str(tree), "rev-parse", "HEAD"])
         if actual != source["revision"]:
-            raise ValueError(f"{source['name']} did not resolve to its pinned revision")
+            raise ValueError(
+                f"{source['name']} did not resolve to its pinned revision: "
+                f"expected {source['revision']}, got {actual}"
+            )
         report.append({"name": source["name"], "revision": actual, "path": str(tree)})
     return report
 
