@@ -98,11 +98,17 @@ jobs:
           run-id: 49282017502
           github-token: ${{ github.token }}
           path: pwrapread
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-pwrap-handoff-NOT-FLASHABLE
+          run-id: 49284271363
+          github-token: ${{ github.token }}
+          path: handoff
       - name: Verify exact inputs and reproduce unified source
         run: |
           set -euo pipefail
           mkdir -p reports
-          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc msdc pwrapmap msdctop pwrapread; do
+          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc msdc pwrapmap msdctop pwrapread handoff; do
             (cd "$artifact" && sha256sum -c SHA256SUMS)
           done
           git init kernel
@@ -189,6 +195,18 @@ jobs:
           PY
           cp pwrapread/test/contract.json reports/pwrap-readtest-contract.json
           cp pwrapread/test/after.log reports/pwrap-readtest.log
+          git -C kernel apply --check "$PWD/handoff/pwrap-handoff.patch"
+          git -C kernel apply "$PWD/handoff/pwrap-handoff.patch"
+          cmp kernel/drivers/soc/mediatek/mtk-pmic-wrap.c handoff/mtk-pmic-wrap.c
+          grep -Fx 'PASS: 5184 PWRAP handoff snapshot cases' handoff/test/handoff-test.log
+          python3 - <<'PY'
+          import json
+          r = json.load(open("handoff/test/contract.json"))
+          assert r["host_cases"] == 5184 and r["read_only"]
+          assert not r["registered"] and not r["hardware_verified"] and not r["flashable"]
+          PY
+          cp handoff/test/contract.json reports/pwrap-handoff-contract.json
+          cp handoff/test/handoff-test.log reports/pwrap-handoff-test.log
           grep -F 'PASS: 9 failure prefixes and sparse absent-first-slot case' composite/test/after.log
           grep -F 'PASS: six PMIC clock unwind cases' pwrap/test/after.log
           cp composite/test/after.log reports/composite-unwind-test.log
@@ -239,7 +257,7 @@ jobs:
           fi
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' 'msdc 49265502125' 'pwrapmap 49267444277' 'msdctop 49277004601' 'pwrapread 49282017502' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' 'msdc 49265502125' 'pwrapmap 49267444277' 'msdctop 49277004601' 'pwrapread 49282017502' 'handoff 49284271363' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -258,7 +276,7 @@ jobs:
           test -s kernel/arch/arm64/boot/Image
           python3 -c 'from pathlib import Path; assert Path("kernel/arch/arm64/boot/Image").read_bytes()[56:60] == bytes.fromhex("41524d64")'
           llvm-nm --defined-only kernel/vmlinux > reports/vmlinux-defined.txt
-          for symbol in mtk_sysirq_of_init mtk_sysirq_set_type pwrap_probe a31_pwrap_mt6768_reg_offset a31_pwrap_mt6768_warm_ready msdc_drv_probe mt6768_compat mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
+          for symbol in mtk_sysirq_of_init mtk_sysirq_set_type pwrap_probe a31_pwrap_mt6768_reg_offset a31_pwrap_mt6768_warm_ready a31_pwrap_handoff_diagnostic msdc_drv_probe mt6768_compat mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
             grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
           done
           for obj in drivers/clk/mediatek/clk-a31-mt6768-candidate.o drivers/pinctrl/mediatek/pinctrl-a31-mt6768-candidate.o; do
@@ -290,7 +308,7 @@ jobs:
           PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs and MT6768-specific MSDC tuning and required TOP resource error propagation (probe blocked), stock PWRAP register lookup, warm-handoff predicate (not registered), and PMIC read-test transport error fix. Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs and MT6768-specific MSDC tuning and required TOP resource error propagation (probe blocked), stock PWRAP register lookup, warm-handoff predicate (not registered), and PMIC read-test transport error fix plus unregistered read-only handoff diagnostic. Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
