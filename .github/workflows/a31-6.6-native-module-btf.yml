@@ -93,7 +93,13 @@ jobs:
           from pathlib import Path
           import json,os,subprocess,hashlib
           root=Path("kernel"); release=os.environ["RELEASE"]
-          entries=[x.strip() for x in Path("reports/modules.order").read_text().splitlines() if x.strip()]
+          raw=[x.strip() for x in Path("reports/modules.order").read_text().splitlines() if x.strip()]
+          entries=[]
+          for item in raw:
+              p=Path(item)
+              assert not p.is_absolute() and ".." not in p.parts,item
+              assert p.suffix in (".o",".ko"),item
+              entries.append(str(p.with_suffix(".ko")))
           assert len(entries)==len(set(entries)) and entries
           records=[]
           for item in entries:
@@ -107,11 +113,20 @@ jobs:
           result={"count":len(records),"btf_count":sum(r["btf"] for r in records),"modules":records,"vendor_module_compatibility_verified":False,"runtime_load_verified":False}
           Path("reports/module-inventory.json").write_text(json.dumps(result,indent=2)+"\n")
           assert result["btf_count"]>0,"no module contains BTF"
+          Path("reports/modules.normalized.order").write_text("\n".join(entries)+"\n")
           print("native modules",result["count"],"with BTF",result["btf_count"])
           PY
           make -C kernel ARCH=arm64 LLVM=1 INSTALL_MOD_PATH="$PWD/stage" INSTALL_MOD_STRIP=1 modules_install 2>&1 | tee reports/modules-install.log
           depmod -b "$PWD/stage" -e -E "$PWD/reports/Module.symvers" "$RELEASE" 2>&1 | tee reports/depmod.log
           test -s "stage/lib/modules/$RELEASE/modules.dep"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          root=Path("stage/lib/modules")/os.environ["RELEASE"]
+          expected={"kernel/"+x for x in Path("reports/modules.normalized.order").read_text().splitlines()}
+          actual={p.relative_to(root).as_posix() for p in root.rglob("*.ko")}
+          assert expected==actual,{"missing":sorted(expected-actual),"extra":sorted(actual-expected)}
+          PY
           cp "stage/lib/modules/$RELEASE/modules.dep" "stage/lib/modules/$RELEASE/modules.alias" reports/
           find stage/lib/modules -name '*.ko' -type f -print0 | sort -z | xargs -0 -r sha256sum > reports/installed-modules.sha256
           tar -C stage -cf - lib/modules | zstd -T2 -5 -o reports/native-modules.tar.zst
