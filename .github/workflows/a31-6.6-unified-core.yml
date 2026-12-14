@@ -86,11 +86,17 @@ jobs:
           run-id: 49267444277
           github-token: ${{ github.token }}
           path: pwrapmap
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-msdc-top-guard-NOT-FLASHABLE
+          run-id: 49277004601
+          github-token: ${{ github.token }}
+          path: msdctop
       - name: Verify exact inputs and reproduce unified source
         run: |
           set -euo pipefail
           mkdir -p reports
-          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc msdc pwrapmap; do
+          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc msdc pwrapmap msdctop; do
             (cd "$artifact" && sha256sum -c SHA256SUMS)
           done
           git init kernel
@@ -187,13 +193,35 @@ jobs:
           PY
           cp msdc/contract.json reports/msdc-mt6768-contract.json
           cp msdc/register-model.log reports/msdc-register-model.log
-          # Include all newly applied pin files in the reproducible patch.
-          git -C kernel ls-files --others --exclude-standard -z | xargs -0 -r git -C kernel add -N --
-          git -C kernel diff --binary > reports/unified-core.patch
+          git -C kernel apply --check "$PWD/msdctop/msdc-top-guard.patch"
+          git -C kernel apply "$PWD/msdctop/msdc-top-guard.patch"
+          cmp kernel/drivers/mmc/host/mtk-sd.c msdctop/mtk-sd.c
+          grep -Fx 'PASS: 20 MSDC TOP resource mapping cases' msdctop/top-test.log
+          python3 - <<'PY'
+          import json
+          r=json.load(open("msdctop/top-contract.json"))
+          assert r["host_cases"] == 20 and r["mt6768_top_required"]
+          assert r["legacy_optional_behavior_preserved"] and r["probe_blocked"]
+          assert not r["hardware_verified"] and not r["flashable"]
+          PY
+          cp msdctop/top-contract.json reports/msdc-top-contract.json
+          cp msdctop/top-test.log reports/msdc-top-test.log
+          # Limit the core delta to actual driver files and clock bindings.
+          # Preserve board fixtures separately so replay doesn't collide with
+          # already-present standalone DTS files in the ACK checkout.
+          git -C kernel ls-files --others --exclude-standard -z -- drivers/clk/mediatek drivers/pinctrl/mediatek include/dt-bindings/clock a31-6.6/dts | xargs -0 -r git -C kernel add -N --
+          git -C kernel diff --binary -- drivers/clk/mediatek drivers/mmc/host/mtk-sd.c drivers/pinctrl/mediatek drivers/soc/mediatek/mtk-pmic-wrap.c include/dt-bindings/clock/mt6768-clk.h > reports/unified-core.patch
+          git -C kernel diff --binary -- a31-6.6/dts > reports/board-fragments.patch
           test -s reports/unified-core.patch
+          git apply --numstat reports/unified-core.patch > reports/core-patch-paths.txt
+          test "$(wc -l < reports/core-patch-paths.txt)" -eq 12
+          ! grep -F 'a31-6.6/dts/' reports/core-patch-paths.txt
+          if test -s reports/board-fragments.patch; then
+            git apply --numstat reports/board-fragments.patch > reports/board-patch-paths.txt
+          fi
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' 'msdc 49265502125' 'pwrapmap 49267444277' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' 'msdc 49265502125' 'pwrapmap 49267444277' 'msdctop 49277004601' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -244,7 +272,7 @@ jobs:
           PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs and MT6768-specific MSDC tuning (probe blocked), stock PWRAP register lookup and warm-handoff predicate (not registered). Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs and MT6768-specific MSDC tuning and required TOP resource error propagation (probe blocked), stock PWRAP register lookup and warm-handoff predicate (not registered). Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
