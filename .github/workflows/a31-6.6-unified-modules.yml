@@ -88,13 +88,29 @@ jobs:
           mkdir -p output/in-tree-module-metadata
           cp "$kernel"/modules.builtin{,.modinfo} "$kernel/modules.order" output/in-tree-module-metadata/
           test -s "$kernel/modules.order"
+          # This pinned Kbuild emits .o entries in modules.order. Resolve
+          # them to the actual linked .ko before querying module metadata.
+          python3 - "$kernel/modules.order" output/in-tree-module-paths.txt <<'PY'
+          import sys
+          from pathlib import Path, PurePosixPath
+          result = []
+          for entry in Path(sys.argv[1]).read_text().splitlines():
+              path = PurePosixPath(entry)
+              if not entry or path.is_absolute() or ".." in path.parts or path.suffix not in (".o", ".ko"):
+                  raise ValueError(f"Unexpected modules.order entry: {entry!r}")
+              result.append(str(path.with_suffix(".ko")))
+          if not result or len(result) != len(set(result)):
+              raise ValueError("Empty or duplicate normalized module paths")
+          Path(sys.argv[2]).write_text("\n".join(result) + "\n")
+          PY
           while IFS= read -r module; do
             test -s "$kernel/$module"
             release="$(modinfo -F vermagic "$kernel/$module")"
             test "${release%% *}" = "$(cat output/kernel.release)"
             printf '%s %s\n' "$module" "$release"
-          done < "$kernel/modules.order" > output/in-tree-module-vermagic.txt
+          done < output/in-tree-module-paths.txt > output/in-tree-module-vermagic.txt
           test -s output/in-tree-module-vermagic.txt
+          test "$(wc -l < output/in-tree-module-vermagic.txt)" -eq "$(wc -l < "$kernel/modules.order")"
       - name: Fetch only pinned Samsung and MT6768 module source subsets
         run: |
           set -euo pipefail
