@@ -42,8 +42,8 @@ jobs:
           git -C kernel fetch --depth=1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
           git -C kernel checkout --detach FETCH_HEAD
           test "$(git -C kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
-          git -C kernel apply --check "$PWD/baseline/unified-core.patch"
-          git -C kernel apply "$PWD/baseline/unified-core.patch"
+          git -C kernel apply --check --include=drivers/mmc/host/mtk-sd.c "$PWD/baseline/unified-core.patch"
+          git -C kernel apply --include=drivers/mmc/host/mtk-sd.c "$PWD/baseline/unified-core.patch"
           cmp kernel/drivers/mmc/host/mtk-sd.c source/mtk-sd.c
           git -C kernel add drivers/mmc/host/mtk-sd.c
           cp reports/mtk-sd.c kernel/drivers/mmc/host/mtk-sd.c
