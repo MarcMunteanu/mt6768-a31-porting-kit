@@ -58,8 +58,32 @@ static int __used a31_pwrap_mt6768_reg_offset(enum pwrap_regs reg)
 	}
 }
 """
-    test = "#include <assert.h>\n#include <errno.h>\n#include <stdio.h>\n#define __used\n"
-    test += "enum pwrap_regs {"+enum+"};\n"+function
+    # Confirm the native WACS status decoder against the stock bitfields.
+    # This helper is a readiness predicate only; it never touches hardware.
+    def define_line(text, name):
+        line, = re.findall(r'(?m)^#define[ \t]+' + re.escape(name) +
+                          r'(?:\(x\))?[ \t]+[^\n]+', text)
+        return line
+    native_macros = [define_line(source,k) for k in
+        ("PWRAP_GET_WACS_RDATA","PWRAP_GET_WACS_FSM","PWRAP_GET_WACS_REQ",
+         "PWRAP_STATE_SYNC_IDLE0","PWRAP_STATE_INIT_DONE0","PWRAP_WACS_FSM_IDLE")]
+    stock_macros = [define_line(stock.decode(),k) for k in
+        ("GET_WACS2_RDATA","GET_WACS2_FSM","GET_WACS2_REQ",
+         "GET_SYNC_IDLE2","GET_WACS2_INIT_DONE2")]
+    readiness = """
+/* Conservative bootloader handoff predicate. Never initialize or write PMIC. */
+static bool __used a31_pwrap_mt6768_warm_ready(u32 init_done, u32 status)
+{
+	return init_done == 1 &&
+	       (status & PWRAP_STATE_INIT_DONE0) &&
+	       (status & PWRAP_STATE_SYNC_IDLE0) &&
+	       PWRAP_GET_WACS_FSM(status) == PWRAP_WACS_FSM_IDLE &&
+	       !PWRAP_GET_WACS_REQ(status);
+}
+"""
+    test = "#include <assert.h>\n#include <errno.h>\n#include <stdio.h>\n#include <stdint.h>\n#include <stdbool.h>\n#define __used\n#define BIT(n) (1u << (n))\ntypedef uint32_t u32;\n"
+    test += "\n".join(native_macros+stock_macros)+"\n"
+    test += "enum pwrap_regs {"+enum+"};\n"+function+readiness
     test += "int main(void) {\n"
     for key in names:
         name=key.removeprefix("PWRAP_")
@@ -67,11 +91,34 @@ static int __used a31_pwrap_mt6768_reg_offset(enum pwrap_regs reg)
         test += f"  assert(a31_pwrap_mt6768_reg_offset({key}) == {expected});\n"
     test += '  assert(a31_pwrap_mt6768_reg_offset((enum pwrap_regs)-1)==-EOPNOTSUPP);\n'
     test += '  assert(a31_pwrap_mt6768_reg_offset((enum pwrap_regs)146)==-EOPNOTSUPP);\n'
-    test += '  puts("PASS: all 146 native register IDs and two invalid IDs");\n  return 0;\n}\n'
+    test += '''
+  unsigned int cases = 0;
+  const u32 payloads[] = {0, 0xffffu, 0x5aa5u, 0xa55au};
+  for (u32 bits=0; bits<128; ++bits)
+    for (u32 init=0; init<4; ++init)
+      for (unsigned int i=0; i<4; ++i) {
+        u32 status=(bits<<16)|payloads[i];
+        assert(PWRAP_GET_WACS_RDATA(status)==GET_WACS2_RDATA(status));
+        assert(PWRAP_GET_WACS_FSM(status)==GET_WACS2_FSM(status));
+        assert(PWRAP_GET_WACS_REQ(status)==GET_WACS2_REQ(status));
+        assert(!!(status&PWRAP_STATE_SYNC_IDLE0)==GET_SYNC_IDLE2(status));
+        assert(!!(status&PWRAP_STATE_INIT_DONE0)==GET_WACS2_INIT_DONE2(status));
+        bool expected=init==1 && GET_WACS2_INIT_DONE2(status) &&
+          GET_SYNC_IDLE2(status) && GET_WACS2_FSM(status)==0 &&
+          !GET_WACS2_REQ(status);
+        assert(a31_pwrap_mt6768_warm_ready(init,status)==expected);
+        cases++;
+      }
+  assert(cases==2048);
+  puts("PASS: all 146 native register IDs and two invalid IDs");
+  puts("PASS: 2048 stock/native WACS status and warm handoff cases");
+  return 0;
+}
+'''
     report={"mapped_registers":mapped,"unmapped_registers":[n for n in names if n.removeprefix("PWRAP_") not in mapped],
-            "aliases":ALIASES,"native_enum_count":len(names),"host_cases":148,
+            "aliases":ALIASES,"native_enum_count":len(names),"host_cases":148,"wacs_status_cases":2048, "warm_ready_only":True,
             "stock_layout_matches_only":True,"provider_registered":False,"hardware_verified":False,"flashable":False}
-    return source+"\n"+function,test,report
+    return source+"\n"+function+readiness,test,report
 
 
 def main():
