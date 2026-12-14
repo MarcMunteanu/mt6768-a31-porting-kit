@@ -5,6 +5,7 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - .github/workflows/a31-6.6-unified-board-identity.yml
+      - kernel/a31-6.6/dts/a31-root-identity.dts
 permissions:
   contents: read
   actions: read
@@ -55,10 +56,10 @@ jobs:
           # Generate an independent overlay; do not change any consumer, MMIO,
           # power or driver-registration property.
           assert all(all(c.isalnum() or c in ",._+-" for c in x) for x in new)
-          source='/dts-v1/; /plugin/; / { fragment@0 { target-path = "/"; __overlay__ { compatible = '+', '.join(json.dumps(x) for x in new)+'; }; }; };\n'
           dts=Path("reports/root-identity.dts")
           dtbo=Path("reports/root-identity.dtbo")
-          dts.write_text(source)
+          # Compile the tracked source instead of an ephemeral generated overlay.
+          dts.write_bytes(Path("kernel/a31-6.6/dts/a31-root-identity.dts").read_bytes())
           subprocess.run(["dtc","-@","-I","dts","-O","dtb","-o",str(dtbo),str(dts)],check=True)
           subprocess.run(["fdtoverlay","-i",str(src),"-o",str(dst),str(dtbo)],check=True)
           after=Fdt(dst)
@@ -98,6 +99,25 @@ jobs:
           PY
           cp image/unified-gpio.patch image/kernel.config image/source-lock.txt reports/
           printf '%s\n' 'Root identity correction on candidate DT only. No provider enabled or registered; not a physical boot result. NOT FLASHABLE.' > reports/status.txt
+      - name: Check candidate size budget against exact stock A315F header metadata
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          stock=json.loads(Path("sources/a31-stock-boot-a315fxxu5dxj1.json").read_text())
+          assert stock["device"]=="SM-A315F" and stock["header_version"]==2 and stock["page_size"]==2048
+          assert stock["dt_entry_count"]==1 and stock["partition_size"]==33554432
+          page=stock["page_size"]
+          align=lambda size:((size+page-1)//page)*page
+          image=Path("image/Image.gz")
+          dtb=Path("reports/mt6768-a31-identity-candidate.dtb")
+          size=page+align(image.stat().st_size)+align(stock["ramdisk_size"])+align(64+dtb.stat().st_size)
+          report={"device":stock["device"],"kernel_gzip_bytes":image.stat().st_size,"stock_ramdisk_bytes":stock["ramdisk_size"],"dtb_bytes":dtb.stat().st_size,"boot_components_aligned_bytes":size,"partition_bytes":stock["partition_size"],"remaining_before_trailer_signature_padding_bytes":stock["partition_size"]-size,"physical_boot_verified":False,"signed_container_verified":False,"flashable":False}
+          assert size<stock["partition_size"],report
+          Path("reports/boot-size-budget.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
       - name: Hash output
         if: always()
         run: |
