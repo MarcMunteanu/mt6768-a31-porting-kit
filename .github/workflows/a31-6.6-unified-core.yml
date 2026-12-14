@@ -74,11 +74,17 @@ jobs:
           run-id: 49173923734
           github-token: ${{ github.token }}
           path: mmc
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-msdc-tuning-NOT-FLASHABLE
+          run-id: 49265502125
+          github-token: ${{ github.token }}
+          path: msdc
       - name: Verify exact inputs and reproduce unified source
         run: |
           set -euo pipefail
           mkdir -p reports
-          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc; do
+          for artifact in pins debounce clocks lifetime msdcpll providers runtime composite pwrap mmc msdc; do
             (cd "$artifact" && sha256sum -c SHA256SUMS)
           done
           git init kernel
@@ -145,13 +151,25 @@ jobs:
           cmp kernel/drivers/mmc/host/mtk-sd.c mmc/mtk-sd.c
           grep -Fx 'PASS: 240 MMC clock enable/unwind cases' mmc/test/after.log
           cp mmc/test/after.log reports/mmc-clock-test.log
+          git -C kernel apply --check "$PWD/msdc/msdc-mt6768-tuning.patch"
+          git -C kernel apply "$PWD/msdc/msdc-mt6768-tuning.patch"
+          cmp kernel/drivers/mmc/host/mtk-sd.c msdc/mtk-sd.c
+          grep -Fx 'PASS: 64 MT6768 AXI/FIFO register model cases' msdc/register-model.log
+          python3 - <<'PY'
+          import json
+          r = json.load(open("msdc/contract.json"))
+          assert r["descriptor"] == "mediatek,mt6768-mmc"
+          assert r["probe_blocked"] and not r["hardware_verified"] and not r["flashable"]
+          PY
+          cp msdc/contract.json reports/msdc-mt6768-contract.json
+          cp msdc/register-model.log reports/msdc-register-model.log
           # Include all newly applied pin files in the reproducible patch.
           git -C kernel ls-files --others --exclude-standard -z | xargs -0 -r git -C kernel add -N --
           git -C kernel diff --binary > reports/unified-core.patch
           test -s reports/unified-core.patch
           cp pins/full/kernel.config kernel/.config
           cp clocks/audio-clock-contract.json clocks/pll-clock-contract.json clocks/mux-clock-contract.json reports/
-          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' > reports/source-lock.txt
+          printf '%s\n' 'ACK 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2' 'pinctrl 49162640890' 'debounce 49162964321' 'clock 49165990430' 'lifetime 49169459018' 'msdcpll/mm 49168960863' 'providers/peripheral 49168323580' 'runtime 49170495278' 'composite 49171224871' 'pwrap 49172562061' 'mmc 49173923734' 'msdc 49265502125' > reports/source-lock.txt
       - name: Compile all native candidates in one real Image
         run: |
           set -euo pipefail
@@ -170,7 +188,7 @@ jobs:
           test -s kernel/arch/arm64/boot/Image
           python3 -c 'from pathlib import Path; assert Path("kernel/arch/arm64/boot/Image").read_bytes()[56:60] == bytes.fromhex("41524d64")'
           llvm-nm --defined-only kernel/vmlinux > reports/vmlinux-defined.txt
-          for symbol in mtk_sysirq_of_init mtk_sysirq_set_type pwrap_probe msdc_drv_probe mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
+          for symbol in mtk_sysirq_of_init mtk_sysirq_set_type pwrap_probe msdc_drv_probe mt6768_compat mtk_paris_pinctrl_probe mtk_eint_do_init mtk_eint_set_debounce mtk_hw_set_value mtk_clk_register_fixed_clks mtk_clk_register_factors mtk_clk_register_gates mtk_clk_register_muxes mtk_clk_register_plls mtk_clk_register_composites; do
             grep -Eq "[[:space:]]${symbol}$" reports/vmlinux-defined.txt
           done
           for obj in drivers/clk/mediatek/clk-a31-mt6768-candidate.o drivers/pinctrl/mediatek/pinctrl-a31-mt6768-candidate.o; do
@@ -202,7 +220,7 @@ jobs:
           PY
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > reports/kernel.release
           sha256sum kernel/vmlinux > reports/vmlinux.sha256
-          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs. Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
+          printf '%s\n' 'Unified compile/link only: 311 clock descriptors, four provider driver candidates, corrected stock factor semantics, EINT geometry v3 and regression-tested native composite/PWRAP/MMC unwind repairs and MT6768-specific MSDC tuning (probe blocked). Shared MMIO ownership remains open. No registered drivers, physical clock validation, multimedia DVFS or physical boot. NOT FLASHABLE.' > reports/status.txt
       - name: Hash results
         if: always()
         run: |
