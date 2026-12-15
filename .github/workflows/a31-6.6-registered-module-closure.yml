@@ -79,10 +79,14 @@ jobs:
           assert len(reports)==104
           assert len({r["path"] for r in reports})==104
           for name in ("muic","pmeter"):
-              order=(root/"audit"/(name+"-load-order.txt")).read_text().splitlines()
+              # kmod emits a trailing space for an insmod with no options.
+              # Parse the path token, not the raw line suffix.
+              order=[line.split()[1] for line in (root/"audit"/(name+"-load-order.txt")).read_text().splitlines() if line.split() and line.split()[0]=="insmod"]
               parent=[i for i,line in enumerate(order) if line.endswith("/mod-s2mu106-core.ko")]
               child=[i for i,line in enumerate(order) if line.endswith("/"+("mod-s2mu106-muic.ko" if name=="muic" else "s2mu106_pmeter.ko"))]
               assert len(parent)==len(child)==1 and parent[0]<child[0],(name,order)
+          fuel=(root/"audit/fuelgauge-load-order.txt").read_text().splitlines()
+          assert any(line.split() and line.split()[0]=="insmod" and line.split()[1].endswith("/s2mu106_fuelgauge.ko") for line in fuel)
           report={"kernel_run":49467596020,"power_run":49471145036,"kernel_release":release,"modules":len(reports),"checked_symbol_crcs":sum(r["checked_import_crcs"] for r in reports),"modules_detail":reports,"offline_symbol_and_dependency_checks":True,"runtime_verified":False,"charger_and_pd_integrated":False,"flashable":False}
           (root/"audit/module-closure.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({k:v for k,v in report.items() if k!="modules_detail"},indent=2))
