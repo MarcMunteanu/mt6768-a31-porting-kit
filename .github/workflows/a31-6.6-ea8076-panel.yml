@@ -87,6 +87,12 @@ jobs:
               assert match,group
               body=match.group(1)
               # Resolve preprocessor choices explicitly before using a table.
+              if group=="LCD_SEQ_INIT_1":
+                  # Fixed-rate 1200 Mbps is the stock non-dynamic branch.
+                  # Resolve only this exact conditional; reject all others.
+                  pattern=r'(?m)^#if !defined\(CONFIG_SMCDSD_DYNAMIC_MIPI\)\s*\n(\s*\{SEQ_FFC_SET, ARRAY_SIZE\(SEQ_FFC_SET\) \},)\s*\n#endif\s*$'
+                  body,n=re.subn(pattern,lambda m:m.group(1),body)
+                  assert n==1,(group,body)
               assert "#" not in body,(group,body)
               entries=re.findall(r'\{\s*(SEQ_\w+)\s*,\s*ARRAY_SIZE\(\s*\1\s*\)\s*(?:,\s*(\d+))?\s*\}',body)
               assert entries and len(entries)==body.count("{"),group
@@ -105,7 +111,7 @@ jobs:
               out.append("};")
           out.append("#endif")
           Path("evidence/ea8076-command-data.h").write_text("\n".join(out)+"\n")
-          evidence={"source_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (param,source)},"command_count":len(names),"groups":groups,"payloads":{n:arrays[n] for n in names},"runtime_driver_complete":False,"flashable":False}
+          evidence={"source_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (param,source)},"command_count":len(names),"groups":groups,"payloads":{n:arrays[n] for n in names},"dynamic_mipi":False,"ffc_profile":"stock fixed 1200 Mbps","runtime_driver_complete":False,"flashable":False}
           Path("evidence/ea8076-command-data.json").write_text(json.dumps(evidence,indent=2)+"\n")
           print(json.dumps({"command_count":len(names),"groups":groups},indent=2))
           PY
