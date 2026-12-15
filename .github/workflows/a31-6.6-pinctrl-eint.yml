@@ -61,7 +61,14 @@ jobs:
           assert len(set(symbols))==1,symbols
           sym=symbols[0]
           rules=[l for l in (p/"Makefile").read_text().splitlines() if "mtk-eint.o" in l]
-          assert any(sym in l for l in rules),(sym,rules)
+          # The donor builds EINT via obj-y / composite -y, so a direct
+          # CONFIG guard on the object rule is not required. Verify the
+          # symbol declaration separately in the donor Kconfig.
+          assert sym=="CONFIG_DEVICE_MODULES_EINT_MTK",sym
+          assert any(re.match(r"\s*(?:obj|pinctrl-mtk-v2)-y\s*\+=\s*mtk-eint\.o\s*$",l) for l in rules),rules
+          kconfigs=[f for f in p.parents[2].rglob("Kconfig*") if f.is_file() and re.search(r"(?m)^\s*(?:menu)?config\s+"+sym.removeprefix("CONFIG_")+r"\b",f.read_text(errors="replace"))]
+          assert kconfigs,"donor EINT Kconfig declaration absent"
+          Path("evidence/eint-kconfig-paths.txt").write_text("\n".join(map(str,kconfigs))+"\n")
           Path("evidence/eint-guard.json").write_text(json.dumps({"guard":guards[0],"symbol":sym,"kbuild":rules},indent=2)+"\n")
           # Only this object probe receives the downstream configuration alias.
           # A final integration must select the actual donor Kconfig.
