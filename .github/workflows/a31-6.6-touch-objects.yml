@@ -157,6 +157,24 @@ jobs:
           assert misc.count(old)==2
           replacements["ist40xx_misc.c"].extend([(old,new)]*2)
           repeated_misc={"const int msg_len = ","\tmm_segment_t old_fs =","\told_fs = get_fs();","\tset_fs(old_fs);","\t\tfp->f_op->write(fp, header"}
+          # The legacy removable-storage CMCS callback feeds an unchecked
+          # binary parser and frees storage retained by its parsed pointers.
+          # Keep that diagnostic interface explicitly unavailable until the
+          # parser and ownership contract are reviewed. Do not fake success.
+          cmcs=(root/"ist40xx_cmcs.c").read_text()
+          start=cmcs.index("ssize_t ist40xx_cmcs_sdcard_show(")
+          end=cmcs.index("\n/* sysfs:",start)
+          old=cmcs[start:end]
+          assert old.count("set_fs(old_fs);")==2
+          assert old.count("ist40xx_get_cmcs_info(bin, bin_size)")==1
+          assert old.count("filp_close(")==2
+          new=("ssize_t ist40xx_cmcs_sdcard_show(struct device *dev,\n"
+               "\t\tstruct device_attribute *attr, char *buf)\n"
+               "{\n"
+               "\t/* External CMCS diagnostics need validated parser ownership. */\n"
+               "\treturn -EOPNOTSUPP;\n"
+               "}\n")
+          replacements["ist40xx_cmcs.c"]=[(old,new)]
           logging_counts={"ist40xx.c":147,"ist40xx_sys.c":33,"ist40xx_sec.c":423,"ist40xx_update.c":67}
           for name,count in logging_counts.items():
               original=(root/name).read_text()
@@ -237,7 +255,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. Firmware/CMCS file paths remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. External SD-card CMCS diagnostics explicitly return EOPNOTSUPP pending parser bounds and lifetime review; built-in CMCS paths are unchanged and still require validation. Firmware file paths remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
