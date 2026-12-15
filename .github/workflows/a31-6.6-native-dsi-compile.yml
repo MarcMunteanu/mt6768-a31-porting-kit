@@ -1,0 +1,89 @@
+name: A31 native MT6768 DSI and PHY compile probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-native-dsi-compile.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-dsi-preconfig-gate-NOT-FLASHABLE
+          run-id: 49578409232
+          github-token: ${{ github.token }}
+          path: patches
+      - name: Install LLVM dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves
+      - name: Compile actual patched donor DSI host and PHY against pinned ACK
+        run: |
+          set -euo pipefail
+          (cd patches && sha256sum -c SHA256SUMS)
+          mkdir evidence
+          PYTHONPATH=tools python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from a31_66_sources import load_manifest,materialize
+          selected=[s for s in load_manifest(Path("sources/a31-6.6.lock.json")) if s["name"] in {"kernel-6.6","kernel-modules-6.6"}]
+          assert len(selected)==2
+          Path("evidence/sources.json").write_text(json.dumps(materialize(selected,Path("source-bundle")),indent=2)+"\n")
+          PY
+          kernel="$PWD/source-bundle/kernel-6.6"
+          donor="$PWD/source-bundle/kernel-modules-6.6"
+          stage="$donor/drivers/gpu/drm/mediatek/mediatek_v2"
+          for patch in patches/000{1,2}-*.patch; do
+            git -C "$donor" apply --check "$PWD/$patch"
+            git -C "$donor" apply "$PWD/$patch"
+          done
+          python3 - "$stage" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          s=Path(sys.argv[1])
+          p=json.loads(Path("patches/preconfig-gate.json").read_text())
+          assert hashlib.sha256((s/"mtk_dsi.c").read_bytes()).hexdigest()==p["patched_sha256"]
+          assert hashlib.sha256((s/"mtk_mipi_tx.c").read_bytes()).hexdigest()=="d56f071cc47b52f1b5b9d9b1abd439ca739179884090369784a0488a488d230b"
+          for f in ("mtk_dsi.c","mtk_mipi_tx.c"):
+              Path("evidence/"+f+".includes.txt").write_text("\n".join(l for l in (s/f).read_text().splitlines() if l.lstrip().startswith("#include"))+"\n")
+          PY
+          cp "$stage/Makefile" evidence/donor.Makefile
+          if test -f "$stage/Kconfig"; then cp "$stage/Kconfig" evidence/donor.Kconfig; fi
+          git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c > evidence/dsi-integrated.patch
+          make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
+          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY
+          make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          cp "$kernel/.config" evidence/gki.config
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 modules_prepare
+          mapfile -t aee < <(find "$donor" -type f -path '*/mt-plat/aee.h' | sort)
+          test "${#aee[@]}" -eq 1
+          aee_include="$(dirname "$(dirname "${aee[0]}")")"
+          # Preserve the native Kbuild and report actual compiler failures.
+          # No artificial declarations, fake config definitions or Werror bypass.
+          failures=0
+          for obj in mtk_dsi mtk_mipi_tx; do
+            if make -C "$kernel" ARCH=arm64 LLVM=1 M="$stage" DEVICE_MODULES_PATH="$donor" KCFLAGS="-I$donor/include -I$aee_include" V=1 "$obj.o" 2>&1 | tee "evidence/$obj.compile.log"; then
+              test -s "$stage/$obj.o"
+              llvm-readelf -h "$stage/$obj.o" | tee "evidence/$obj.elf.txt"
+              grep -Eq 'Machine:.*AArch64' "evidence/$obj.elf.txt"
+              llvm-nm --undefined-only "$stage/$obj.o" > "evidence/$obj.undefined.txt"
+              cp "$stage/$obj.o" evidence/
+            else
+              failures=$((failures+1))
+            fi
+          done
+          (cd evidence && sha256sum * > SHA256SUMS)
+          test "$failures" -eq 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-native-dsi-compile-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: error
