@@ -57,6 +57,35 @@ jobs:
           done
           cp "$donor/include/linux/sec_debug.h" compat/include/linux/
           cp compat/include/linux/sec_debug.h reports/source/vendor-headers/
+          # Port only the removed time APIs and class_create signature.
+          # Do not restore set_fs, suppress VLA diagnostics or enable firmware updates.
+          mkdir -p reports/patches
+          python3 - <<'PY'
+          import difflib
+          from pathlib import Path
+          root=Path("donor/drivers/input/touchscreen/imagis/ist4050")
+          replacements={
+              "ist40xx.h":[("struct timespec t_current;","struct timespec64 t_current;")],
+              "ist40xx.c":[("ktime_get_ts(&data->t_current);","ktime_get_ts64(&data->t_current);")],
+              "ist40xx_sys.c":[("struct timeval utc_time;","u32 utc_seconds;"),("do_gettimeofday(&utc_time);","utc_seconds = (u32)ktime_get_real_seconds();"),("(int)utc_time.tv_sec","(int)utc_seconds"),("(u32 *)&utc_time.tv_sec","&utc_seconds")],
+              "ist40xx_update.c":[('class_create(THIS_MODULE, "touch")','class_create("touch")')],
+          }
+          for name,changes in replacements.items():
+              p=root/name
+              before=p.read_text()
+              after=before
+              for old,new in changes:
+                  assert after.count(old)==1,(name,old)
+                  after=after.replace(old,new)
+              if name=="ist40xx.h":
+                  anchor="#include <linux/input/sec_cmd.h>"
+                  assert after.count(anchor)==1
+                  after=after.replace(anchor,"#include <linux/timekeeping.h>\n"+anchor)
+              p.write_text(after)
+              Path("reports/source",name+".after").write_text(after)
+              patch="".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+name,tofile="b/"+name))
+              Path("reports/patches",name+".patch").write_text(patch)
+          PY
           cp source/kernel.config upstream-kernel/.config
           sudo apt-get update
           sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
@@ -82,14 +111,18 @@ jobs:
               printf '%s: compile blocked\n' "$name" | tee -a reports/results.txt
               failed=1
             fi
-            cmp "$dir/$name.c" "reports/source/$name.c"
+            if test -f "reports/source/$name.c.after"; then
+              cmp "$dir/$name.c" "reports/source/$name.c.after"
+            else
+              cmp "$dir/$name.c" "reports/source/$name.c"
+            fi
           done
           exit "$failed"
       - name: Preserve exact results and source
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping and class API patches. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
