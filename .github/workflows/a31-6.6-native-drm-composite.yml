@@ -164,6 +164,33 @@ jobs:
               for l in h["text"].splitlines():
                   if re.search(r"MTK_M4U_DOM_NR_MAX|^\s*#\s*(if|elif|else|endif)",l): print(l)
           PY
+          # GEM consumes the donor IOMMU ABI. Resolve the original binding
+          # rather than inventing an array dimension or replacing the ABI.
+          python3 - "$donor" "$kernel" "$stage" <<'PY'
+          import hashlib,json,re,sys
+          from pathlib import Path
+          d,k,s=map(Path,sys.argv[1:])
+          iommu=d/"drivers/iommu/mtk_iommu.h"
+          rels=["include/dt-bindings/memory/mtk-memory-port.h","include/dt-bindings/memory/mtk-smi-larb-port.h"]
+          def domain(p):
+              m=re.search(r'(?m)^\s*#define\s+MTK_M4U_DOM_NR_MAX\s+(\d+)\b',p.read_text())
+              assert m,p
+              return int(m[1])
+          assert len({domain(d/p) for p in rels})==1
+          includes=re.findall(r'(?m)^\s*#include\s*[<"]([^>"]+)[>"]',iommu.read_text())
+          matching=[p for p in rels if p.removeprefix("include/") in includes]
+          chosen=d/(matching[0] if matching else rels[0])
+          report={"iommu_header":str(iommu.relative_to(d)),"iommu_includes":includes,"binding":str(chosen.relative_to(d)),"sha256":hashlib.sha256(chosen.read_bytes()).hexdigest(),"domain_count":domain(chosen),"ack_same_path_exists":(k/chosen.relative_to(d)).is_file()}
+          if report["ack_same_path_exists"]:
+              ack=k/chosen.relative_to(d)
+              report["ack_sha256"]=hashlib.sha256(ack.read_bytes()).hexdigest()
+              report["ack_declares_domain_count"]=bool(re.search(r'(?m)^\s*#define\s+MTK_M4U_DOM_NR_MAX\b',ack.read_text()))
+          # Keep this compatibility include local to the sole failed unit.
+          with (s/"Makefile").open("a") as f:
+              f.write("\nCFLAGS_mtk_drm_gem.o += -include "+str(chosen)+"\n")
+          Path("evidence/gem-m4u-binding.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
           "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE
@@ -206,7 +233,7 @@ jobs:
           from pathlib import Path
           stage=Path(sys.argv[1])
           out=Path("evidence")
-          objects=sorted(p for p in stage.rglob("*.o") if p.is_file())
+          objects=sorted(p for p in stage.rglob("*.o") if p.is_file() and p != stage/"mediatek-drm.o")
           provided=collections.defaultdict(list)
           needs={}
           for p in objects:
