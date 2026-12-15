@@ -64,7 +64,55 @@ jobs:
           Path("evidence/ea8076-panel.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps(report,indent=2))
           PY
-          (cd evidence && sha256sum sources.json ea8076-panel.json > SHA256SUMS)
+          # Reproduce the actual Samsung DCS command tables as a portable
+          # const-data header. No guessed voltage, command, or timing values.
+          python3 - <<'PY'
+          import hashlib,json,re
+          from pathlib import Path
+          base=Path("source-bundle/a31-stock/drivers/misc/mediatek/lcm/smcdsd_panel/panels")
+          param=base/"ea8076_a31_param.h"
+          source=base/"ea8076_a31.c"
+          raw=param.read_text()
+          stripped=re.sub(r'/\*.*?\*/|//[^\n]*','',raw,flags=re.S)
+          arrays={}
+          for name,body in re.findall(r'static\s+unsigned\s+char\s+(SEQ_\w+)\[\]\s*=\s*\{([^}]+)\};',stripped):
+              if name in arrays: continue
+              try: vals=[int(x.strip(),0) for x in body.split(",") if x.strip()]
+              except ValueError: continue
+              assert vals and all(0<=x<=255 for x in vals),name
+              arrays[name]=vals
+          groups={}
+          for group in ("LCD_SEQ_INIT_1","LCD_SEQ_INIT_2"):
+              match=re.search(r'\b'+group+r'\[\]\s*=\s*\{(.*?)\n\s*\};',stripped,re.S)
+              assert match,group
+              body=match.group(1)
+              # Resolve preprocessor choices explicitly before using a table.
+              assert "#" not in body,(group,body)
+              entries=re.findall(r'\{\s*(SEQ_\w+)\s*,\s*ARRAY_SIZE\(\s*\1\s*\)\s*(?:,\s*(\d+))?\s*\}',body)
+              assert entries and len(entries)==body.count("{"),group
+              groups[group]=[{"name":n,"delay_us":int(delay or 0)} for n,delay in entries]
+          fixed=["SEQ_SLEEP_OUT","SEQ_SLEEP_IN","SEQ_DISPLAY_ON","SEQ_DISPLAY_OFF","SEQ_TEST_KEY_ON_F0","SEQ_TEST_KEY_OFF_F0","SEQ_TEST_KEY_ON_FC","SEQ_TEST_KEY_OFF_FC","SEQ_TE_ON"]
+          names=sorted(set(fixed+[x["name"] for group in groups.values() for x in group]))
+          assert all(n in arrays for n in names),set(names)-arrays.keys()
+          out=["/* SPDX-License-Identifier: GPL-2.0 */","/* Samsung EA8076 A31 stock data; generated, not a complete driver. */","#ifndef A31_EA8076_COMMAND_DATA_H","#define A31_EA8076_COMMAND_DATA_H","struct a31_ea8076_cmd { const unsigned char *data; unsigned int len; unsigned int delay_us; };"]
+          for n in names:
+              out.append("static const unsigned char a31_"+n.lower()+"[] = {"+", ".join(f"0x{x:02x}" for x in arrays[n])+"};")
+          for group,entries in groups.items():
+              out.append("static const struct a31_ea8076_cmd a31_"+group.lower()+"[] = {")
+              for row in entries:
+                  n="a31_"+row["name"].lower()
+                  out.append("  { "+n+", sizeof("+n+"), "+str(row["delay_us"])+" },")
+              out.append("};")
+          out.append("#endif")
+          Path("evidence/ea8076-command-data.h").write_text("\n".join(out)+"\n")
+          evidence={"source_sha256":{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (param,source)},"command_count":len(names),"groups":groups,"payloads":{n:arrays[n] for n in names},"runtime_driver_complete":False,"flashable":False}
+          Path("evidence/ea8076-command-data.json").write_text(json.dumps(evidence,indent=2)+"\n")
+          print(json.dumps({"command_count":len(names),"groups":groups},indent=2))
+          PY
+          printf '%s\n' '#include "ea8076-command-data.h"' 'int main(void) { return a31_seq_sleep_out[0] != 0x11 || a31_seq_display_on[0] != 0x29 || a31_seq_display_off[0] != 0x28 || a31_seq_sleep_in[0] != 0x10; }' > evidence/command-smoke.c
+          cc -std=c11 -Wall -Wextra -Werror -Wno-unused-const-variable evidence/command-smoke.c -o /tmp/a31-ea8076-smoke
+          /tmp/a31-ea8076-smoke
+          (cd evidence && sha256sum sources.json ea8076-panel.json ea8076-command-data.h ea8076-command-data.json command-smoke.c > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
