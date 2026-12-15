@@ -133,6 +133,30 @@ jobs:
               ('"%s: timeout(%dms)\\n"','"%s: timeout(%ldms)\\n"'),
               ("int offset = 1;\n\tu32 msg[IST40XX_MAX_FINGER_ID * IST40XX_TOUCH_FRAME_CNT + offset];","int offset = 1;\n\tu32 msg[IST40XX_MAX_FINGER_ID * IST40XX_TOUCH_FRAME_CNT + 1];"),
           ])
+          # Migrate the two recording-file callbacks to native kernel_write.
+          # Each open reference is closed once; short writes return an error.
+          misc=(root/"ist40xx_misc.c").read_text()
+          for old,count in (
+              ("\tmm_segment_t old_fs = { 0 };\n",2),
+              ("\told_fs = get_fs();\n\tset_fs(get_ds());\n",2),
+              ("\tset_fs(old_fs);\n",2),
+          ):
+              assert misc.count(old)==count,(old,misc.count(old))
+              replacements["ist40xx_misc.c"].extend([(old,"")]*count)
+          old="\t\tfp->f_op->write(fp, header, count, &fp->f_pos);\n\t\tfput(fp);\n\n\t\tfilp_close(fp, NULL);"
+          new=("\t\tif (count < 0 || count >= sizeof(header)) {\n"
+               "\t\t\tfilp_close(fp, NULL);\n"
+               "\t\t\treturn -EOVERFLOW;\n"
+               "\t\t}\n"
+               "\t\t{\n"
+               "\t\t\tssize_t written = kernel_write(fp, header, count, &fp->f_pos);\n"
+               "\t\t\tfilp_close(fp, NULL);\n"
+               "\t\t\tif (written != count)\n"
+               "\t\t\t\treturn written < 0 ? written : -EIO;\n"
+               "\t\t}")
+          assert misc.count(old)==2
+          replacements["ist40xx_misc.c"].extend([(old,new)]*2)
+          repeated_misc={"const int msg_len = ","\tmm_segment_t old_fs =","\told_fs = get_fs();","\tset_fs(old_fs);","\t\tfp->f_op->write(fp, header"}
           logging_counts={"ist40xx.c":147,"ist40xx_sys.c":33,"ist40xx_sec.c":423,"ist40xx_update.c":67}
           for name,count in logging_counts.items():
               original=(root/name).read_text()
@@ -144,11 +168,15 @@ jobs:
               after=before
               for old,new in changes:
                   assert after.count(old)>=1,(name,old)
-                  if not old.startswith("const int msg_len = "):
+                  if not (name=="ist40xx_misc.c" and any(old.startswith(prefix) for prefix in repeated_misc)) and not old.startswith("const int msg_len = "):
                       assert after.count(old)==1,(name,old)
                   after=after.replace(old,new,1)
               if name in ("ist40xx_misc.c","ist40xx_sec.c"):
                   assert "const int msg_len =" not in after,(name,"unconverted array bound")
+              if name=="ist40xx_misc.c":
+                  assert not re.search(r"\b(?:set_fs|get_fs|get_ds|mm_segment_t)\b",after)
+                  assert after.count("kernel_write(fp, header, count, &fp->f_pos)")==2
+                  assert "fp->f_op->write(fp, header" not in after
               if name in logging_counts:
                   mapping={"input_info":"dev_info","input_err":"dev_err","input_raw_info":"dev_dbg"}
                   after,n=re.subn(r"\b(input_info|input_err|input_raw_info)\s*\(\s*true,\s*",lambda m:mapping[m[1]]+"(",after)
@@ -157,6 +185,12 @@ jobs:
                       pattern=r'("%s: %s\()(%d)(\)\\n", __func__, buf,\s*strnlen\(buf, sizeof\(buf\)\)\);)'
                       after,formats=re.subn(pattern,lambda m:m[1]+"%zu"+m[3],after)
                       assert formats==25,(name,formats)
+                      for pattern in (
+                          r'("%s\(\) %s\()(%d)(\)\\n", __func__, buf,\s*strnlen\(buf, sizeof\(buf\)\)\);)',
+                          r'("%s: %s\()(%d)(\)\\n", __func__, buffer,\s*strnlen\(buffer, IST40XX_MAX_NODE_NUM \* 5\) - 1\);)',
+                      ):
+                          after,n=re.subn(pattern,lambda m:m[1]+"%zu"+m[3],after)
+                          assert n==1,(name,n,pattern)
                   assert not re.search(r"\b(input_info|input_err|input_raw_info)\s*\(",after)
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
@@ -203,7 +237,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. Firmware/CMCS file paths remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
