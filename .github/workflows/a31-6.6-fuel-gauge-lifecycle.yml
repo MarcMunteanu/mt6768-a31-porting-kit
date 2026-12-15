@@ -82,6 +82,23 @@ jobs:
           test "${v%% *}" = "$(cat baseline/kernel.release)"
           grep -F 'i2c:s2mu106-fuelgauge' reports/module.info
           printf '%s\n' 'Compile and static lifecycle checks only; no hardware tests or flash permission.' > reports/status.txt
+      - name: Test both stock calibration options against exported ABI without rebuilding the kernel
+        run: |
+          set -euo pipefail
+          fg="$PWD/stage/drivers/battery/fuelgauge/s2mu106_fuelgauge"
+          age="$PWD/stage/drivers/battery/fuelgauge/s2mu106_fuelgauge_age_compile"
+          mkdir -p reports/age-compile "$age"
+          cp "$fg/"{s2mu106_fuelgauge.c,s2mu106_fuelgauge.h,Kconfig,Makefile} "$age/"
+          make -C native ARCH=arm64 LLVM=1 -j2 M="$age" CONFIG_FUELGAUGE_S2MU106=m \
+            KBUILD_EXTRA_SYMBOLS="$PWD/baseline/samsung-mfd.symvers" \
+            KCFLAGS="-include $PWD/stage/include/a31_samsung_power_supply_compat.h -I$PWD/stage/include -DCONFIG_BATTERY_AGE_FORECAST=1 -DCONFIG_FUELGAUGE_S2MU106_USE_5MILLIOHM=1" \
+            modules 2>&1 | tee reports/age-compile/build.log
+          llvm-readelf -h "$age/s2mu106_fuelgauge.ko" | grep -E 'Machine:.*AArch64'
+          modinfo "$age/s2mu106_fuelgauge.ko" > reports/age-compile/module.info
+          release="$(modinfo -F vermagic "$age/s2mu106_fuelgauge.ko")"
+          test "${release%% *}" = "$(cat baseline/kernel.release)"
+          cmp native/.config baseline/kernel.config
+          printf '%s\n' 'PASS: stock calibration options compiled in isolation; not enabled or packaged' > reports/age-compile/status.txt
       - name: Hash results
         if: always()
         run: |
