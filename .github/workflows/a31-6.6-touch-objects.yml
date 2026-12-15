@@ -175,6 +175,38 @@ jobs:
                "\treturn -EOPNOTSUPP;\n"
                "}\n")
           replacements["ist40xx_cmcs.c"]=[(old,new)]
+          # Migrate firmware file I/O without reinstating address-limit changes.
+          # The existing size checks, update logic and firmware request remain.
+          update=(root/"ist40xx_update.c").read_text()
+          for name in ("ist40xx_fw_store","ist40xx_fw_sdcard_show","ist40xx_fw_read_show","ist40xx_ium_read_show"):
+              start=update.index("ssize_t "+name+"(")
+              end=update.index("\n/* sysfs:",start)
+              old=update[start:end]
+              new=old
+              new,n=re.subn(r"(?m)^\s*mm_segment_t old_fs = \{ 0 \};\n","",new)
+              assert n==1,name
+              new,n=re.subn(r"(?m)^\s*old_fs = get_fs\(\);\n\s*set_fs\(get_ds\(\)\);\n","",new)
+              assert n==1,name
+              new,n=re.subn(r"(?m)^\s*set_fs\(old_fs\);\n","",new)
+              assert n==1,name
+              if name in ("ist40xx_fw_store","ist40xx_fw_sdcard_show"):
+                  assert new.count("vfs_read(fp, (char __user *)fwbuf, fsize, &fp->f_pos)")==1
+                  new=new.replace("vfs_read(fp, (char __user *)fwbuf, fsize, &fp->f_pos)","kernel_read(fp, fwbuf, fsize, &fp->f_pos)")
+                  assert new.count("filp_close(fp, current->files);")==1
+                  new=new.replace("filp_close(fp, current->files);","filp_close(fp, NULL);\n\t"+("\t" if name=="ist40xx_fw_store" else "")+"fp = NULL;")
+                  if name=="ist40xx_fw_store":
+                      assert new.count("\tif (fp) {\nerr_fw_size:\n\t\tfilp_close(fp, NULL);\nerr_file_open:\n\t}")==1
+                      new=new.replace("\tif (fp) {\nerr_fw_size:\n\t\tfilp_close(fp, NULL);\nerr_file_open:\n\t}","err_fw_size:\n\tif (!IS_ERR_OR_NULL(fp))\n\t\tfilp_close(fp, NULL);\nerr_file_open:")
+                  else:
+                      assert new.count("err_fw_size:\n\tfilp_close(fp, NULL);")==1
+                      new=new.replace("err_fw_size:\n\tfilp_close(fp, NULL);","err_fw_size:\n\tif (!IS_ERR_OR_NULL(fp))\n\t\tfilp_close(fp, NULL);")
+              else:
+                  size="IST40XX_ROM_TOTAL_SIZE" if name=="ist40xx_fw_read_show" else "IST40XX_IUM_SIZE"
+                  old_write="fp->f_op->write(fp, fwbuf, "+size+", &fp->f_pos);\n\tfput(fp);\n\n\tfilp_close(fp, NULL);"
+                  assert new.count(old_write)==1,name
+                  new=new.replace(old_write,"ret = kernel_write(fp, fwbuf, "+size+", &fp->f_pos);\n\tfilp_close(fp, NULL);\n\tif (ret != "+size+")\n\t\tgoto err_file_open;")
+              assert not re.search(r"\b(?:set_fs|get_fs|get_ds|mm_segment_t|vfs_read|fput)\b",new),name
+              replacements["ist40xx_update.c"].append((old,new))
           logging_counts={"ist40xx.c":147,"ist40xx_sys.c":33,"ist40xx_sec.c":423,"ist40xx_update.c":67}
           for name,count in logging_counts.items():
               original=(root/name).read_text()
@@ -255,7 +287,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. External SD-card CMCS diagnostics explicitly return EOPNOTSUPP pending parser bounds and lifetime review; built-in CMCS paths are unchanged and still require validation. Firmware file paths remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. External SD-card CMCS diagnostics explicitly return EOPNOTSUPP pending parser bounds and lifetime review; built-in CMCS paths are unchanged and still require validation. Four legacy firmware file callbacks now use native kernel I/O and single-close ownership; factory firmware update callback and actual firmware validation remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
