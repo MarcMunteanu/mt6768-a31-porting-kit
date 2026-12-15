@@ -23,6 +23,8 @@ struct a31_ea8076_backlight {
 	bool mask_active;
 };
 
+int a31_ea8076_read_otp(struct mipi_dsi_device *dsi,
+			struct a31_ea8076_backlight *state);
 int a31_ea8076_set_otp(struct a31_ea8076_backlight *state,
 		       const u8 *otp, size_t len);
 int a31_ea8076_apply_backlight(struct mipi_dsi_device *dsi,
@@ -56,6 +58,68 @@ static int a31_bl_tx(struct mipi_dsi_device *dsi, const u8 *data, size_t len)
 }
 
 #define TX(dsi, seq) a31_bl_tx(dsi, seq, ARRAY_SIZE(seq))
+
+/*
+ * The Samsung reader fetches B7 in ten-byte slices. Both ELVSS OTP
+ * fields are in the first slice (offsets 7 and 8). Read exactly that
+ * slice without inventing a global-parameter offset command.
+ */
+static int a31_read_exact(struct mipi_dsi_device *dsi, u8 cmd, u8 *buf,
+			  size_t len)
+{
+	ssize_t ret;
+	int retries = 2;
+
+	do {
+		ret = mipi_dsi_set_maximum_return_packet_size(dsi, len);
+		if (ret < 0)
+			continue;
+		ret = mipi_dsi_dcs_read(dsi, cmd, buf, len);
+		if (ret == len)
+			return 0;
+		if (ret >= 0)
+			ret = -EIO;
+	} while (--retries);
+
+	return ret;
+}
+
+int a31_ea8076_read_otp(struct mipi_dsi_device *dsi,
+			struct a31_ea8076_backlight *state)
+{
+	static const u8 unlock[] = { 0xf0, 0x5a, 0x5a };
+	static const u8 lock[] = { 0xf0, 0xa5, 0xa5 };
+	u8 id[3], otp[10];
+	int ret, close;
+
+	if (!state)
+		return -EINVAL;
+	state->calibrated = false;
+	if (!dsi)
+		return -EINVAL;
+
+	ret = a31_read_exact(dsi, 0x04, id, sizeof(id));
+	if (ret)
+		return ret;
+	if ((!id[0] && !id[1] && !id[2]) ||
+	    (id[0] == 0xff && id[1] == 0xff && id[2] == 0xff))
+		return -ENODEV;
+
+	ret = TX(dsi, unlock);
+	if (ret >= 0)
+		ret = a31_read_exact(dsi, 0xb7, otp, sizeof(otp));
+	close = TX(dsi, lock);
+	if (ret < 0)
+		return ret;
+	if (close < 0)
+		return close;
+
+	state->otp_normal = otp[7];
+	state->otp_hbm = otp[8];
+	state->calibrated = true;
+	return 0;
+}
+
 
 int a31_ea8076_apply_backlight(struct mipi_dsi_device *dsi,
 				const struct a31_ea8076_backlight *state)
