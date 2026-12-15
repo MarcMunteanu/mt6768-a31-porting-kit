@@ -53,8 +53,13 @@ jobs:
               return dict(re.findall(r"(?m)^\s*#define\s+(CLK_\w+)\s+(\d+)\s*$",path.read_text()))
           base=definitions(hdr)
           for key,value in symbols.items(): assert int(base[key])==value
-          headers=[x for x in (inc/"dt-bindings/clock").rglob("*.h") if names<=definitions(x).keys()]
-          assert len(headers)==1,headers
+          # Adjacent MT6761/MT6765 headers share symbol names. Select the
+          # MT6768 binding actually included by the native provider.
+          includes=re.findall(r'#\s*include\s*[<"]([^>"]+)[>"]',modern.read_text())
+          expected="dt-bindings/clock/mt6768-clk.h"
+          assert expected in includes,includes
+          headers=[inc/expected]
+          assert headers[0].is_file() and names<=definitions(headers[0]).keys()
           other=definitions(headers[0])
           def rows(path,name):
               return [" ".join(l.split()) for l in path.read_text().splitlines() if re.search(r"\b"+name+r"\b",l) and not l.lstrip().startswith("//")]
