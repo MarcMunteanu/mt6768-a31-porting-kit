@@ -76,11 +76,38 @@ jobs:
           python3 - <<'PY'
           import difflib,re
           from pathlib import Path
-          for name in ("sec_tclm_v2.c","sec_tsp_log.c"):
+          for name in ("sec_cmd.c","sec_tclm_v2.c","sec_tsp_log.c"):
               p=Path("stage",name)
               before=p.read_text()
               after=before
-              if name=="sec_tclm_v2.c":
+              if name=="sec_cmd.c":
+                  # Native sysfs output is PAGE_SIZE bounded. Avoid the
+                  # runtime-sized stack allocation and keep command ordering.
+                  start=after.index("\tstruct sec_cmd *sec_cmd_ptr = NULL;",after.index("static ssize_t sec_cmd_list_show("))
+                  end=after.index("\n}",start)
+                  block=after[start:end]
+                  assert "char buffer[data->cmd_buffer_size + 30];" in block
+                  assert block.count("strncat(buffer, buffer_name, SEC_CMD_STR_LEN);")==1
+                  assert block.count('return snprintf(buf, SEC_CMD_BUF_SIZE, "%s\\n", buffer);')==1
+                  new_block=(
+                      "\tstruct sec_cmd *sec_cmd_ptr = NULL;\n"
+                      "\tsize_t used;\n\n"
+                      "\tused = scnprintf(buf, SEC_CMD_BUF_SIZE, \"++factory command list++\\n\");\n"
+                      "\tlist_for_each_entry(sec_cmd_ptr, &data->cmd_list_head, list) {\n"
+                      "\t\tif (used >= SEC_CMD_BUF_SIZE - 1)\n"
+                      "\t\t\tbreak;\n"
+                      "\t\tif (strncmp(sec_cmd_ptr->cmd_name, \"not_support_cmd\", 15))\n"
+                      "\t\t\tused += scnprintf(buf + used, SEC_CMD_BUF_SIZE - used,\n"
+                      "\t\t\t\t\t  \"%s\\n\", sec_cmd_ptr->cmd_name);\n"
+                      "\t}\n"
+                      "\treturn used + scnprintf(buf + used, SEC_CMD_BUF_SIZE - used, \"\\n\");")
+                  after=after[:start]+new_block+after[end:]
+                  # SECLOG is a diagnostic tag, not a provider or behavior.
+                  assert len(re.findall(r"\bSECLOG\b",after))==39
+                  after=re.sub(r"\bSECLOG\b",'"[sec_cmd]"',after)
+                  assert after.count("#include <linux/input/sec_cmd.h>")==1
+                  after=after.replace("#include <linux/input/sec_cmd.h>","#include <linux/input/sec_cmd.h>\n#include <linux/input/sec_tsp_log.h>")
+              elif name=="sec_tclm_v2.c":
                   mapping={"input_info":"dev_info","input_err":"dev_err","input_raw_info":"dev_dbg"}
                   after,n=re.subn(r"\b(input_info|input_err|input_raw_info)\s*\(\s*true,\s*",lambda m:mapping[m[1]]+"(",after)
                   assert n==28
