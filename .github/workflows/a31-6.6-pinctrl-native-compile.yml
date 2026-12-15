@@ -45,6 +45,19 @@ jobs:
             "$PWD/configs/a31_6.6_ebpf.fragment" "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
           "$kernel/scripts/config" --file "$kernel/.config" -e PM_SLEEP -e PM_WAKELOCKS
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          # Correct the disabled-EINT void stub, not the live interrupt path.
+          python3 - "$pin/mtk-eint.h" <<'PY'
+          import re,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          s=p.read_text()
+          pattern=r'(static\s+inline\s+void\s+dump_eint_pin_status\s*\([^)]*\)\s*\{\s*)return\s+-EOPNOTSUPP\s*;'
+          fixed,n=re.subn(pattern,r'\g<1>return;',s)
+          assert n==1,"expected exactly one invalid void stub"
+          p.write_text(fixed)
+          PY
+          git -C "$donor" diff -- drivers/pinctrl/mediatek/mtk-eint.h > evidence/eint-void-stub.patch
+          test -s evidence/eint-void-stub.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 modules_prepare
           stage="$RUNNER_TEMP/pinctrl-probe"
           mkdir "$stage"
