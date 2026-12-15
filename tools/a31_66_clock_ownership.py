@@ -59,8 +59,8 @@ def ranges(v):
     return [(a,n) for a,n in struct.iter_unpack('>QQ',v) if n]
 
 
-def audit(blob):
-    if hashlib.sha256(blob).hexdigest()!=DT_PIN: raise ValueError('unexpected DTB')
+def audit(blob, expected_sha256=DT_PIN):
+    if hashlib.sha256(blob).hexdigest()!=expected_sha256: raise ValueError('unexpected DTB')
     nodes=parse(blob)
     root=nodes['/']
     if root.get('#address-cells')!=b'\0\0\0\2' or root.get('#size-cells')!=b'\0\0\0\2':
