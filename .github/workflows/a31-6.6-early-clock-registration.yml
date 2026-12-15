@@ -74,11 +74,11 @@ jobs:
           struct platform_driver { int id; };
           static struct platform_driver a31_apmixed_driver={1},a31_top_driver={2},a31_infra_driver={3};
           static struct device_node root;
-          static int board_ok,root_exists,ownership,ret,gets,puts,regs;
+          static int board_ok,root_exists,ownership,ret,node_get_count,node_put_count,regs;
           static bool of_machine_is_compatible(const char *s) {assert(!strcmp(s,"samsung,a31"));return board_ok;}
-          static struct device_node *of_find_node_by_path(const char *s) {assert(!strcmp(s,"/"));gets++;return root_exists?&root:NULL;}
+          static struct device_node *of_find_node_by_path(const char *s) {assert(!strcmp(s,"/"));node_get_count++;return root_exists?&root:NULL;}
           static bool of_property_read_bool(struct device_node *n,const char *s) {assert(n==&root);assert(!strcmp(s,"samsung,a31-clock-ownership-reviewed"));return ownership;}
-          static void of_node_put(struct device_node *n) {assert(n==&root);puts++;}
+          static void of_node_put(struct device_node *n) {assert(n==&root);node_put_count++;}
           static int platform_register_drivers(struct platform_driver * const *d,size_t n) {assert(n==3);for(size_t i=0;i<n;i++)assert(d[i]->id==(int)i+1);regs++;return ret;}
           '''
           checks=r'''
@@ -88,11 +88,11 @@ jobs:
               for(root_exists=0;root_exists<2;root_exists++)
               for(ownership=0;ownership<2;ownership++)
               for(ret=-5;ret<=0;ret+=5) {
-                  gets=puts=regs=0;
+                  node_get_count=node_put_count=regs=0;
                   int expected=!board_ok?0:!root_exists?-ENODEV:!ownership?0:ret;
                   assert(a31_early_clock_init()==expected);
-                  assert(gets==board_ok);
-                  assert(puts==(board_ok&&root_exists));
+                  assert(node_get_count==board_ok);
+                  assert(node_put_count==(board_ok&&root_exists));
                   assert(regs==(board_ok&&root_exists&&ownership));
                   cases++;
               }
