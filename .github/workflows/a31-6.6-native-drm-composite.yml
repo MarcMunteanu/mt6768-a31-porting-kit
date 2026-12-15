@@ -141,9 +141,29 @@ jobs:
             grep -Eq "\b$symbol\(" "$native_smi"
             git -C "$donor" grep -n -E "EXPORT_SYMBOL(_GPL)?\($symbol\)" -- drivers/misc/mediatek/smi drivers/memory | tee -a evidence/core-smi-providers.txt
           done
-          for obj in mtk_dsi mtk_drm_drv mtk_drm_crtc; do
-            printf '\nCFLAGS_%s.o += -include %s\n' "$obj" "$native_smi" >> "$stage/Makefile"
-          done
+          # The composite includes WDMA, ODDMR, DP and IOMMU consumers too.
+          # Apply one consistent native SMI ABI throughout this directory,
+          # including nested Kbuild objects, instead of fixing callers singly.
+          grep -Fq 'struct mtk_smi_larb_iommu' "$native_smi"
+          printf '\nsubdir-ccflags-y += -include %s\n' "$native_smi" >> "$stage/Makefile"
+          # Record the actual M4U domain constant provider and its guards.
+          git -C "$donor" grep -n -w MTK_M4U_DOM_NR_MAX -- '*.h' '*.c' | tee evidence/m4u-domain-provider.txt
+          python3 - "$donor" "$kernel" <<'PY'
+          import re,sys,json
+          from pathlib import Path
+          d,k=map(Path,sys.argv[1:])
+          headers=[]
+          for tree in (d,k):
+              for p in (tree/"include").rglob("*.h"):
+                  raw=p.read_text(errors="replace")
+                  if re.search(r'\bMTK_M4U_DOM_NR_MAX\b',raw):
+                      headers.append({"tree":tree.name,"path":str(p.relative_to(tree)),"text":raw})
+          Path("evidence/m4u-domain-headers.json").write_text(json.dumps(headers,indent=2)+"\n")
+          for h in headers:
+              print(h["tree"],h["path"])
+              for l in h["text"].splitlines():
+                  if re.search(r"MTK_M4U_DOM_NR_MAX|^\s*#\s*(if|elif|else|endif)",l): print(l)
+          PY
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
           "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE
