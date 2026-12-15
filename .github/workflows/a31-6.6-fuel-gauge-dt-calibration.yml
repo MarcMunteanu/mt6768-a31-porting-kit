@@ -33,7 +33,7 @@ jobs:
           (cd stock && sha256sum -c SHA256SUMS)
           sudo apt-get update
           sudo apt-get install -y device-tree-compiler
-          mkdir reports
+          mkdir -p reports/calibration-roundtrip
           PYTHONPATH=tools python3 - <<'PY'
           import hashlib, json, re, struct, subprocess
           from pathlib import Path
@@ -69,7 +69,7 @@ jobs:
           assert 'samsung,a31-clock-ownership-reviewed' not in before.nodes['/']
           # Data-only test: do not modify any existing property, including capacity,
           # status, charging policy or GPIOs. No profile is activated.
-          output = Path('reports')
+          output = Path('reports/calibration-roundtrip')
           dts = output/'calibration-only.dts'
           dts.write_text('/dts-v1/;\n/plugin/;\n/ { fragment@0 { target-path = "/"; __overlay__ { battery_params { battery,battery_data = <' +
                          ' '.join(hex(v) for v in data) + '>; }; }; }; };\n')
@@ -90,9 +90,9 @@ jobs:
           (output/'calibration-roundtrip.json').write_text(json.dumps(report,indent=2)+'\n')
           print(json.dumps(report,indent=2))
           PY
-          (cd reports && sha256sum *.dts *.dtbo *.dtb *.json > SHA256SUMS)
+          (cd reports/calibration-roundtrip && sha256sum *.dts *.dtbo *.dtb *.json > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: a31-fuel-gauge-dt-calibration-NOT-FLASHABLE
-          path: reports/
+          path: reports/calibration-roundtrip/
