@@ -214,6 +214,39 @@ jobs:
           # Compile actual native provider translation units in their own
           # Kbuild directories; no dummy CMDQ, MMP or SMI implementations.
           # Keep the successful DRM configuration and native source lock.
+          # Use the same native SMI and M4U headers proven in the successful
+          # 71-object DRM composite, scoped to CMDQ and SMI provider units.
+          native_m4u="$donor/include/dt-bindings/memory/mtk-memory-port.h"
+          test -s "$native_smi"
+          test -s "$native_m4u"
+          grep -Eq '^#define[[:space:]]+MTK_M4U_DOM_NR_MAX[[:space:]]+16\b' "$native_m4u"
+          # Find the pinned donor SIP header, not a fabricated command ID.
+          git -C "$donor" grep -n -w MTK_SIP_CMDQ_CONTROL -- '*.h' | tee evidence/cmdq-sip-header-search.txt
+          python3 - "$donor" "$kernel" <<'PY'
+          import hashlib,json,re,sys
+          from pathlib import Path
+          d,k=map(Path,sys.argv[1:])
+          matches=[]
+          for p in (d/"include").rglob("*.h"):
+              raw=p.read_text(errors="replace")
+              if re.search(r'(?m)^\s*#define\s+MTK_SIP_CMDQ_CONTROL\b',raw):
+                  matches.append(p)
+          assert len(matches)==1,[str(p) for p in matches]
+          sip=matches[0]
+          rel=sip.relative_to(d)
+          ack=k/rel
+          report={"native_path":str(rel),"native_sha256":hashlib.sha256(sip.read_bytes()).hexdigest(),"ack_same_path_exists":ack.is_file(),"ack_sha256":hashlib.sha256(ack.read_bytes()).hexdigest() if ack.is_file() else None,"scope":"compile only; firmware compatibility not verified"}
+          Path("evidence/cmdq-sip-header.json").write_text(json.dumps(report,indent=2)+"\n")
+          Path("evidence/cmdq-sip-path.txt").write_text(str(sip)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+          native_sip="$(cat evidence/cmdq-sip-path.txt)"
+          for obj in mtk-cmdq-helper-ext mtk-cmdq-mailbox-ext cmdq-util; do
+            printf '\nCFLAGS_%s.o += -include %s -include %s -include %s\n' "$obj" "$native_m4u" "$native_smi" "$native_sip" >> "$donor/drivers/misc/mediatek/cmdq/mailbox/Makefile"
+          done
+          printf '\nCFLAGS_mtk-smi-dbg.o += -include %s -include %s\n' "$native_m4u" "$native_smi" >> "$donor/drivers/misc/mediatek/smi/Makefile"
+          printf '\nCFLAGS_mtk-smi.o += -include %s -include %s\n' "$native_m4u" "$native_smi" >> "$donor/drivers/memory/Makefile"
+          git -C "$donor" diff -- drivers/misc/mediatek/cmdq/mailbox/Makefile drivers/misc/mediatek/smi/Makefile drivers/memory/Makefile > evidence/provider-kbuild.patch
           failures=0
           for rel in \
             drivers/misc/mediatek/cmdq/mailbox/mtk-cmdq-helper-ext.c \
