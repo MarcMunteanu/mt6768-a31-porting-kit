@@ -68,9 +68,23 @@ jobs:
             cp "$pin/$src.c" "$stage/"
           done
           printf '%s\n' 'obj-m := pinctrl-mt6768.o pinctrl-paris.o pinctrl-mtk-common-v2.o' > "$stage/Makefile"
+          # Kbuild's own include directories precede KCFLAGS. Resolve the
+          # missing binding from the actual locked donor, not a guessed value.
+          mapfile -t binding < <(grep -rlE '^#define[[:space:]]+MTK_PULL_SET_RSEL_MAX[[:space:]]' "$donor/include/dt-bindings" | sort)
+          printf '%s\n' "${binding[@]}" > evidence/rsel-binding-candidates.txt
+          test "${#binding[@]}" -eq 1
+          binding_header="${binding[0]}"
+          sha256sum "$binding_header" > evidence/rsel-binding.sha256
+          grep -E '^#define[[:space:]]+MTK_PULL_SET_RSEL' "$binding_header" > evidence/rsel-bindings.txt
+          # Scope the matching donor binding header to these three probes.
+          # Preserve the base header and collect the exact donor/base diff.
+          base_header="$kernel/include/${binding_header#"$donor/include/"}"
+          if test -f "$base_header"; then
+            diff -u "$base_header" "$binding_header" > evidence/rsel-binding.diff || test "$?" -eq 1
+          fi
           cp "$kernel/.config" evidence/gki.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$stage" \
-            KCFLAGS="-I$pin -I$donor/include -I$kernel/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl" \
+            KCFLAGS="-include $binding_header -I$pin -I$donor/include -I$kernel/drivers/pinctrl/mediatek -I$kernel/drivers/pinctrl" \
             pinctrl-mt6768.o pinctrl-paris.o pinctrl-mtk-common-v2.o 2>&1 | tee evidence/compile.log
           # Do not combine separate module entry points. Check dependency closure
           # against the defined symbols from the actual supporting objects.
