@@ -60,7 +60,10 @@ jobs:
           table="\n\n/* A31 MT6768 stock-backed register layout, compile-only until\n * clock, interrupt-bank and initialization semantics are reviewed.\n * No OF match entry or probe path is enabled by this patch.\n */\nstatic const int mt6768_regs_candidate[] __maybe_unused = {\n"
           table+="".join(f"\t[PWRAP_{k}] = 0x{v:x},\n" for k,v in candidate.items())+"};"
           new=old[:match.end()]+table+old[match.end():]
-          assert new.count('mediatek,mt6768-pwrap')==old.count('mediatek,mt6768-pwrap')==0
+          assert new.count('mediatek,mt6768-pwrap')==old.count('mediatek,mt6768-pwrap')
+          assert not re.search(r'\.compatible\s*=\s*"mediatek,mt6768-pwrap"',new)
+          assert new[:match.end()]==old[:match.end()] and new[match.end()+len(table):]==old[match.end():]
+          print("Existing MT6768 references:", [l for l in old.splitlines() if "mediatek,mt6768-pwrap" in l])
           p.write_text(new)
           out=Path("evidence")
           path="drivers/soc/mediatek/mtk-pmic-wrap.c"
