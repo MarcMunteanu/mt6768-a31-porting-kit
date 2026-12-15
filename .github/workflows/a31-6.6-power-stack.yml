@@ -146,6 +146,44 @@ jobs:
           make -C native ARCH=arm64 LLVM=1 -j2 M="$fg" CONFIG_FUELGAUGE_S2MU106=m KBUILD_EXTRA_SYMBOLS="$mfd/Module.symvers" KCFLAGS="$flags" modules 2>&1 | tee reports/fuelgauge-build.log
           cp "$fg/s2mu106_fuelgauge.ko" reports/
           test "$(find reports -maxdepth 1 -name '*.ko' | wc -l)" -eq 6
+          # Preserve the actual final source and headers used by all six
+          # modules; the previous kernel source snapshot predates this stack.
+          mkdir -p reports/source
+          cp baseline/kernel.config baseline/kernel.release baseline/unified-registration.patch reports/source/
+          cp baseline/staged-source/muic.patch reports/source/
+          cp abi/source/stock/include/linux/mfd/slsi/s2mu106/s2mu106.h reports/source/stock-lsi-s2mu106.h
+          cp "$GITHUB_WORKSPACE/.github/workflows/a31-6.6-power-stack.yml" reports/source/build.yml
+          cp tools/a31_66_import_s2mu106_fuel_gauge.py tools/a31_66_charger_lsi_abi.py reports/source/
+          python3 - <<'PY'
+          import hashlib,json,tarfile
+          from pathlib import Path
+          roots=[Path("stage"),Path("donor/kernel/kernel_device_modules-6.6/include/linux/ssdev_in_mtk"),Path("donor/kernel/kernel_device_modules-6.6/drivers/misc/mediatek/ssdev_in_mtk/muic")]
+          files=[]
+          for root in roots:
+              for p in root.rglob("*"):
+                  if p.is_symlink() or not p.is_file():continue
+                  if p.suffix in (".c",".h",".inc",".S") or p.name in ("Kconfig","Makefile","Kbuild"):
+                      if p.name.endswith(".mod.c"):continue
+                      files.append(p)
+          files=sorted(set(files))
+          assert any(p.name=="s2mu106_pmeter.c" for p in files)
+          assert any(p.name=="s2mu106_fuelgauge.c" for p in files)
+          assert any(p.name=="s2mu106_irq.c" for p in files)
+          assert any(p.name=="s2mu106-muic.c" for p in files)
+          assert any(p.name=="a31_samsung_power_supply_compat.h" for p in files)
+          archive=Path("reports/source/power-stack-sources.tar.gz")
+          with tarfile.open(archive,"w:gz") as tar:
+              for p in files:tar.add(p,arcname=p.as_posix(),recursive=False)
+          hashes={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+          with tarfile.open(archive,"r:gz") as tar:
+              assert set(tar.getnames())==set(hashes)
+              for member in tar:
+                  assert member.isfile()
+                  assert hashlib.sha256(tar.extractfile(member).read()).hexdigest()==hashes[member.name]
+          report={"kernel_run":49467596020,"source_files":len(files),"source_hashes":hashes,"archive_sha256":hashlib.sha256(archive.read_bytes()).hexdigest(),"scope":"actual transformed source and include subsets for six Samsung modules; no complete vendor tree or runtime claim","flashable":False}
+          Path("reports/source/source-manifest.json").write_text(json.dumps(report,indent=2)+"\n")
+          print("PASS: archived",len(files),"transformed source/header files")
+          PY
           root="$(mktemp -d)"
           release="$(cat baseline/kernel.release)"
           mkdir -p "$root/lib/modules/$release/extra"
