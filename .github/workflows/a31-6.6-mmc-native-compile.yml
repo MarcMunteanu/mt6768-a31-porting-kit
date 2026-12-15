@@ -56,7 +56,30 @@ jobs:
           cp "$source" "$stage/"
           cp "$host/"*.h "$stage/"
           printf '%s\n' 'obj-y := mtk-mmc.o' > "$stage/Makefile"
-          printf 'ccflags-y += -I%s -I%s -I%s -I%s\n' "$host" "$donor/include" "$aee_include" "$kernel/drivers/mmc/host" >> "$stage/Makefile"
+          # Locate the actual donor RPMB header and error telemetry type.
+          # Never substitute a dummy RPMB implementation or redefine structs.
+          mapfile -t rpmb < <(find "$donor" -type f -name rpmb-mtk.h | sort)
+          printf '%s\n' "${rpmb[@]}" > evidence/rpmb-header-candidates.txt
+          test "${#rpmb[@]}" -eq 1
+          rpmb_include="$(dirname "${rpmb[0]}")"
+          sha256sum "${rpmb[0]}" > evidence/rpmb-header.sha256
+          python3 - "$donor" <<'PY'
+          import json,re,sys,hashlib
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          records=[]
+          for p in root.rglob("*.h"):
+              t=p.read_text(errors="replace")
+              if re.search(r"\bstruct\s+err_info_bag\s*\{",t) or re.search(r"(?m)^\s*#\s*define\s+ERR_INFO_BAG_RING_SIZE\b",t):
+                  records.append({"path":str(p),"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"type":bool(re.search(r"\bstruct\s+err_info_bag\s*\{",t)),"size":bool(re.search(r"(?m)^\s*#\s*define\s+ERR_INFO_BAG_RING_SIZE\b",t)),"defines_mmc_core_types":bool(re.search(r"\bstruct\s+mmc_(host|card|request)\s*\{",t))})
+          Path("evidence/error-bag-source.json").write_text(json.dumps(records,indent=2)+"\n")
+          print(json.dumps(records,indent=2))
+          candidates=[r for r in records if r["type"] and r["size"] and not r["defines_mmc_core_types"]]
+          assert len(candidates)==1,"Need a standalone error telemetry header; do not mix MMC core ABIs"
+          Path("evidence/error-bag-header.txt").write_text(candidates[0]["path"]+"\n")
+          PY
+          err_header="$(cat evidence/error-bag-header.txt)"
+          printf 'ccflags-y += -include %s -I%s -I%s -I%s -I%s -I%s\n' "$err_header" "$host" "$donor/include" "$aee_include" "$kernel/drivers/mmc/host" "$rpmb_include" >> "$stage/Makefile"
           printf '\nobj-y += a31-native-probe/\n' >> "$kernel/drivers/mmc/host/Makefile"
           cp "$kernel/.config" evidence/gki.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/mmc/host/a31-native-probe/ 2>&1 | tee evidence/compile.log
