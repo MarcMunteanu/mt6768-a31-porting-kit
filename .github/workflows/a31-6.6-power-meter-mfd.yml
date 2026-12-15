@@ -111,7 +111,17 @@ jobs:
           # The copied header has a relative Samsung common header dependency.
           mkdir -p "$PWD/stage/drivers/misc/mediatek/ssdev_in_mtk/battery/common"
           cp stage/drivers/battery/common/sec_charging_common.h "$PWD/stage/drivers/misc/mediatek/ssdev_in_mtk/battery/common/"
-          flags="-I$PWD/stage/include -include $PWD/stage/include/a31_samsung_power_supply_compat.h -DCONFIG_MFD_S2MU106_MODULE=1 -DCONFIG_PM_S2MU106_MODULE=1 -DCONFIG_MUIC_S2MU106_MODULE=1 -DCONFIG_USE_MUIC_MODULE=1"
+          # Fetch the same pinned donor headers used by the proven MUIC/MFD build.
+          git init donor
+          git -C donor remote add origin https://github.com/physwizz/A145r.git
+          git -C donor sparse-checkout init --cone
+          git -C donor sparse-checkout set kernel/kernel_device_modules-6.6/include/linux/ssdev_in_mtk kernel/kernel_device_modules-6.6/drivers/misc/mediatek/ssdev_in_mtk/muic
+          git -C donor fetch --no-tags --depth 1 --filter=blob:none origin 652449d2c4e9e18ec41a3c4277ab8b2230534878
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = 652449d2c4e9e18ec41a3c4277ab8b2230534878
+          donor="$PWD/donor/kernel/kernel_device_modules-6.6"
+          test -s "$donor/include/linux/ssdev_in_mtk/muic/s2mu106-muic.h"
+          flags="-I$PWD/stage/include -I$donor/include -include $PWD/stage/include/a31_samsung_power_supply_compat.h -DCONFIG_MFD_S2MU106_MODULE=1 -DCONFIG_PM_S2MU106_MODULE=1 -DCONFIG_MUIC_S2MU106_MODULE=1 -DCONFIG_USE_MUIC_MODULE=1"
           printf '%s\n' "$flags" > reports/common-kcflags.txt
           make -C native ARCH=arm64 LLVM=1 -j2 M="$mfd" CONFIG_MFD_S2MU106=m KCFLAGS="$flags" modules 2>&1 | tee reports/mfd-build.log
           cp "$mfd/mod-s2mu106-core.ko" "$mfd/Module.symvers" reports/
