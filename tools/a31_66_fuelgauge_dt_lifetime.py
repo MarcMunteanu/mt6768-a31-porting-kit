@@ -45,7 +45,7 @@ def transform(src, header):
                 '\t\t\tif (ret) {\n\t\t\t\tof_node_put(np);\n\t\t\t\treturn ret;\n\t\t\t}\n\t\t\tfuelgauge->fg_num_age_step = 5;')
     body += '\n\tof_node_put(np);\n'
     src = src[:a] + body + src[b:]
-    if src.count("if (!fuelgauge->pdata) {") != 1:
+    if src.count("\n\tif (!fuelgauge->pdata) {") != 1:
         raise ValueError("missing base probe pdata validation")
     src = once(src, '\t\t\t\tret = enable_irq_wake(fuelgauge->fg_irq);\n',
                '\t\t\t\tret = enable_irq_wake(fuelgauge->fg_irq);\n\t\t\t\tfuelgauge->irq_wake_enabled = (ret == 0);\n')
