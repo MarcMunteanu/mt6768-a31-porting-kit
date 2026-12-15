@@ -77,6 +77,39 @@ jobs:
               Path("reports/source",name+".after").write_text(after)
               Path("reports/patches",name+".patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+name,tofile="b/"+name)))
           PY
+          # The first compile reached the donor headers but found more
+          # obsolete namespace references. Migrate only paths proven present.
+          python3 - <<'PY'
+          import difflib,re
+          from pathlib import Path
+          donor=Path("donor/kernel/kernel_device_modules-6.6")
+          base=donor/"include/linux/ssdev_in_mtk/usb/typec"
+          original=Path("reports/source/headers")
+          patches=Path("reports/patches")
+          required={"linux/usb/typec/slsi/usbpd_msg.h","linux/usb/typec/common/pdic_notifier.h"}
+          migrated=set()
+          for p in sorted(base.rglob("*.h")):
+              before=p.read_text()
+              def move(m):
+                  old=m[1]
+                  target="linux/ssdev_in_mtk/"+old.removeprefix("linux/")
+                  if not (donor/"include"/target).is_file():
+                      return m[0]
+                  migrated.add(old)
+                  return "#include <"+target+">"
+              after=re.sub(r"(?m)^#include <(linux/(?:usb/typec/[^>]+|muic/[^>]+|battery/[^>]+|wakelock.h))>",move,before)
+              if before==after: continue
+              rel=p.relative_to(base)
+              assert re.sub(r"(?m)^#include <[^>]+>$","",before)==re.sub(r"(?m)^#include <[^>]+>$","",after)
+              dst=original/rel
+              dst.parent.mkdir(parents=True,exist_ok=True)
+              dst.write_text(before)
+              dst.with_suffix(".h.after").write_text(after)
+              (patches/("header-"+str(rel).replace("/","-")+".patch")).write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+str(rel),tofile="b/"+str(rel))))
+              p.write_text(after)
+          assert required <= migrated,required-migrated
+          print("Verified header namespace migrations:",sorted(migrated))
+          PY
           cp source/kernel.config upstream-kernel/.config
           sudo apt-get update
           sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
