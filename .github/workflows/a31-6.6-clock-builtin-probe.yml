@@ -86,7 +86,13 @@ jobs:
           done
           cp "$clock/"*.h "$stage/"
           printf '%s\n' 'obj-y := clk-mt6768.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o' > "$stage/Makefile"
-          printf 'ccflags-y += -I%s -I%s\n' "$clock" "$donor/include" >> "$stage/Makefile"
+          # Reuse the same pinned AEE header resolution verified by PWRAP.
+          mapfile -t aee < <(find "$donor" -type f -path '*/mt-plat/aee.h' | sort)
+          printf '%s\n' "${aee[@]}" > evidence/aee-header-candidates.txt
+          test "${#aee[@]}" -eq 1
+          aee_include="$(dirname "$(dirname "${aee[0]}")")"
+          sha256sum "${aee[0]}" > evidence/aee-header.sha256
+          printf 'ccflags-y += -I%s -I%s -I%s\n' "$clock" "$donor/include" "$aee_include" >> "$stage/Makefile"
           # Kbuild only descends into directories listed in the parent Makefile.
           printf '\nobj-y += a31-clock-probe/\n' >> "$parent/Makefile"
           git -C "$kernel" diff -- drivers/clk/mediatek/Makefile > evidence/clock-probe-kbuild.patch
