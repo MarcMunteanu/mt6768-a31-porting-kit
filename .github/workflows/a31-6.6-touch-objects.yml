@@ -1,0 +1,90 @@
+name: A31 stock IST4050 touchscreen object bring-up
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-touch-objects.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-linux-6.6-clock-provider-source-NOT-FLASHABLE
+          run-id: 49509411992
+          github-token: ${{ github.token }}
+          path: source
+      - name: Restore exact current kernel and pinned A31 touchscreen source
+        run: |
+          set -euo pipefail
+          (cd source && sha256sum -c SHA256SUMS)
+          mkdir -p reports
+          test ! -e upstream-kernel
+          git init upstream-kernel
+          git -C upstream-kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C upstream-kernel fetch --no-tags --depth 1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C upstream-kernel checkout --detach FETCH_HEAD
+          test "$(git -C upstream-kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C upstream-kernel apply --check --index "$PWD/source/complete-kernel.patch"
+          git -C upstream-kernel apply --index "$PWD/source/complete-kernel.patch"
+          test "$(git -C upstream-kernel write-tree)" = "$(cat source/source-tree.sha1)"
+          git init donor
+          git -C donor remote add origin https://github.com/Mouhamad10/SM-A315F.git
+          git -C donor sparse-checkout init --cone
+          git -C donor sparse-checkout set drivers/input/touchscreen/imagis/ist4050 include/linux drivers/input/touchscreen/mediatek arch/arm64/configs
+          git -C donor fetch --no-tags --depth 1 --filter=blob:none origin 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
+          donor="$PWD/donor"
+          dir="$donor/drivers/input/touchscreen/imagis/ist4050"
+          grep -F 'config TOUCHSCREEN_IST4050' "$dir/Kconfig"
+          grep -Fx 'CONFIG_TOUCHSCREEN_IST4050=y' "$donor/arch/arm64/configs/a31_defconfig"
+          grep -F 'ist40xx.o ist40xx_misc.o ist40xx_sys.o ist40xx_update.o ist40xx_sec.o ist40xx_cmcs.o' "$dir/Makefile"
+          mkdir -p reports/source
+          cp "$dir/"*.c "$dir/"*.h "$dir/Makefile" "$dir/Kconfig" reports/source/
+          cp source/kernel.config upstream-kernel/.config
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
+          make -C upstream-kernel ARCH=arm64 LLVM=1 olddefconfig
+          cmp source/kernel.config upstream-kernel/.config
+          make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 modules_prepare
+          test "$(make -s -C upstream-kernel ARCH=arm64 LLVM=1 kernelrelease)" = "$(cat source/kernel.release)"
+      - name: Compile exact stock touchscreen objects without hardware activation
+        run: |
+          set -euo pipefail
+          donor="$PWD/donor"
+          dir="$donor/drivers/input/touchscreen/imagis/ist4050"
+          failed=0
+          for name in ist40xx ist40xx_misc ist40xx_sys ist40xx_update ist40xx_sec ist40xx_cmcs; do
+            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$dir" CONFIG_TOUCHSCREEN_IST4050=m KCFLAGS="-DCONFIG_TOUCHSCREEN_IST4050_MODULE=1 -ferror-limit=0" "$name.o" > "reports/$name.log" 2>&1; then
+              cp "$dir/$name.o" reports/
+              llvm-readelf -h "reports/$name.o" > "reports/$name.elf.txt"
+              grep -E 'Machine:.*AArch64' "reports/$name.elf.txt"
+              llvm-nm --undefined-only "reports/$name.o" > "reports/$name.undefined.txt"
+              printf '%s: ARM64 object compiled\n' "$name" | tee -a reports/results.txt
+            else
+              tail -n 80 "reports/$name.log"
+              printf '%s: compile blocked\n' "$name" | tee -a reports/results.txt
+              failed=1
+            fi
+            cmp "$dir/$name.c" "reports/source/$name.c"
+          done
+          exit "$failed"
+      - name: Preserve exact results and source
+        if: always()
+        run: |
+          mkdir -p reports
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units. Native 6.6 headers only; no shadowing of native Linux headers by 4.14 headers. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-stock-ist4050-objects-NOT-FLASHABLE
+          path: reports/
+          if-no-files-found: error
