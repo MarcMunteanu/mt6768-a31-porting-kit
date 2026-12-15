@@ -79,6 +79,42 @@ jobs:
           Path("evidence/error-bag-header.txt").write_text(candidates[0]["path"]+"\n")
           PY
           err_header="$(cat evidence/error-bag-header.txt)"
+          # Discover the actual preprocessor guards hiding the telemetry API.
+          # Keep source and Kconfig evidence before any compiler failure.
+          nl -ba "$err_header" | tee evidence/mmc-debug-header.txt
+          python3 - "$err_header" "$donor" "$kernel" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          hdr,donor,kernel=map(Path,sys.argv[1:])
+          stack=[]; guards={}
+          for n,line in enumerate(hdr.read_text().splitlines(),1):
+              m=re.match(r"\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)",line)
+              if m:
+                  op,expr=m.groups()
+                  if op in ("if","ifdef","ifndef"): stack.append((n,op,expr.strip()))
+                  elif op in ("elif","else") and stack: stack[-1]=(n,op,expr.strip())
+                  elif op=="endif" and stack: stack.pop()
+              if re.search(r"\b(?:struct\s+err_info_bag\s*\{|ERR_INFO_BAG_RING_SIZE|RA_FOR_PERF|EARLY_RW|ERR_CMD_CRC)\b",line):
+                  guards[str(n)]={"line":line,"guards":list(stack)}
+          syms=sorted(set(re.findall(r"\bCONFIG_([A-Z0-9_]+)\b",json.dumps(guards))))
+          declarations={}
+          for tree in (donor,kernel):
+              for p in tree.rglob("Kconfig*"):
+                  if not p.is_file(): continue
+                  body=p.read_text(errors="replace")
+                  for sym in syms:
+                      m=re.search(r"(?m)^\s*(?:menu)?config\s+"+re.escape(sym)+r"\b",body)
+                      if m:
+                          declarations.setdefault(sym,[]).append({"tree":tree.name,"path":str(p.relative_to(tree)),"declaration":body[m.start():m.start()+1200]})
+          report={"guards":guards,"config_symbols":syms,"declarations":declarations}
+          Path("evidence/mmc-debug-config.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          # No automatic enablement of arbitrary vendor config symbols.
+          PY
+          grep -nE 'CONFIG_|mtk-mmc-dbg' "$host/Makefile" > evidence/mmc-donor-kbuild-full.txt
+          cat evidence/mmc-donor-kbuild-full.txt
+          # Show all diagnostics rather than stopping after 20 errors.
+          printf 'CFLAGS_mtk-mmc.o += -ferror-limit=0\n' >> "$stage/Makefile"
           printf 'ccflags-y += -include %s -I%s -I%s -I%s -I%s -I%s\n' "$err_header" "$host" "$donor/include" "$aee_include" "$kernel/drivers/mmc/host" "$rpmb_include" >> "$stage/Makefile"
           printf '\nobj-y += a31-native-probe/\n' >> "$kernel/drivers/mmc/host/Makefile"
           cp "$kernel/.config" evidence/gki.config
