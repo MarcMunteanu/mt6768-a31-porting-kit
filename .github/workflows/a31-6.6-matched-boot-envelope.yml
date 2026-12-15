@@ -47,12 +47,14 @@ jobs:
           assert btf_index>=0 and image.find(btf,btf_index+1)<0
           regions,fixed,dynamic=memory(f.nodes)
           header=header_reservations(dtb.read_bytes())
-          # Use recovery packaging addresses only as a hypothetical envelope.
-          # The actual SM-A315F stock header and final bootloader relocation
-          # must still be verified separately; do not move any load address.
+          # Match the hashes and actual header fields of both supplied A315F
+          # images. The final bootloader relocation is still not observed.
+          evidence=json.loads(Path("sources/a31-6.6-load-address-evidence.json").read_text())
           recovery=json.loads(Path("sources/a31-6.6-boot-contract.json").read_text())["expected"]
           stock=json.loads(Path("sources/a31-stock-boot-a315fxxu5dxj1.json").read_text())
           working=json.loads(Path("sources/a31-working-boot-atrocious-v6-public0.json").read_text())
+          assert evidence["stock"]["boot_sha256"]==stock["stock_boot_sha256"]
+          assert evidence["working_legacy"]["boot_sha256"]==working["image_sha256"]
           base=int(recovery["BOARD_KERNEL_BASE"],0)
           page=stock["page_size"]
           partition=stock["partition_size"]
@@ -63,9 +65,14 @@ jobs:
           profiles={}
           for name,ramdisk in sizes.items():
               packed=page+align(len(compressed))+align(ramdisk)+align(dtb.stat().st_size+64)
-              load=[("kernel",base+int(recovery["BOARD_KERNEL_OFFSET"],0),effective),
-                    ("compressed_ramdisk",base+int(recovery["BOARD_RAMDISK_OFFSET"],0),ramdisk),
-                    ("dt_table",base+int(recovery["BOARD_DTB_OFFSET"],0),dtb.stat().st_size+64)]
+              observed=evidence["stock" if name=="stock" else "working_legacy"]
+              assert int(observed["kernel_addr"],0)==base+int(recovery["BOARD_KERNEL_OFFSET"],0)
+              assert int(observed["ramdisk_addr"],0)==base+int(recovery["BOARD_RAMDISK_OFFSET"],0)
+              assert int(observed["dtb_addr"],0)==base+int(recovery["BOARD_DTB_OFFSET"],0)
+              assert aligned(int(observed["kernel_addr"],0),int(observed["text_offset"],0))
+              load=[("kernel",int(observed["kernel_addr"],0),effective),
+                    ("compressed_ramdisk",int(observed["ramdisk_addr"],0),ramdisk),
+                    ("dt_table",int(observed["dtb_addr"],0),dtb.stat().st_size+64)]
               issues=[]
               for label,a,n in load:
                   if not any(a>=b and a+n<=b+s for b,s in regions):issues.append({"range":label,"reason":"outside DT RAM"})
@@ -78,15 +85,16 @@ jobs:
                       if a<b+s and b<a+n:issues.append({"range":label,"reason":"load overlap","other":other})
               profiles[name]={"payload_estimate":packed,"partition_margin_before_metadata":partition-packed,
                               "fits_partition_before_metadata":packed+64+16<=partition,
-                              "recovery_reference_load_ranges":[{"component":l,"address":hex(a),"size":s} for l,a,s in load],
-                              "reference_kernel_alignment_ok":aligned(load[0][1],offset),"reference_range_issues":issues}
+                              "actual_boot_header_load_ranges":[{"component":l,"address":hex(a),"size":s} for l,a,s in load],
+                              "native_kernel_alignment_at_stock_header":aligned(load[0][1],offset),"header_range_issues":issues}
           assert all(p["fits_partition_before_metadata"] for p in profiles.values())
           report={"delivery_run":49502940546,"image_sha256":hashlib.sha256(image).hexdigest(),
                   "raw_bytes":len(image),"gzip_bytes":len(compressed),"arm64_text_offset":hex(offset),
                   "effective_image_bytes":effective,"arm64_flags":hex(flags),"embedded_btf_bytes":len(btf),
                   "embedded_btf_offset":btf_index,"candidate_dtb_sha256":hashlib.sha256(dtb.read_bytes()).hexdigest(),
                   "profiles":profiles,"dynamic_reservations":dynamic,
-                  "stock_header_binary_present":False,"recovery_reference_is_exact_stock_header":False,
+                  "stock_header_binary_present_in_ci":False,"actual_stock_and_working_header_evidence_verified_locally":True,
+                  "recorded_recovery_reference_addresses_match_both_actual_headers":True,
                   "bootloader_relocation_verified":False,"physical_boot_verified":False,"boot_image_emitted":False,
                   "flashable":False}
           Path("reports/matched-envelope/report.json").write_text(json.dumps(report,indent=2)+"\n")
