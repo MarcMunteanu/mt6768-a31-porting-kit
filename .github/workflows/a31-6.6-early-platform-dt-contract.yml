@@ -115,6 +115,36 @@ jobs:
           Path("evidence/emmc-pinmux-contract.json").write_text(json.dumps({"pins":mux,"source_sha256":{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in (stock,native)},"physical_verified":False,"flashable":False},indent=2)+"\n")
           print(json.dumps(mux,indent=2))
           assert all(x["match"] for x in mux),mux
+          # Resolve the actual register fields, not merely function names.
+          def fields(p):
+              tables={}
+              for m in re.finditer(r'struct\s+mtk_pin_field_calc\s+\w+_pin_(\w+)_range\[\]\s*=\s*\{(.*?)\};',p.read_text(),re.S):
+                  name,body=m.groups()
+                  entries=[]
+                  for row in re.finditer(r'\b(PIN_FIELD_BASE|PINS_FIELD_BASE)\(([^)]*)\)',body):
+                      nums=[int(x.strip(),0) for x in row.group(2).split(",")]
+                      assert len(nums)==7,(name,nums)
+                      entries.append((row.group(1),*nums))
+                  assert entries,name
+                  tables[name]=entries
+              return tables
+          def field(t,pin,kind):
+              matches=[r for r in t.get(kind,[]) if r[1]<=pin<=r[2]]
+              assert len(matches)==1,(pin,kind,matches)
+              macro,start,end,base,addr,stride,bit,width=matches[0]
+              n=bit+(0 if macro=="PINS_FIELD_BASE" else (pin-start)*width)
+              assert n%32+width<=32,(pin,kind,n,width)
+              return [base,addr+(n//32)*stride,n%32,width]
+          sf,nf=fields(stock),fields(native)
+          rows=[]
+          for pin in sorted({x["pin"] for x in mux}):
+              for kind in ("mode","ies","smt","drv","pupd","r0","r1"):
+                  a,b=field(sf,pin,kind),field(nf,pin,kind)
+                  rows.append({"pin":pin,"field":kind,"stock":a,"donor":b,"match":a==b})
+          report_fields={"fields":rows,"count":len(rows),"mismatch":[x for x in rows if not x["match"]],"physical_verified":False,"flashable":False}
+          Path("evidence/emmc-pin-register-contract.json").write_text(json.dumps(report_fields,indent=2)+"\n")
+          print(json.dumps(report_fields,indent=2))
+          assert len(rows)==84 and not report_fields["mismatch"],report_fields["mismatch"]
           missing=[r for r in records if not r["literal_matches"] and not r["mfd_platform_match"]]
           assert "samsung,a31-clock-ownership-reviewed" not in f.nodes["/"]
           assert "samsung,a31-pwrap-handoff-reviewed" not in f.nodes[ref["node"]]
@@ -123,7 +153,7 @@ jobs:
           print(json.dumps(report,indent=2))
           assert not missing,missing
           PY
-          (cd evidence && sha256sum native-dt-contract.json emmc-pinmux-contract.json stock-pinctrl.h > SHA256SUMS)
+          (cd evidence && sha256sum native-dt-contract.json emmc-pinmux-contract.json emmc-pin-register-contract.json stock-pinctrl.h > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
