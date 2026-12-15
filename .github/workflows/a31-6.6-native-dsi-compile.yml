@@ -109,6 +109,10 @@ jobs:
               imported.append({"symbol":sym,"source":str(p.relative_to(d)),"declaration":block})
           # Preserve upstream declarations verbatim for this isolated probe.
           fragment="\n".join(x["declaration"] for x in imported if "declaration" in x)
+          # The donor SMI prompt is visible only under COMPILE_TEST.
+          # Select it through a scoped tristate consumer rather than forcing
+          # a hidden symbol or globally enabling COMPILE_TEST.
+          fragment+="\nconfig A31_DSI_SMI_PROBE\n\ttristate \"A31 native DSI SMI compile probe\"\n\tdepends on ARCH_MEDIATEK\n\tselect DEVICE_MODULES_MTK_SMI\n"
           (k/"Kconfig.a31_dsi_probe").write_text(fragment+"\n")
           root=k/"Kconfig"
           root.write_text(root.read_text()+'\nsource "Kconfig.a31_dsi_probe"\n')
@@ -121,12 +125,22 @@ jobs:
           grep -Fq '#ifdef MTK_FILL_MIPI_IMPEDANCE' "$stage/mtk_mipi_tx.c"
           grep -Fq 'static void backup_mipitx_impedance_mt6983' "$stage/mtk_mipi_tx.c"
           printf '\nCFLAGS_mtk_mipi_tx.o += -DMTK_FILL_MIPI_IMPEDANCE=\n' >> "$stage/Makefile"
+          # The ACK SMI header does not expose the native debug ABI. Bind
+          # only this DSI compilation unit to the pinned native header.
+          native_smi="$donor/include/soc/mediatek/smi.h"
+          grep -Fq 's32 mtk_smi_dbg_hang_detect(char *user);' "$native_smi"
+          grep -Fq 'EXPORT_SYMBOL_GPL(mtk_smi_dbg_hang_detect)' "$donor/drivers/misc/mediatek/smi/mtk-smi-dbg.c"
+          sha256sum "$native_smi" > evidence/smi-header.sha256
+          if test -f "$kernel/include/soc/mediatek/smi.h"; then
+            diff -u "$kernel/include/soc/mediatek/smi.h" "$native_smi" > evidence/smi-header-abi.diff || test "$?" -eq 1
+          fi
+          printf '\nCFLAGS_mtk_dsi.o += -include %s\n' "$native_smi" >> "$stage/Makefile"
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
-          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m DEVICE_MODULES_MTK_SMI
+          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           cp "$kernel/.config" evidence/gki.config
-          for sym in MTK_CMDQ_MBOX_EXT MMPROFILE DEVICE_MODULES_MTK_SMI; do
+          for sym in ARCH_MEDIATEK MTK_CMDQ_MBOX_EXT MMPROFILE A31_DSI_SMI_PROBE DEVICE_MODULES_MTK_SMI; do
             grep -E "^CONFIG_${sym}=[ym]$" "$kernel/.config"
           done
           grep -E "^CONFIG_MTK_MMPROFILE_SUPPORT=[ym]$" "$kernel/.config"
@@ -144,6 +158,9 @@ jobs:
               grep -Eq 'Machine:.*AArch64' "evidence/$obj.elf.txt"
               llvm-nm --undefined-only "$stage/$obj.o" > "evidence/$obj.undefined.txt"
               cp "$stage/$obj.o" evidence/
+              if test "$obj" = mtk_dsi; then
+                grep -Eq '[[:space:]]U[[:space:]]mtk_smi_dbg_hang_detect$' "evidence/$obj.undefined.txt"
+              fi
             else
               failures=$((failures+1))
             fi
