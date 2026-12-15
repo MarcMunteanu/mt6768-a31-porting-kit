@@ -345,7 +345,8 @@ jobs:
                   f=l.split()
                   if len(f)>=3 and f[-2] in ("T","D","B","R","G","S"): defs[f[-1]].append(str(o.relative_to(p)))
           missing=set(json.loads(Path("transitive/transitive-dependencies.json").read_text())["transitive_missing"])
-          report={"target":target.name,"make_exit":int(sys.argv[3]),"compiled_objects":sorted(str(o.relative_to(p)) for o in p.rglob("*.o") if o!=target),"composite_exists":target.is_file(),"transitive_candidates_defined":sorted(missing&defs.keys()),"duplicate_definitions":{s:v for s,v in defs.items() if len(v)>1},"full_link_verified":False,"flashable":False}
+          make_exit=int(sys.argv[3])
+          report={"target":target.name,"make_exit":make_exit,"compiled_objects":sorted(str(o.relative_to(p)) for o in p.rglob("*.o") if o!=target),"composite_exists":target.is_file(),"transitive_candidates_defined":sorted(missing&defs.keys()),"duplicate_definitions":{s:v for s,v in defs.items() if len(v)>1},"relocatable_composite_link_verified":make_exit==0 and target.is_file(),"full_image_link_verified":False,"flashable":False}
           if target.is_file():
               raw=subprocess.check_output(["llvm-nm","--undefined-only",str(target)],text=True)
               report["composite_imports"]=sorted({l.split()[-1] for l in raw.splitlines() if l.split() and l.split()[0]=="U"})
@@ -354,6 +355,7 @@ jobs:
           PY
           if test "$status" -eq 0; then
             test -s "$mml/$target"
+            jq -e '.relocatable_composite_link_verified == true and .full_image_link_verified == false and .flashable == false' evidence/mml-composite.json
             llvm-readelf -h "$mml/$target" | tee evidence/mml-elf.txt
             grep -Eq 'Machine:.*AArch64' evidence/mml-elf.txt
             cp "$mml/$target" evidence/
