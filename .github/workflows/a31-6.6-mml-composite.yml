@@ -5,6 +5,8 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - .github/workflows/a31-6.6-mml-composite.yml
+      - tools/a31_66_fix_mml_aee_guard.py
+      - tests/test_a31_66_fix_mml_aee_guard.py
 permissions:
   contents: read
   actions: read
@@ -45,6 +47,7 @@ jobs:
       - name: Compile full native MML companion composite
         run: |
           set -euo pipefail
+          python3 -m unittest tests/test_a31_66_fix_mml_aee_guard.py
           (cd patches && sha256sum -c SHA256SUMS)
           (cd requirements && sha256sum -c SHA256SUMS)
           (cd previous && sha256sum -c SHA256SUMS)
@@ -291,7 +294,15 @@ jobs:
           # MML has many internal non-exported symbols. Build its actual
           # native composite rather than guessing individual providers.
           mml="$donor/drivers/gpu/drm/mediatek/mml"
+          mml_rel=drivers/gpu/drm/mediatek/mml
           test -s "$mml/Makefile"
+          pq_header="$mml/mtk-mml-pq-core.h"
+          test -s "$pq_header"
+          cp "$pq_header" evidence/mtk-mml-pq-core.h.original
+          python3 tools/a31_66_fix_mml_aee_guard.py "$pq_header"
+          grep -Fq 'pr_err("[mml_pq][%s] " fmt, module, ##args)' "$pq_header"
+          git -C "$donor" diff -- "$mml_rel/mtk-mml-pq-core.h" > evidence/mml-aee-fallback.patch
+          test -s evidence/mml-aee-fallback.patch
           cat "$mml/Makefile" | tee evidence/mml.Makefile.original
           python3 - "$mml" <<'PY'
           import re,sys,json
