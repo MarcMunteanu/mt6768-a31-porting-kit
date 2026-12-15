@@ -1,0 +1,73 @@
+name: A31 EA8076 panel driver source contract
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-ea8076-panel.yml
+permissions:
+  contents: read
+jobs:
+  panel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialize pinned stock and native driver sources
+        run: |
+          python3 - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,"tools")
+          from a31_66_sources import load_manifest,materialize
+          sources=[s for s in load_manifest(Path("sources/a31-6.6.lock.json")) if s["name"] in {"a31-stock","kernel-6.6","kernel-modules-6.6"}]
+          assert len(sources)==3
+          Path("evidence").mkdir()
+          Path("evidence/sources.json").write_text(json.dumps(materialize(sources,Path("source-bundle")),indent=2)+"\n")
+          PY
+      - name: Resolve exact A31 panel and native DRM transport source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,re,subprocess
+          from pathlib import Path
+          root=Path("source-bundle")
+          panel=root/"a31-stock/arch/arm64/boot/dts/mediatek/a31/display_lcd_a31_common.dtsi"
+          t=panel.read_text()
+          assert "smcdsd_panel = <&ea8076>" in t
+          fields={}
+          for name,value in re.findall(r'(lcm_params-[\w-]+)\s*=\s*<([^>]+)>;',t):
+              fields[name]=[int(n,0) for n in value.split()]
+          assert fields["lcm_params-resolution"]==[1080,2400]
+          assert fields["lcm_params-dsi-lane_num"]==[4]
+          assert fields["lcm_params-dsi-mode"]==[0]
+          gpios={}
+          for name,num,flag in re.findall(r'(gpio\w*)\s*=\s*<&pio\s+(\d+)\s+(\w+)>;',t):
+              gpios.setdefault(name,[]).append([int(num),int(flag,0)])
+          sequences={}
+          for name,body in re.findall(r'(panel_(?:power|reset|regulator)_\w+)\s*\{(.*?)\};',t,re.S):
+              sequences[name]=re.findall(r'"([^"]+)"',body)
+          sources={}
+          for tree in ("a31-stock","kernel-6.6","kernel-modules-6.6"):
+              d=root/tree
+              files=subprocess.check_output(["git","-C",str(d),"ls-files"],text=True).splitlines()
+              hits=[p for p in files if re.search(r'ea8076|smcdsd',p,re.I) and p.startswith("drivers/")]
+              sources[tree]=hits
+          native=root/"kernel-modules-6.6/drivers/gpu/drm/mediatek/mediatek_v2"
+          transport={}
+          for file,compatible in (("mtk_dsi.c","mediatek,mt6768-dsi"),("mtk_mipi_tx.c","mediatek,mt6768-mipi-tx")):
+              p=native/file
+              text=p.read_text()
+              assert '"'+compatible+'"' in text
+              transport[file]={"sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"compatible":compatible,"build_rules":[l for l in (native/"Makefile").read_text().splitlines() if p.stem+".o" in l]}
+          report={"panel":"EA8076","stock_dtsi_sha256":hashlib.sha256(panel.read_bytes()).hexdigest(),"fields":fields,"gpio_references":gpios,"stock_power_reset_sequences":sequences,"source_candidates":sources,"transport":transport,"panel_port_compiled":False,"physical_verified":False,"flashable":False}
+          Path("evidence/ea8076-panel.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+          (cd evidence && sha256sum sources.json ea8076-panel.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-ea8076-panel-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: error
