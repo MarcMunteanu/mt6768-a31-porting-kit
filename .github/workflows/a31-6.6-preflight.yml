@@ -1,9 +1,5 @@
 name: A31 Linux 6.6 source preflight
 
-permissions:
-  actions: read
-  contents: read
-
 on:
   workflow_dispatch:
   push:
@@ -53,9 +49,11 @@ on:
       - tests/test_a31_66_dtb_boot_deps.py
       - tests/test_a31_66_fix_mml_aee_guard.py
       - tests/test_a31_66_reserved_memory.py
+      - tests/test_a31_66_preflight_workflow.py
       - .github/workflows/a31-6.6-preflight.yml
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
