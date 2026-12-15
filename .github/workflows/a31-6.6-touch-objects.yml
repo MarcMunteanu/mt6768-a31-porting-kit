@@ -16,8 +16,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: a31-linux-6.6-clock-provider-source-NOT-FLASHABLE
-          run-id: 49509411992
+          name: a31-linux-6.6-legacy-hint-source-NOT-FLASHABLE
+          run-id: 49518806900
           github-token: ${{ github.token }}
           path: source
       - name: Restore exact current kernel and pinned A31 touchscreen source
@@ -44,6 +44,7 @@ jobs:
           donor="$PWD/donor"
           dir="$donor/drivers/input/touchscreen/imagis/ist4050"
           grep -F 'config TOUCHSCREEN_IST4050' "$dir/Kconfig"
+          grep -Fx 'CONFIG_SAMSUNG_PRODUCT_SHIP=y' "$donor/arch/arm64/configs/a31_defconfig"
           grep -Fx 'CONFIG_TOUCHSCREEN_IST4050=y' "$donor/arch/arm64/configs/a31_defconfig"
           grep -F 'ist40xx.o ist40xx_misc.o ist40xx_sys.o ist40xx_update.o ist40xx_sec.o ist40xx_cmcs.o' "$dir/Makefile"
           mkdir -p reports/source
@@ -322,7 +323,7 @@ jobs:
           dir="$donor/drivers/input/touchscreen/imagis/ist4050"
           failed=0
           for name in ist40xx ist40xx_misc ist40xx_sys ist40xx_update ist40xx_sec ist40xx_cmcs; do
-            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$dir" CONFIG_TOUCHSCREEN_IST4050=m KCFLAGS="-I$PWD/compat/include -DCONFIG_TOUCHSCREEN_IST4050_MODULE=1 -DCONFIG_INPUT_TOUCHSCREEN_TCLMV2=1 -ferror-limit=0" "$name.o" > "reports/$name.log" 2>&1; then
+            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$dir" CONFIG_TOUCHSCREEN_IST4050=m KCFLAGS="-I$PWD/compat/include -DCONFIG_TOUCHSCREEN_IST4050_MODULE=1 -DCONFIG_INPUT_TOUCHSCREEN_TCLMV2=1 -DCONFIG_SAMSUNG_PRODUCT_SHIP=1 -ferror-limit=0" "$name.o" > "reports/$name.log" 2>&1; then
               cp "$dir/$name.o" reports/
               llvm-readelf -h "reports/$name.o" > "reports/$name.elf.txt"
               grep -E 'Machine:.*AArch64' "reports/$name.elf.txt"
@@ -344,7 +345,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. External SD-card CMCS diagnostics explicitly return EOPNOTSUPP pending parser bounds and lifetime review; built-in CMCS paths are unchanged and still require validation. Four legacy firmware file callbacks now use native kernel I/O and single-close ownership; factory callback also migrated with bounds, original signature verifier, and rejection of signed input when verifier is unavailable. Signed files exceeding stock buffer capacity are rejected; full signed update compatibility and firmware validation remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units on the exact legacy-aligned source with stock CONFIG_SAMSUNG_PRODUCT_SHIP=y. Non-shipping raw register sysfs and recording paths remain excluded by the stock guards. Signed UMS requests remain rejected without a verifier. Probe with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. Recording-file callbacks use kernel_write and single-close ownership. External SD-card CMCS diagnostics explicitly return EOPNOTSUPP pending parser bounds and lifetime review; built-in CMCS paths are unchanged and still require validation. Four legacy firmware file callbacks now use native kernel I/O and single-close ownership; factory callback also migrated with bounds, original signature verifier, and rejection of signed input when verifier is unavailable. Signed files exceeding stock buffer capacity are rejected; full signed update compatibility and firmware validation remain under review. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
