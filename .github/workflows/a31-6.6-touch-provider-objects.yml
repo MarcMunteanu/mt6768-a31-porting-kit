@@ -1,0 +1,110 @@
+name: A31 exact stock touchscreen provider object bring-up
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-touch-provider-objects.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-linux-6.6-legacy-hint-source-NOT-FLASHABLE
+          run-id: 49518806900
+          github-token: ${{ github.token }}
+          path: source
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-stock-ist4050-objects-NOT-FLASHABLE
+          run-id: 49526593854
+          github-token: ${{ github.token }}
+          path: verified
+      - name: Restore exact current kernel and pinned A31 touch provider source
+        run: |
+          set -euo pipefail
+          for d in source verified; do (cd "$d" && sha256sum -c SHA256SUMS); done
+          for n in ist40xx ist40xx_misc ist40xx_sys ist40xx_update ist40xx_sec ist40xx_cmcs; do test -s "verified/$n.o"; done
+          mkdir -p reports
+          test ! -e upstream-kernel
+          git init upstream-kernel
+          git -C upstream-kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C upstream-kernel fetch --no-tags --depth 1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C upstream-kernel checkout --detach FETCH_HEAD
+          test "$(git -C upstream-kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C upstream-kernel apply --check --index "$PWD/source/complete-kernel.patch"
+          git -C upstream-kernel apply --index "$PWD/source/complete-kernel.patch"
+          test "$(git -C upstream-kernel write-tree)" = "$(cat source/source-tree.sha1)"
+          git init donor
+          git -C donor remote add origin https://github.com/Mouhamad10/SM-A315F.git
+          git -C donor sparse-checkout init --cone
+          git -C donor sparse-checkout set drivers/input include/linux/input arch/arm64/configs
+          git -C donor fetch --no-tags --depth 1 --filter=blob:none origin 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
+          donor="$PWD/donor"
+          stock="$donor/arch/arm64/configs/a31_defconfig"
+          for feature in INPUT_TOUCHSCREEN INPUT_TOUCHSCREEN_TCLMV2 SEC_DEBUG_TSP_LOG; do
+            grep -Fx "CONFIG_$feature=y" "$stock"
+          done
+          mkdir -p stage compat/include/linux/input reports/source/headers
+          for n in sec_cmd sec_tclm_v2 sec_tsp_log; do
+            grep -F "$n.o" "$donor/drivers/input/Makefile"
+            cp "$donor/drivers/input/$n.c" stage/
+            cp "$donor/drivers/input/$n.c" reports/source/
+            cmp "$donor/include/linux/input/$n.h" "verified/source/vendor-headers/$n.h"
+            cp "$donor/include/linux/input/$n.h" compat/include/linux/input/
+            cp "compat/include/linux/input/$n.h" reports/source/headers/
+          done
+          # Preserve actual provider sources; no synthetic success functions.
+          printf '%s\n' 'obj-m += sec_cmd.o sec_tclm_v2.o sec_tsp_log.o' > stage/Makefile
+          cp stage/Makefile reports/source/
+          cp "$stock" reports/source/a31_defconfig
+          cp verified/results.txt reports/verified-touch-results.txt
+          cp source/kernel.config upstream-kernel/.config
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
+          make -C upstream-kernel ARCH=arm64 LLVM=1 olddefconfig
+          cmp source/kernel.config upstream-kernel/.config
+          make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 modules_prepare
+          test "$(make -s -C upstream-kernel ARCH=arm64 LLVM=1 kernelrelease)" = "$(cat source/kernel.release)"
+      - name: Compile real Samsung touch support units independently
+        run: |
+          set -euo pipefail
+          flags="-I$PWD/compat/include -DCONFIG_INPUT_TOUCHSCREEN=1 -DCONFIG_INPUT_TOUCHSCREEN_TCLMV2=1 -DCONFIG_SEC_DEBUG_TSP_LOG=1 -DCONFIG_DRV_SAMSUNG=1 -ferror-limit=0"
+          printf '%s\n' "$flags" > reports/compile-flags.txt
+          failed=0
+          for name in sec_cmd sec_tclm_v2 sec_tsp_log; do
+            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$PWD/stage" KCFLAGS="$flags" "$name.o" > "reports/$name.log" 2>&1; then
+              cp "stage/$name.o" reports/
+              llvm-readelf -h "reports/$name.o" > "reports/$name.elf.txt"
+              grep -E 'Machine:.*AArch64' "reports/$name.elf.txt"
+              llvm-nm --defined-only "reports/$name.o" > "reports/$name.defined.txt"
+              llvm-nm --undefined-only "reports/$name.o" > "reports/$name.undefined.txt"
+              printf '%s: ARM64 object compiled\n' "$name" | tee -a reports/results.txt
+            else
+              tail -n 100 "reports/$name.log"
+              printf '%s: compile blocked\n' "$name" | tee -a reports/results.txt
+              failed=1
+            fi
+            cmp "stage/$name.c" "reports/source/$name.c"
+          done
+          exit "$failed"
+      - name: Preserve exact source and diagnostics
+        if: always()
+        run: |
+          mkdir -p reports
+          printf '%s\n' 'Stock Samsung SEC command, TCLM calibration and persistent touch log provider compile probe. The six previously compiled touch units are not yet linked. Native class ABI, persistent log allocation, lifetime, permissions, hardware and firmware validation remain open. No module activation or flash claim.' > reports/README.txt
+          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-stock-touch-provider-objects-NOT-FLASHABLE
+          path: reports/
+          if-no-files-found: error
