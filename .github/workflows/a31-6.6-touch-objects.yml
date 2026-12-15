@@ -57,6 +57,26 @@ jobs:
           done
           cp "$donor/include/linux/sec_debug.h" compat/include/linux/
           cp compat/include/linux/sec_debug.h reports/source/vendor-headers/
+          # Keep the Samsung event numbers from the pinned UAPI without
+          # importing the entire old input subsystem. Reject native collisions.
+          git -C donor sparse-checkout add include/uapi/linux
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          stock=Path("donor/include/uapi/linux/input-event-codes.h").read_text()
+          native=Path("upstream-kernel/include/uapi/linux/input-event-codes.h").read_text()
+          result=[]
+          for name,value in (("ABS_MT_CUSTOM",0x3e),("ABS_MT_CUSTOM2",0x3f)):
+              m=re.search(r"^#define\s+"+name+r"\s+(0x[0-9a-fA-F]+)\b",stock,re.M)
+              assert m and int(m[1],16)==value,name
+              for key,number in re.findall(r"^#define\s+(ABS_\w+)\s+(0x[0-9a-fA-F]+)\b",native,re.M):
+                  if int(number,16)==value:
+                      assert key in (name,"ABS_MAX"),(key,number)
+              result.append("#ifndef "+name+"\n#define "+name+" "+hex(value)+"\n#endif")
+          p=Path("compat/include/a31_touch_events.h")
+          p.write_text("#include <linux/input.h>\n"+"\n".join(result)+"\n")
+          PY
+          cp compat/include/a31_touch_events.h reports/source/vendor-headers/
           # Port removed time, timer, I2C callback and class_create APIs.
           # Do not restore set_fs, suppress VLA diagnostics or enable firmware updates.
           mkdir -p reports/patches
@@ -117,7 +137,7 @@ jobs:
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
                   assert after.count(anchor)==1
-                  after=after.replace(anchor,"#include <linux/timekeeping.h>\n"+anchor)
+                  after=after.replace(anchor,"#include <linux/timekeeping.h>\n#include <a31_touch_events.h>\n"+anchor)
               p.write_text(after)
               Path("reports/source",name+".after").write_text(after)
               patch="".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+name,tofile="b/"+name))
