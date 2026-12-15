@@ -87,6 +87,9 @@ jobs:
           cp "$clock/"*.h "$stage/"
           printf '%s\n' 'obj-y := clk-mt6768.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o' > "$stage/Makefile"
           printf 'ccflags-y += -I%s -I%s\n' "$clock" "$donor/include" >> "$stage/Makefile"
+          # Kbuild only descends into directories listed in the parent Makefile.
+          printf '\nobj-y += a31-clock-probe/\n' >> "$parent/Makefile"
+          git -C "$kernel" diff -- drivers/clk/mediatek/Makefile > evidence/clock-probe-kbuild.patch
           cp "$kernel/.config" evidence/gki.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/clk/mediatek/a31-clock-probe/ 2>&1 | tee evidence/compile.log
           test -s "$stage/built-in.a"
