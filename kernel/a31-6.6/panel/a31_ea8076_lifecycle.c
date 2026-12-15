@@ -8,25 +8,7 @@
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <drm/drm_mipi_dsi.h>
-#include "a31_ea8076.h"
-
-struct a31_ea8076_session {
-	struct mutex lock;
-	struct mipi_dsi_device *dsi;
-	struct a31_ea8076_power power;
-	struct a31_ea8076_backlight backlight;
-	bool initialized;
-	bool enabled;
-};
-
-void a31_ea8076_session_init(struct a31_ea8076_session *s,
-			     struct mipi_dsi_device *dsi,
-			     struct regulator *vdd18, struct regulator *vdd30,
-			     struct gpio_desc *reset);
-int a31_ea8076_session_power_on(struct a31_ea8076_session *s);
-int a31_ea8076_session_prepare_lp11(struct a31_ea8076_session *s);
-int a31_ea8076_session_enable(struct a31_ea8076_session *s);
-int a31_ea8076_session_unprepare(struct a31_ea8076_session *s);
+#include "a31_ea8076_session.h"
 
 static int a31_calibration(struct mipi_dsi_device *dsi, void *ctx)
 {
@@ -147,10 +129,6 @@ int a31_ea8076_session_unprepare(struct a31_ea8076_session *s)
  * all DSI writes complete. The caller supplies the actual panel temperature.
  * A subsequent retry sends the entire payload, not a partially cached delta.
  */
-int a31_ea8076_session_set_brightness(struct a31_ea8076_session *s,
-				      unsigned int level, int temperature,
-				      bool adaptive_control, bool mask_active);
-
 int a31_ea8076_session_set_brightness(struct a31_ea8076_session *s,
 				      unsigned int level, int temperature,
 				      bool adaptive_control, bool mask_active)
