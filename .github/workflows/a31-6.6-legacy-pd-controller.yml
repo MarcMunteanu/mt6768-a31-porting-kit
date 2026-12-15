@@ -83,8 +83,21 @@ jobs:
               shutil.copyfile(p,out)
               count+=1
           assert count>0
-          print("Replayed verified header files:",count)
+          # The successful protocol run also recorded a second, API-level
+          # patch after namespace migration. Replay it in that exact order.
+          p=base/"slsi/usbpd.h"
+          before=Path("protocol/source/usbpd.h.api-before")
+          after=Path("protocol/source/usbpd.h.api-after")
+          assert p.read_bytes()==before.read_bytes(),p
+          shutil.copyfile(after,p)
+          shutil.copyfile(after,Path("reports/source/usbpd.h.api-after"))
+          assert "struct timeval" not in p.read_text()
+          print("Replayed verified header files and API migration:",count)
           PY
+          # Inventory exact dependency candidates in the entire pinned tree
+          # even if outside sparse checkout. Never fabricate battery ABI.
+          git -C donor ls-tree -r --name-only HEAD | grep -E '(^|/)(sec_charging_common|s2mu106_pmeter)\.h$' > reports/donor-battery-header-inventory.txt || true
+          cat reports/donor-battery-header-inventory.txt
           cp protocol/results.txt reports/protocol-results.txt
           cp protocol/compile-flags.txt reports/compile-flags.txt
           cp source/kernel.config upstream-kernel/.config
