@@ -1,0 +1,77 @@
+name: A31 native MT6768 MMC compileon:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-mmc-native-compile.yml
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM64 LLVM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang llvm lld flex bison libelf-dev libssl-dev dwarves kmod
+      - name: Materialize locked kernel and platform sources
+        run: |
+          python3 - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,"tools")
+          from a31_66_sources import load_manifest,materialize
+          lock=load_manifest(Path("sources/a31-6.6.lock.json"))
+          sources=[s for s in lock if s["name"] in {"kernel-6.6","kernel-modules-6.6"}]
+          assert len(sources)==2
+          Path("evidence").mkdir()
+          Path("evidence/sources.json").write_text(json.dumps(materialize(sources,Path("source-bundle")),indent=2)+"\n")
+          PY
+      - name: Compile exact MT6768 native MMC provider
+        run: |
+          set -euo pipefail
+          kernel="$PWD/source-bundle/kernel-6.6"
+          donor="$PWD/source-bundle/kernel-modules-6.6"
+          host="$donor/drivers/mmc/host"
+          source="$host/mtk-mmc.c"
+          test -s "$source"
+          grep -Fq '"mediatek,mt6768-mmc"' "$source"
+          grep -E 'CONFIG_DEVICE_MODULES_MMC_MTK_PRO.*mtk-mmc[.]o' "$host/Makefile" | tee evidence/donor-kbuild.txt
+          sha256sum "$source" > evidence/mmc-source.sha256
+          grep -nE '^#include|mt6768|devm_clk_get|devm_regulator_get|module_platform_driver|of_match_table' "$source" > evidence/mmc-source-contract.txt
+          make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
+          "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
+            "$PWD/configs/a31_6.6_ebpf.fragment" "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
+          "$kernel/scripts/config" --file "$kernel/.config" -e PM_SLEEP -e PM_WAKELOCKS
+          make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          mapfile -t aee < <(find "$donor" -type f -path '*/mt-plat/aee.h' | sort)
+          test "${#aee[@]}" -eq 1
+          aee_include="$(dirname "$(dirname "${aee[0]}")")"
+          sha256sum "${aee[0]}" > evidence/aee-header.sha256
+          stage="$kernel/drivers/mmc/host/a31-native-probe"
+          mkdir "$stage"
+          cp "$source" "$stage/"
+          cp "$host/"*.h "$stage/"
+          printf '%s\n' 'obj-y := mtk-mmc.o' > "$stage/Makefile"
+          printf 'ccflags-y += -I%s -I%s -I%s -I%s\n' "$host" "$donor/include" "$aee_include" "$kernel/drivers/mmc/host" >> "$stage/Makefile"
+          printf '\nobj-y += a31-native-probe/\n' >> "$kernel/drivers/mmc/host/Makefile"
+          cp "$kernel/.config" evidence/gki.config
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/mmc/host/a31-native-probe/ 2>&1 | tee evidence/compile.log
+          test -s "$stage/mtk-mmc.o"
+          test -s "$stage/built-in.a"
+          llvm-readelf -h "$stage/mtk-mmc.o" | tee evidence/elf.txt
+          grep -Eq 'Machine:.*AArch64' evidence/elf.txt
+          llvm-nm --undefined-only "$stage/mtk-mmc.o" | tee evidence/unresolved.txt
+          llvm-nm --defined-only "$stage/mtk-mmc.o" > evidence/defined.txt
+          strings "$stage/mtk-mmc.o" | grep -Fx 'mediatek,mt6768-mmc' > evidence/compatible.txt
+          cp "$stage/mtk-mmc.o" evidence/
+          printf '%s\n' 'Native MMC built-in object probe only. No full link, hardware storage or physical boot verification.' > evidence/README.txt
+          (cd evidence && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-mmc-native-compile-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: error
