@@ -44,7 +44,7 @@ jobs:
           git init donor
           git -C donor remote add origin https://github.com/Mouhamad10/SM-A315F.git
           git -C donor sparse-checkout init --cone
-          git -C donor sparse-checkout set drivers/input include/linux/input arch/arm64/configs
+          git -C donor sparse-checkout set drivers/input include/linux arch/arm64/configs
           git -C donor fetch --no-tags --depth 1 --filter=blob:none origin 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
           git -C donor checkout --detach FETCH_HEAD
           test "$(git -C donor rev-parse HEAD)" = 7094c6dc05cfe30576d0f01bf0109bcc1c369ed5
@@ -63,10 +63,41 @@ jobs:
             cp "compat/include/linux/input/$n.h" reports/source/headers/
           done
           # Preserve actual provider sources; no synthetic success functions.
-          printf '%s\n' 'obj-m += sec_cmd.o sec_tclm_v2.o sec_tsp_log.o' > stage/Makefile
+          printf '%s\n' 'obj-m += sec_cmd.o sec_tclm_v2.o' 'obj-y += sec_tsp_log.o' > stage/Makefile
           cp stage/Makefile reports/source/
           cp "$stock" reports/source/a31_defconfig
           cp verified/results.txt reports/verified-touch-results.txt
+          # Exact stock class declarations match the linked Samsung provider
+          # signatures; no placeholder implementation is introduced.
+          test "$(git -C donor rev-parse HEAD:include/linux/sec_class.h)" = c7bfa6caba239eb78d2ffb5e204ecab3db45d996
+          cp "$donor/include/linux/sec_class.h" compat/include/linux/
+          cp compat/include/linux/sec_class.h reports/source/headers/
+          mkdir -p reports/patches
+          python3 - <<'PY'
+          import difflib,re
+          from pathlib import Path
+          for name in ("sec_tclm_v2.c","sec_tsp_log.c"):
+              p=Path("stage",name)
+              before=p.read_text()
+              after=before
+              if name=="sec_tclm_v2.c":
+                  mapping={"input_info":"dev_info","input_err":"dev_err","input_raw_info":"dev_dbg"}
+                  after,n=re.subn(r"\b(input_info|input_err|input_raw_info)\s*\(\s*true,\s*",lambda m:mapping[m[1]]+"(",after)
+                  assert n==28
+              else:
+                  after,n=re.subn(r"\bstruct file_operations\b","struct proc_ops",after)
+                  assert n==3
+                  after,n=re.subn(r"(?m)^\s*\.owner = THIS_MODULE,\n","",after)
+                  assert n==3
+                  for old,new,count in ((".read =",".proc_read =",3),(".write =",".proc_write =",2),(".llseek =",".proc_lseek =",3)):
+                      assert after.count(old)==count
+                      after=after.replace(old,new)
+                  # Preserve built-in initcalls and exact original proc modes.
+                  assert after.count("late_initcall(")==3
+              p.write_text(after)
+              Path("reports/source",name+".after").write_text(after)
+              Path("reports/patches",name+".patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+name,tofile="b/"+name)))
+          PY
           cp source/kernel.config upstream-kernel/.config
           sudo apt-get update
           sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
@@ -93,14 +124,18 @@ jobs:
               printf '%s: compile blocked\n' "$name" | tee -a reports/results.txt
               failed=1
             fi
-            cmp "stage/$name.c" "reports/source/$name.c"
+            if test -f "reports/source/$name.c.after"; then
+              cmp "stage/$name.c" "reports/source/$name.c.after"
+            else
+              cmp "stage/$name.c" "reports/source/$name.c"
+            fi
           done
           exit "$failed"
       - name: Preserve exact source and diagnostics
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Stock Samsung SEC command, TCLM calibration and persistent touch log provider compile probe. The six previously compiled touch units are not yet linked. Native class ABI, persistent log allocation, lifetime, permissions, hardware and firmware validation remain open. No module activation or flash claim.' > reports/README.txt
+          printf '%s\n' 'Stock Samsung SEC command, TCLM calibration and persistent touch log provider compile probe. The six previously compiled touch units are not yet linked. TCLM uses native logging and the stock log provider uses proc_ops with unchanged modes and built-in initialization intent. Class linkage, allocation, lifetime, permissions, hardware and firmware validation remain open. No module activation or flash claim.' > reports/README.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
