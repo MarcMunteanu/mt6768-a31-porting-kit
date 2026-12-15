@@ -1,0 +1,95 @@
+name: A31 MT6768 early clock built-in probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-clock-builtin-probe.yml
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ARM64 LLVM build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang llvm lld flex bison libelf-dev libssl-dev dwarves kmod
+      - name: Materialize locked kernel and platform sources
+        run: |
+          python3 - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,"tools")
+          from a31_66_sources import load_manifest,materialize
+          lock=load_manifest(Path("sources/a31-6.6.lock.json"))
+          sources=[s for s in lock if s["name"] in {"kernel-6.6","kernel-modules-6.6"}]
+          assert len(sources)==2
+          Path("evidence").mkdir()
+          Path("evidence/sources.json").write_text(json.dumps(materialize(sources,Path("source-bundle")),indent=2)+"\n")
+          PY
+      - name: Compare early clock IDs and compile built-in provider
+        run: |
+          set -euo pipefail
+          kernel="$PWD/source-bundle/kernel-6.6"
+          donor="$PWD/source-bundle/kernel-modules-6.6"
+          clock="$donor/drivers/clk/mediatek"
+          test -s "$clock/clk-mt6768.c"
+          python3 tools/a31_66_clock_abi.py --donor "$clock" --kernel "$kernel/drivers/clk/mediatek" --out evidence/clock-abi.json
+          stock="https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5"
+          curl --fail --location --retry 3 "$stock/drivers/clk/mediatek/clk-mt6768.c" -o "$RUNNER_TEMP/stock-clock.c"
+          curl --fail --location --retry 3 "$stock/include/dt-bindings/clock/mt6768-clk.h" -o "$RUNNER_TEMP/stock-clock.h"
+          python3 - "$clock/clk-mt6768.c" "$donor/include" "$RUNNER_TEMP/stock-clock.c" "$RUNNER_TEMP/stock-clock.h" <<'PY'
+          import hashlib,json,re,sys
+          from pathlib import Path
+          modern,inc,stock,hdr=map(Path,sys.argv[1:])
+          symbols={"CLK_TOP_MSDC50_0":60,"CLK_IFR_MSDC0":28,"CLK_IFR_MSDC0_SRC":76,"CLK_IFR_FAES_FDE":68}
+          names=set(symbols)|{"CLK_IFR_PMIC_TMR","CLK_IFR_PMIC_AP","CLK_IFR_PMIC_MD","CLK_IFR_PMIC_CONN"}
+          def definitions(path):
+              return dict(re.findall(r"(?m)^\s*#define\s+(CLK_\w+)\s+(\d+)\s*$",path.read_text()))
+          base=definitions(hdr)
+          for key,value in symbols.items(): assert int(base[key])==value
+          headers=[x for x in (inc/"dt-bindings/clock").rglob("*.h") if names<=definitions(x).keys()]
+          assert len(headers)==1,headers
+          other=definitions(headers[0])
+          def rows(path,name):
+              return [" ".join(l.split()) for l in path.read_text().splitlines() if re.search(r"\b"+name+r"\b",l) and not l.lstrip().startswith("//")]
+          result={n:{"stock_id":base[n],"donor_id":other[n],"stock_rows":rows(stock,n),"donor_rows":rows(modern,n)} for n in sorted(names)}
+          for n in symbols: assert result[n]["stock_id"]==result[n]["donor_id"],result[n]
+          assert all(x["stock_rows"] and x["donor_rows"] for x in result.values()),result
+          report={"clock_ids":result,"donor_header":str(headers[0]),"source_sha256":{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in (stock,hdr,modern,headers[0])},"register_ownership_verified":False,"physical_verified":False,"flashable":False}
+          Path("evidence/clock-register-candidates.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
+          make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
+          "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
+            "$PWD/configs/a31_6.6_ebpf.fragment" "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
+          "$kernel/scripts/config" --file "$kernel/.config" -e PM_SLEEP -e PM_WAKELOCKS
+          make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          # Use the same verified C framework contract; compile as built-in,
+          # not as a module. Do not register any clock on actual hardware.
+          parent="$kernel/drivers/clk/mediatek"
+          stage="$parent/a31-clock-probe"
+          mkdir "$stage"
+          cp "$clock/clk-mt6768.c" "$stage/"
+          printf '%s\n' 'obj-y := clk-mt6768.o' > "$stage/Makefile"
+          printf 'ccflags-y += -I%s -I%s\n' "$clock" "$donor/include" >> "$stage/Makefile"
+          cp "$kernel/.config" evidence/gki.config
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/clk/mediatek/a31-clock-probe/ 2>&1 | tee evidence/compile.log
+          test -s "$stage/clk-mt6768.o"
+          test -s "$stage/built-in.a"
+          llvm-readelf -h "$stage/clk-mt6768.o" | tee evidence/elf.txt
+          grep -Eq 'Machine:.*AArch64' evidence/elf.txt
+          llvm-ar t "$stage/built-in.a" | tee evidence/archive.txt
+          llvm-nm --undefined-only "$stage/clk-mt6768.o" | tee evidence/unresolved.txt
+          cp "$stage/clk-mt6768.o" evidence/
+          printf '%s\n' 'Built-in clock object probe only. Clock register ownership and physical boot remain unverified.' > evidence/README.txt
+          (cd evidence && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-clock-builtin-probe-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: error
