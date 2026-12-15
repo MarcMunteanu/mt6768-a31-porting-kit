@@ -96,7 +96,13 @@ jobs:
           dir="$PWD/stage/drivers/battery/charger/s2mu106_charger"
           status=0
           for unit in s2mu106_charger s2mu106_pmeter; do
-            if make -C native ARCH=arm64 LLVM=1 -j2 M="$dir" KCFLAGS="-include $PWD/stage/include/a31_samsung_power_supply_compat.h -I$PWD/stage/include" "$unit.o" > "reports/$unit.log" 2>&1; then
+            # The imported MFD enum is conditional on the child configuration.
+            # This is a compile-only probe; the MFD and all children must be
+            # rebuilt with identical flags before any module is loadable.
+            flags="-DCONFIG_MFD_S2MU106_MODULE=1 -DCONFIG_MUIC_S2MU106_MODULE=1"
+            if test "$unit" = s2mu106_pmeter; then flags="$flags -DCONFIG_PM_S2MU106_MODULE=1"; fi
+            if test "$unit" = s2mu106_charger; then flags="$flags -DCONFIG_CHARGER_S2MU106_MODULE=1"; fi
+            if make -C native ARCH=arm64 LLVM=1 -j2 M="$dir" KCFLAGS="-include $PWD/stage/include/a31_samsung_power_supply_compat.h -I$PWD/stage/include $flags -ferror-limit=0" "$unit.o" > "reports/$unit.log" 2>&1; then
               cp "$dir/$unit.o" reports/
               llvm-readelf -h "reports/$unit.o" | grep -E 'Machine:.*AArch64'
               llvm-nm --undefined-only "reports/$unit.o" > "reports/$unit.undefined"
