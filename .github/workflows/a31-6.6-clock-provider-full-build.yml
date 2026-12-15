@@ -37,7 +37,17 @@ jobs:
           set -euo pipefail
           for d in source provider baseline; do (cd "$d" && sha256sum -c SHA256SUMS); done
           mkdir -p kernel output/board output/patches
-          tar -xzf source/a31-linux-6.6-bootdevice-source.tar.gz -C kernel
+          # Restore the original SCM identity; a tarball alone loses setlocalversion metadata.
+          git init kernel
+          git -C kernel remote add origin https://gitlab.com/mt6768-dev/kernel-6.6.git
+          git -C kernel fetch --no-tags --depth 1 origin 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel checkout --detach FETCH_HEAD
+          test "$(git -C kernel rev-parse HEAD)" = 6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2
+          git -C kernel apply --check --index "$PWD/source/unified-registration.patch"
+          git -C kernel apply --index "$PWD/source/unified-registration.patch"
+          git -C kernel write-tree > output/baseline-source-tree.sha1
+          cmp source/source-tree.sha1 output/baseline-source-tree.sha1
+          git -C kernel diff --exit-code
           git -C kernel apply --check "$PWD/provider/provider-validation.patch"
           git -C kernel apply "$PWD/provider/provider-validation.patch"
           cmp kernel/drivers/clk/mediatek/clk-a31-mt6768-candidate.c provider/clk-a31-mt6768-candidate.c
@@ -63,6 +73,7 @@ jobs:
           make -C kernel ARCH=arm64 LLVM=1 olddefconfig
           cmp source/kernel.config kernel/.config
           make -s -C kernel ARCH=arm64 LLVM=1 kernelrelease > output/kernel.release
+          printf 'expected: %s\nactual: %s\n' "$(cat source/kernel.release)" "$(cat output/kernel.release)"
           cmp source/kernel.release output/kernel.release
           make -C kernel ARCH=arm64 LLVM=1 -j"$(nproc)" Image modules 2>&1 | tee output/kernel-build.log
           cp kernel/.config output/kernel.config
