@@ -123,7 +123,15 @@ jobs:
                   declared.update(re.findall(r'(?m)^\s*(?:menu)?config\s+(\w+)',p.read_text(errors="replace")))
           qos_symbols=sorted(qos_symbols&declared)
           assert qos_symbols,"No native MMQOS Kconfig declaration"
-          wanted+=tuple(qos_symbols)
+          # The native Makefile registers mtk-mml.o only through MTK_MML
+          # or MTK_MML_LEGACY. Use the real modern composite symbol in this
+          # compile probe; do not infer MT6768 hardware binding from it.
+          wanted+=tuple(qos_symbols)+("MTK_MML",)
+          mml_kconfigs=sorted((d/"drivers/gpu/drm/mediatek").rglob("Kconfig*"))
+          mml_context="\n".join(str(p.relative_to(d))+"\n"+p.read_text() for p in mml_kconfigs if p.is_file() and re.search(r'(?m)^\s*(?:menu)?config\s+MTK_MML(?:_LEGACY)?\s*$',p.read_text()))
+          assert mml_context,"No MML Kconfig declaration found"
+          Path("evidence/mml-native-kconfig.txt").write_text(mml_context+"\n")
+          print(mml_context)
           Path("evidence/mmqos-config-symbols.txt").write_text("\n".join(qos_symbols)+"\n")
           existing=set()
           for p in k.rglob("Kconfig*"):
@@ -150,6 +158,7 @@ jobs:
           fragment+="\nconfig A31_DSI_SMI_PROBE\n\ttristate \"A31 native DSI SMI compile probe\"\n\tdepends on ARCH_MEDIATEK\n\tselect DEVICE_MODULES_MTK_SMI\n"
           fragment+="\nconfig A31_DRM_COMPOSITE_PROBE\n\ttristate \"A31 native DRM composite probe\"\n\tdepends on ARCH_MEDIATEK && DRM\n\tselect DEVICE_MODULES_DRM_MEDIATEK\n"
           fragment+="\nconfig A31_MMQOS_PROBE\n\tbool \"A31 native MMQOS compile probe\"\n\tdepends on ARCH_MEDIATEK\n"+"".join("\tselect "+s+"\n" for s in qos_symbols)
+          fragment+="\nconfig A31_MML_COMPILE_PROBE\n\ttristate \"A31 native MML composite compile probe\"\n\tdepends on ARCH_MEDIATEK && DRM\n\tselect MTK_MML\n"
           (k/"Kconfig.a31_dsi_probe").write_text(fragment+"\n")
           root=k/"Kconfig"
           root.write_text(root.read_text()+'\nsource "Kconfig.a31_dsi_probe"\n')
@@ -228,9 +237,12 @@ jobs:
           PY
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
-          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE -e A31_MMQOS_PROBE
+          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE -e A31_MMQOS_PROBE -m A31_MML_COMPILE_PROBE -d MTK_MML_LEGACY
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           cp "$kernel/.config" evidence/gki.config
+          grep -qx 'CONFIG_A31_MML_COMPILE_PROBE=m' "$kernel/.config"
+          grep -qx 'CONFIG_MTK_MML=m' "$kernel/.config"
+          if grep -Eq '^CONFIG_MTK_MML_LEGACY=[ym]$' "$kernel/.config"; then echo 'Unexpected concurrent legacy MML target'; exit 1; fi
           while IFS= read -r sym; do grep -E "^CONFIG_$sym=[ym]$" "$kernel/.config"; done < evidence/mmqos-config-symbols.txt
           for sym in ARCH_MEDIATEK MTK_CMDQ_MBOX_EXT MMPROFILE A31_DSI_SMI_PROBE DEVICE_MODULES_MTK_SMI A31_DRM_COMPOSITE_PROBE DEVICE_MODULES_DRM_MEDIATEK; do
             grep -E "^CONFIG_${sym}=[ym]$" "$kernel/.config"
