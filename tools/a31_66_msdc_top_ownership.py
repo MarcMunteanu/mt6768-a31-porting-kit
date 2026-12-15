@@ -6,7 +6,8 @@ from pathlib import Path
 BOOT_PIN = '015e1261036d62db53c3544541b795d30e0ecc20cb80e9998ca5dfd5bc15c7be'
 STOCK_PIN = '2a88fdfa13115db811595b52a35669f072f9944cbfabd1450a6835edc6285df8'
 CANDIDATE_PINS = {'b8acbdb858546660f07cfc7fae8b93b4f3e6327faeed15a7eb49c9d0a92f940a',
-                  '3c014df55551605aa4617b6d840584f042d66125d16cf562c20245e0b5943636'}
+                  '3c014df55551605aa4617b6d840584f042d66125d16cf562c20245e0b5943636',
+                  '924ca16a638c8aef09050199205999c6f2d8393ff51e1d60ce517e3c211e389d'}
 
 def sha(b): return hashlib.sha256(b).hexdigest()
 def require(ok, msg):
