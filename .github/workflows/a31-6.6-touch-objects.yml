@@ -51,7 +51,7 @@ jobs:
           # Stage only the exact missing Samsung interfaces; do not place
           # the old entire Linux include tree on the compiler search path.
           mkdir -p compat/include/linux/input reports/source/vendor-headers
-          for name in sec_cmd.h sec_tclm_v2.h; do
+          for name in sec_cmd.h sec_tclm_v2.h sec_tsp_log.h; do
             cp "$donor/include/linux/input/$name" "compat/include/linux/input/$name"
             cp "compat/include/linux/input/$name" reports/source/vendor-headers/
           done
@@ -123,6 +123,16 @@ jobs:
           old="\t\t\tif (regulator_is_enabled(regulator_avdd))\n\t\t\t\tret = regulator_disable(regulator_avdd);\n\t\t\t\tif (ret) {\n\t\t\t\t\tinput_err(true, &data->client->dev,\n\t\t\t\t\t\t  \"%s: Failed to disable avdd: %d\\n\",\n\t\t\t\t\t\t  __func__, ret);\n\t\t\t\t}"
           new="\t\t\tif (regulator_is_enabled(regulator_avdd)) {\n\t\t\t\tret = regulator_disable(regulator_avdd);\n\t\t\t}\n\t\t\tif (ret) {\n\t\t\t\tinput_err(true, &data->client->dev,\n\t\t\t\t\t  \"%s: Failed to disable avdd: %d\\n\",\n\t\t\t\t\t  __func__, ret);\n\t\t\t}"
           replacements["ist40xx_sys.c"].append((old,new))
+          # Use native diagnostic functions for the obsolete Samsung logging
+          # wrappers. Raw sensor diagnostics remain debug-level. Keep the
+          # persistent-log boundary as a real unresolved provider dependency.
+          import re
+          replacements["ist40xx.c"].append(("input_log_fix();","sec_tsp_log_fix();"))
+          logging_counts={"ist40xx.c":147,"ist40xx_sys.c":33,"ist40xx_sec.c":423,"ist40xx_update.c":67}
+          for name,count in logging_counts.items():
+              original=(root/name).read_text()
+              sites=re.findall(r"\b(input_info|input_err|input_raw_info)\s*\(\s*([^,]+),",original)
+              assert len(sites)==count and all(arg=="true" for _,arg in sites),(name,len(sites))
           for name,changes in replacements.items():
               p=root/name
               before=p.read_text()
@@ -134,10 +144,15 @@ jobs:
                   after=after.replace(old,new,1)
               if name in ("ist40xx_misc.c","ist40xx_sec.c"):
                   assert "const int msg_len =" not in after,(name,"unconverted array bound")
+              if name in logging_counts:
+                  mapping={"input_info":"dev_info","input_err":"dev_err","input_raw_info":"dev_dbg"}
+                  after,n=re.subn(r"\b(input_info|input_err|input_raw_info)\s*\(\s*true,\s*",lambda m:mapping[m[1]]+"(",after)
+                  assert n==logging_counts[name],(name,n)
+                  assert not re.search(r"\b(input_info|input_err|input_raw_info)\s*\(",after)
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
                   assert after.count(anchor)==1
-                  after=after.replace(anchor,"#include <linux/timekeeping.h>\n#include <a31_touch_events.h>\n"+anchor)
+                  after=after.replace(anchor,"#include <linux/timekeeping.h>\n#include <a31_touch_events.h>\n#include <linux/input/sec_tsp_log.h>\n"+anchor)
               p.write_text(after)
               Path("reports/source",name+".after").write_text(after)
               patch="".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+name,tofile="b/"+name))
@@ -179,7 +194,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. Legacy persistent logging wrapper behavior is not yet reproduced; raw diagnostics use dev_dbg and sec_tsp_log_fix remains an actual provider dependency. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
