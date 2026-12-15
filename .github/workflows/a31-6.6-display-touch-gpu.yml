@@ -7,12 +7,19 @@ on:
       - .github/workflows/a31-6.6-display-touch-gpu.yml
 permissions:
   contents: read
+  actions: read
 jobs:
   inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-pwrap-sysirq-NOT-FLASHABLE
+          run-id: 49549453677
+          github-token: ${{ github.token }}
+          path: board
       - name: Materialize pinned stock and native kernel sources
         run: |
           python3 - <<'PY'
@@ -29,16 +36,18 @@ jobs:
       - name: Identify stock board display touch and GPU bindings and native implementation candidates
         run: |
           set -euo pipefail
+          (cd board && sha256sum -c SHA256SUMS)
           PYTHONPATH=tools python3 - <<'PY'
           import collections,hashlib,json,re,subprocess
           from pathlib import Path
           from a31_66_provider_sources import candidates
+          from a31_66_dtb_boot_deps import Fdt,optional_strings,optional_cells
           root=Path("source-bundle")
           stock=root/"a31-stock"
           def tracked(tree):
               return subprocess.check_output(["git","-C",str(tree),"ls-files"],text=True).splitlines()
           stock_files=tracked(stock)
-          board=[p for p in stock_files if p.endswith((".dts",".dtsi")) and re.search(r"a31|mt6768",p,re.I)]
+          board=[p for p in stock_files if p.startswith("arch/arm64/boot/dts/mediatek/") and p.endswith((".dts",".dtsi")) and re.search(r"(?:a31|a315|mt6768)",p,re.I)]
           assert board,"No relevant stock DTS candidates"
           tokens=re.compile(r"panel|display|dsi|mipi|touch|touchscreen|mali|gpu|mfg|lcm|amoled",re.I)
           bindings=collections.defaultdict(list)
@@ -48,6 +57,26 @@ jobs:
                   for value in re.findall(r'"([^"]+)"',m.group(1)):
                       if tokens.search(value):
                           bindings[value].append({"path":path,"line":text.count("\n",0,m.start())+1})
+          # Exclude unrelated Allwinner A31 SoCs.
+          dt=Path("board/a31-pwrap-sysirq-NOT-FLASHABLE.dtb")
+          f=Fdt(dt)
+          actual=[]
+          for node,props in f.nodes.items():
+              compat=optional_strings(f,node,"compatible")
+              if not tokens.search(node+" "+" ".join(compat)): continue
+              status=[]
+              parent=node
+              while True:
+                  status.extend([{"node":parent,"status":s} for s in optional_strings(f,parent,"status")])
+                  if parent=="/": break
+                  parent=parent.rsplit("/",1)[0] or "/"
+              actual.append({"node":node,"compatible":compat,"status_chain":status,"enabled":all(x["status"] in ("ok","okay") for x in status),"reg":optional_cells(f,node,"reg"),"clock_names":optional_strings(f,node,"clock-names"),"property_names":sorted(props)})
+          assert actual,"No display/GPU/touch nodes in candidate DTB"
+          actual_bindings=sorted({v for row in actual for v in row["compatible"]})
+          for v in actual_bindings: bindings.setdefault(v,[])
+          assert not any(v.startswith("allwinner,") for v in bindings)
+          Path("evidence/board-display-nodes.json").write_text(json.dumps({"dtb_sha256":hashlib.sha256(dt.read_bytes()).hexdigest(),"nodes":actual,"scope":"Candidate A31 DTB only, not proof of active stock panel hardware."},indent=2)+"\n")
+          print(json.dumps({"board_nodes":actual},indent=2))
           native={}
           for name in ("kernel-6.6","kernel-modules-6.6"):
               tree=root/name
@@ -57,7 +86,7 @@ jobs:
           Path("evidence/display-touch-gpu.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({"stock_dts_count":len(board),"bindings":records,"native_candidate_count":{n:len(v) for n,v in native.items()}},indent=2))
           PY
-          (cd evidence && sha256sum sources.json display-touch-gpu.json > SHA256SUMS)
+          (cd evidence && sha256sum sources.json display-touch-gpu.json board-display-nodes.json > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
