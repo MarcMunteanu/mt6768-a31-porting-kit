@@ -77,6 +77,23 @@ jobs:
           assert not any(v.startswith("allwinner,") for v in bindings)
           Path("evidence/board-display-nodes.json").write_text(json.dumps({"dtb_sha256":hashlib.sha256(dt.read_bytes()).hexdigest(),"nodes":actual,"scope":"Candidate A31 DTB only, not proof of active stock panel hardware."},indent=2)+"\n")
           print(json.dumps({"board_nodes":actual},indent=2))
+          # Compare the GPU identity to the immutable Samsung stock SoC DTS.
+          # The candidate currently carries a Valhall binding; do not enable
+          # any GPU driver until the stock Bifrost identity and ABI are reconciled.
+          stock_soc=stock/"arch/arm64/boot/dts/mediatek/mt6768.dts"
+          source=stock_soc.read_text()
+          m=re.search(r'\bmali@13040000\s*\{(.*?)\};',source,re.S)
+          assert m
+          block=m.group(1)
+          compat=re.search(r'compatible\s*=\s*([^;]+);',block)
+          assert compat
+          stock_gpu=re.findall(r'"([^"]+)"',compat.group(1))
+          assert "arm,mali-bifrost" in stock_gpu
+          current=optional_strings(f,"/mali@13040000","compatible")
+          assert current
+          report_gpu={"stock_source_sha256":hashlib.sha256(stock_soc.read_bytes()).hexdigest(),"stock_compatible":stock_gpu,"candidate_compatible":current,"unexpected_candidate_compatible":sorted(set(current)-set(stock_gpu)),"missing_stock_compatible":sorted(set(stock_gpu)-set(current)),"stock_gpu_node":block,"candidate_gpu_interrupt_names":optional_strings(f,"/mali@13040000","interrupt-names"),"gpu_abi_verified":False,"physical_verified":False,"flashable":False}
+          Path("evidence/gpu-identity-contract.json").write_text(json.dumps(report_gpu,indent=2)+"\n")
+          print(json.dumps(report_gpu,indent=2))
           native={}
           for name in ("kernel-6.6","kernel-modules-6.6"):
               tree=root/name
@@ -86,7 +103,7 @@ jobs:
           Path("evidence/display-touch-gpu.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({"stock_dts_count":len(board),"bindings":records,"native_candidate_count":{n:len(v) for n,v in native.items()}},indent=2))
           PY
-          (cd evidence && sha256sum sources.json display-touch-gpu.json board-display-nodes.json > SHA256SUMS)
+          (cd evidence && sha256sum sources.json display-touch-gpu.json board-display-nodes.json gpu-identity-contract.json > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
