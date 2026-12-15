@@ -104,7 +104,20 @@ jobs:
           k,d=map(Path,sys.argv[1:])
           wanted=("MTK_CMDQ_MBOX_EXT","MMPROFILE","MTK_MMPROFILE_SUPPORT","DEVICE_MODULES_MTK_SMI","DEVICE_MODULES_DRM_MEDIATEK")
           candidates=list((d/"drivers/misc/mediatek/cmdq").rglob("Kconfig*"))+list((d/"drivers/misc/mediatek/mmp").rglob("Kconfig*"))+list((d/"drivers/misc/mediatek/smi").rglob("Kconfig*"))+list((d/"drivers/memory").rglob("Kconfig*"))
-          candidates+=list((d/"drivers/gpu/drm").rglob("Kconfig*"))
+          candidates+=list((d/"drivers/gpu/drm").rglob("Kconfig*"))+list((d/"drivers/interconnect").rglob("Kconfig*"))
+          qos_header=d/"include/soc/mediatek/mmqos.h"
+          qos_raw=qos_header.read_text()
+          print(qos_raw)
+          qos_symbols=set(re.findall(r'\bCONFIG_([A-Z0-9_]*MMQOS[A-Z0-9_]*)\b',qos_raw))
+          assert qos_symbols,qos_header
+          declared=set()
+          for p in candidates:
+              if p.is_file():
+                  declared.update(re.findall(r'(?m)^\s*(?:menu)?config\s+(\w+)',p.read_text(errors="replace")))
+          qos_symbols=sorted(qos_symbols&declared)
+          assert qos_symbols,"No native MMQOS Kconfig declaration"
+          wanted+=tuple(qos_symbols)
+          Path("evidence/mmqos-config-symbols.txt").write_text("\n".join(qos_symbols)+"\n")
           existing=set()
           for p in k.rglob("Kconfig*"):
               if p.is_file():
@@ -129,6 +142,7 @@ jobs:
           # a hidden symbol or globally enabling COMPILE_TEST.
           fragment+="\nconfig A31_DSI_SMI_PROBE\n\ttristate \"A31 native DSI SMI compile probe\"\n\tdepends on ARCH_MEDIATEK\n\tselect DEVICE_MODULES_MTK_SMI\n"
           fragment+="\nconfig A31_DRM_COMPOSITE_PROBE\n\ttristate \"A31 native DRM composite probe\"\n\tdepends on ARCH_MEDIATEK && DRM\n\tselect DEVICE_MODULES_DRM_MEDIATEK\n"
+          fragment+="\nconfig A31_MMQOS_PROBE\n\tbool \"A31 native MMQOS compile probe\"\n\tdepends on ARCH_MEDIATEK\n"+"".join("\tselect "+s+"\n" for s in qos_symbols)
           (k/"Kconfig.a31_dsi_probe").write_text(fragment+"\n")
           root=k/"Kconfig"
           root.write_text(root.read_text()+'\nsource "Kconfig.a31_dsi_probe"\n')
@@ -207,9 +221,10 @@ jobs:
           PY
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
-          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE
+          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE -m A31_DRM_COMPOSITE_PROBE -e A31_MMQOS_PROBE
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           cp "$kernel/.config" evidence/gki.config
+          while IFS= read -r sym; do grep -E "^CONFIG_$sym=[ym]$" "$kernel/.config"; done < evidence/mmqos-config-symbols.txt
           for sym in ARCH_MEDIATEK MTK_CMDQ_MBOX_EXT MMPROFILE A31_DSI_SMI_PROBE DEVICE_MODULES_MTK_SMI A31_DRM_COMPOSITE_PROBE DEVICE_MODULES_DRM_MEDIATEK; do
             grep -E "^CONFIG_${sym}=[ym]$" "$kernel/.config"
           done
@@ -274,6 +289,18 @@ jobs:
           Path("evidence/remaining-provider-paths.txt").write_text("\n".join(paths)+"\n")
           print(json.dumps(candidates,indent=2))
           PY
+          # Preserve the native fatal diagnostic; remove invalid token paste
+          # before a variadic argument with no preceding token.
+          python3 - "$donor" <<'PY'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1])/"drivers/gpu/drm/mediatek/mml/mtk-mml-core.h"
+          raw=p.read_text()
+          old="#define mml_fatal(args...) mml_aee(##args)"
+          assert raw.count(old)==1
+          p.write_text(raw.replace(old,"#define mml_fatal(args...) mml_aee(args)"))
+          PY
+          git -C "$donor" diff -- drivers/gpu/drm/mediatek/mml/mtk-mml-core.h > evidence/mml-variadic.patch
           failures=0
           while IFS= read -r rel; do
             src="$donor/$rel"
@@ -286,7 +313,22 @@ jobs:
               continue
             fi
             # Scope already verified native ABI headers to these units.
-            printf '\nCFLAGS_%s.o += -include %s -include %s\n' "$obj" "$native_m4u" "$native_smi" >> "$dir/Makefile"
+            if test "$obj" = mtk_system_heap; then
+              # pr_fmt must precede printk headers. Insert the ABI includes
+              # after the existing source-local format definition.
+              python3 - "$src" "$native_m4u" "$native_smi" <<'PY'
+          import sys,re
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          raw=p.read_text()
+          m=list(re.finditer(r'(?m)^#define pr_fmt\(fmt\)[^\n]*$',raw))
+          assert len(m)==1
+          i=m[0].end()
+          p.write_text(raw[:i]+"\n"+''.join('#include "'+h+'"\n' for h in sys.argv[2:])+raw[i:])
+          PY
+            else
+              printf '\nCFLAGS_%s.o += -include %s -include %s\n' "$obj" "$native_m4u" "$native_smi" >> "$dir/Makefile"
+            fi
             cp "$dir/Makefile" "evidence/$obj.Makefile"
             sha256sum "$src" | tee -a evidence/provider-source-sha256.txt
             if make -C "$kernel" ARCH=arm64 LLVM=1 M="$dir" DEVICE_MODULES_PATH="$donor" KCFLAGS="-I$donor/include -I$aee_include" -j2 "$obj.o" 2>&1 | tee "evidence/$obj.compile.log"; then
@@ -315,7 +357,7 @@ jobs:
           covered=sorted(wanted&providers.keys())
           report={"compiled":sorted(undefined),"drm_missing_before":len(wanted),"drm_symbols_defined_by_objects":covered,"remaining_without_compiled_provider":sorted(wanted-providers.keys()),"providers":dict(providers),"provider_undefined":undefined,"full_link_verified":False,"flashable":False}
           (out/"provider-compile.json").write_text(json.dumps(report,indent=2)+"\n")
-          print(json.dumps({"compiled":report["compiled"],"covered":len(covered),"remaining":len(report["remaining_without_compiled_provider"])},indent=2))
+          print(json.dumps({"compiled":report["compiled"],"covered":len(covered),"remaining":len(report["remaining_without_compiled_provider"]),"remaining_symbols":report["remaining_without_compiled_provider"]},indent=2))
           PY
           (cd evidence && sha256sum * > SHA256SUMS)
           test "$failures" -eq 0
