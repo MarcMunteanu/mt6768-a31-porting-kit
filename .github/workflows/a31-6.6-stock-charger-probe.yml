@@ -47,9 +47,21 @@ jobs:
           new="<linux/ssdev_in_mtk/mfd/samsung/s2mu106.h>"
           for p in d.glob("*.h"):
               s=p.read_text()
-              if old in s:
-                  assert s.count(old)==1
-                  p.write_text(s.replace(old,new))
+              quoted='"linux/mfd/slsi/s2mu106/s2mu106.h"'
+              count=s.count(old)+s.count(quoted)
+              if count:
+                  assert count==1
+                  p.write_text(s.replace(old,new).replace(quoted,new))
+          assert new in (d/"s2mu106_charger.h").read_text()
+          assert new in (d/"s2mu106_pmeter.h").read_text()
+          # The charger uses sec_batt.h declarations, not the legacy
+          # sec_debug interface. Remove the transitive include only;
+          # do not invent definitions for factory_mode or lpcharge.
+          p=Path("stage/include/linux/sec_batt.h")
+          s=p.read_text()
+          line="#include <linux/sec_debug.h>\n"
+          assert s.count(line)==1
+          p.write_text(s.replace(line,"",1))
           assert (Path("stage/include")/new.strip("<>")).is_file()
           # No changes to charger or power-meter executable code, charging
           # thresholds, water detection, thermal policy or current limits.
