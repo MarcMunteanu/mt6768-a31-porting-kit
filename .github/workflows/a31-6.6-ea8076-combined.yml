@@ -70,7 +70,7 @@ jobs:
           grep -Eq 'Machine:.*AArch64' evidence/elf.txt
           llvm-nm --defined-only evidence/a31-ea8076-components.o | tee evidence/defined.txt
           llvm-nm --undefined-only evidence/a31-ea8076-components.o | tee evidence/undefined.txt
-          for sym in a31_ea8076_init_commands a31_ea8076_display_on a31_ea8076_sleep a31_ea8076_set_otp a31_ea8076_read_otp a31_ea8076_apply_backlight a31_ea8076_power_enable a31_ea8076_reset_enable a31_ea8076_power_disable a31_ea8076_session_init a31_ea8076_session_power_on a31_ea8076_session_prepare_lp11 a31_ea8076_session_enable a31_ea8076_session_unprepare; do
+          for sym in a31_ea8076_init_commands a31_ea8076_display_on a31_ea8076_sleep a31_ea8076_set_otp a31_ea8076_read_otp a31_ea8076_apply_backlight a31_ea8076_power_enable a31_ea8076_reset_enable a31_ea8076_power_disable a31_ea8076_session_init a31_ea8076_session_power_on a31_ea8076_session_prepare_lp11 a31_ea8076_session_enable a31_ea8076_session_unprepare a31_ea8076_session_set_brightness; do
             grep -Eq "[[:space:]]T[[:space:]]$sym\$" evidence/defined.txt
           done
           if grep -Eq '[[:space:]]U[[:space:]]a31_ea8076_' evidence/undefined.txt; then exit 1; fi
