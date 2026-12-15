@@ -1,4 +1,5 @@
-name: A31 native MT6768 MMC compileon:
+name: A31 native MT6768 MMC compile
+on:
   workflow_dispatch:
   push:
     branches: [a31-6.6-bringup]
