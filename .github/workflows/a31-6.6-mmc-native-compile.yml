@@ -46,16 +46,31 @@ jobs:
           "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
             "$PWD/configs/a31_6.6_ebpf.fragment" "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
           "$kernel/scripts/config" --file "$kernel/.config" -e PM_SLEEP -e PM_WAKELOCKS
+          # Import the verified donor debug Kconfig stanza, not a synthetic
+          # preprocessor define. Its native object must be compiled as well.
+          python3 - "$host" "$kernel/drivers/mmc/host/Kconfig" <<'PY'
+          import re,sys
+          from pathlib import Path
+          donor,target=map(Path,sys.argv[1:])
+          text=(donor/"Kconfig").read_text()
+          match=re.search(r"(?m)^config DEVICE_MODULES_MMC_DEBUG\s*\n[\s\S]*?(?=^config |\Z)",text)
+          assert match and "depends on MMC != n" in match.group()
+          assert not re.search(r"(?m)^config DEVICE_MODULES_MMC_DEBUG\b",target.read_text())
+          target.write_text(target.read_text()+"\n"+match.group()+"\n")
+          Path("evidence/mmc-debug-import.Kconfig").write_text(match.group())
+          PY
+          "$kernel/scripts/config" --file "$kernel/.config" -e DEVICE_MODULES_MMC_DEBUG
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          grep -qx "CONFIG_DEVICE_MODULES_MMC_DEBUG=y" "$kernel/.config"
           mapfile -t aee < <(find "$donor" -type f -path '*/mt-plat/aee.h' | sort)
           test "${#aee[@]}" -eq 1
           aee_include="$(dirname "$(dirname "${aee[0]}")")"
           sha256sum "${aee[0]}" > evidence/aee-header.sha256
           stage="$kernel/drivers/mmc/host/a31-native-probe"
           mkdir "$stage"
-          cp "$source" "$stage/"
+          cp "$source" "$host/mtk-mmc-dbg.c" "$stage/"
           cp "$host/"*.h "$stage/"
-          printf '%s\n' 'obj-y := mtk-mmc.o' > "$stage/Makefile"
+          printf '%s\n' 'obj-y := mtk-mmc.o mtk-mmc-dbg.o' > "$stage/Makefile"
           # Locate the actual donor RPMB header and error telemetry type.
           # Never substitute a dummy RPMB implementation or redefine structs.
           mapfile -t rpmb < <(find "$donor" -type f -name rpmb-mtk.h | sort)
@@ -120,13 +135,16 @@ jobs:
           cp "$kernel/.config" evidence/gki.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/mmc/host/a31-native-probe/ 2>&1 | tee evidence/compile.log
           test -s "$stage/mtk-mmc.o"
+          test -s "$stage/mtk-mmc-dbg.o"
+          llvm-nm --defined-only "$stage/mtk-mmc-dbg.o" > evidence/debug-defined.txt
+          llvm-nm --undefined-only "$stage/mtk-mmc-dbg.o" > evidence/debug-unresolved.txt
           test -s "$stage/built-in.a"
           llvm-readelf -h "$stage/mtk-mmc.o" | tee evidence/elf.txt
           grep -Eq 'Machine:.*AArch64' evidence/elf.txt
           llvm-nm --undefined-only "$stage/mtk-mmc.o" | tee evidence/unresolved.txt
           llvm-nm --defined-only "$stage/mtk-mmc.o" > evidence/defined.txt
           strings "$stage/mtk-mmc.o" | grep -Fx 'mediatek,mt6768-mmc' > evidence/compatible.txt
-          cp "$stage/mtk-mmc.o" evidence/
+          cp "$stage/mtk-mmc.o" "$stage/mtk-mmc-dbg.o" evidence/
           printf '%s\n' 'Native MMC built-in object probe only. No full link, hardware storage or physical boot verification.' > evidence/README.txt
           (cd evidence && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
