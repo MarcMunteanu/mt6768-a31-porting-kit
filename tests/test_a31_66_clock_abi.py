@@ -4,10 +4,16 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from a31_66_clock_abi import FUNCTIONS, STRUCTS, compare
+from a31_66_clock_abi import EXPECTED_QUARANTINED, FUNCTIONS, STRUCTS, compare
 
 
 class ClockContractTests(unittest.TestCase):
+    def test_reviewed_quarantine_contract_names_are_strict(self):
+        self.assertEqual(
+            EXPECTED_QUARANTINED,
+            FUNCTIONS + ('mtk_gate', 'mtk_mux', 'mtk_pll_data', 'mtk_fixed_factor'),
+        )
+
     def test_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / 'a', Path(tmp) / 'b'

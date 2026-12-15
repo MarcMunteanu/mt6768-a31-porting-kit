@@ -70,14 +70,18 @@ jobs:
             --destination source-bundle \
             --out reports/a31-6.6-sources.json
 
-      - name: Reject incompatible unadapted clock framework before full build
+      - name: Verify incompatible raw clock framework remains quarantined
         run: |
-          # This is a fail-closed source comparison, not a runtime ABI proof.
-          # The unadapted donor must not be linked to a different C contract.
+          # Fail closed if the reviewed incompatibility set drifts in either
+          # direction. The raw standalone module remains a probes/ artifact;
+          # only the separately verified native-framework Image may own clocks.
           python3 tools/a31_66_clock_abi.py \
             --donor source-bundle/kernel-modules-6.6/drivers/clk/mediatek \
             --kernel source-bundle/kernel-6.6/drivers/clk/mediatek \
-            --out reports/a31-clock-abi-contract.json
+            --out reports/a31-clock-abi-contract.json \
+            --expect-quarantined
+          jq -e '.status == "blocked" and .quarantine_match == true and .runtime_abi_verified == false' \
+            reports/a31-clock-abi-contract.json
 
       - name: Validate pinned A31 boot packaging contract
         run: |
@@ -899,6 +903,7 @@ jobs:
           rm -rf "$bundle"
           mkdir -p "$bundle/modules" "$bundle/dt" "$bundle/probes"
           cp reports/clk-mt6768.ko "$bundle/probes/"
+          test ! -e "$bundle/modules/clk-mt6768.ko"
 
           test -s reports/a31-gki-arm64-Image
           test -s "$kernel/vmlinux"

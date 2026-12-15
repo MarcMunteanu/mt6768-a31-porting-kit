@@ -12,6 +12,13 @@ FUNCTIONS = (
 )
 STRUCTS = ('mtk_gate', 'mtk_mux', 'mtk_pll_data', 'mtk_fixed_factor', 'mtk_composite')
 HEADERS = ('clk-mtk.h', 'clk-gate.h', 'clk-mux.h', 'clk-pll.h')
+EXPECTED_QUARANTINED = (
+    'mtk_alloc_clk_data', 'mtk_clk_register_fixed_clks',
+    'mtk_clk_register_factors', 'mtk_clk_register_composites',
+    'mtk_clk_register_gates', 'mtk_clk_register_muxes',
+    'mtk_clk_register_plls', 'mtk_gate', 'mtk_mux', 'mtk_pll_data',
+    'mtk_fixed_factor',
+)
 
 
 def contract(root):
@@ -43,11 +50,19 @@ def main():
     parser.add_argument('--kernel', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--report-only', action='store_true', help='diagnostic only; not an acceptance gate')
+    parser.add_argument(
+        '--expect-quarantined', action='store_true',
+        help='pass only for the exact reviewed incompatible donor/ACK contract',
+    )
     args = parser.parse_args()
     report = compare(args.donor, args.kernel)
+    report['quarantine_expected'] = list(EXPECTED_QUARANTINED)
+    report['quarantine_match'] = report['blocked'] == list(EXPECTED_QUARANTINED)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + '\n')
     print(report['status'], ', '.join(report['blocked']))
+    if args.expect_quarantined:
+        return 0 if report['status'] == 'blocked' and report['quarantine_match'] else 3
     return 2 if report['blocked'] and not args.report_only else 0
 
 
