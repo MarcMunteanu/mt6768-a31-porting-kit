@@ -69,6 +69,18 @@ jobs:
           stage="$kernel/drivers/mmc/host/a31-native-probe"
           mkdir "$stage"
           cp "$source" "$host/mtk-mmc-dbg.c" "$stage/"
+          # The native debug helper is optional in this GKI configuration.
+          # Mark only the compiler-reported unused static helper, retain Werror.
+          python3 - "$stage/mtk-mmc-dbg.c" <<'PY'
+          import difflib,re,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          before=p.read_text()
+          after,n=re.subn(r'(?m)^(static\s+)(void\s+cqhci_prep_task_desc_dbg\s*\()',r'\1__maybe_unused \2',before)
+          assert n==1,n
+          p.write_text(after)
+          Path("evidence/mmc-debug-unused.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="donor/mtk-mmc-dbg.c",tofile="a31/mtk-mmc-dbg.c")))
+          PY
           cp "$host/"*.h "$stage/"
           printf '%s\n' 'obj-y := mtk-mmc.o mtk-mmc-dbg.o' > "$stage/Makefile"
           # Locate the actual donor RPMB header and error telemetry type.
