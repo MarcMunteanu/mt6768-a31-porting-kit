@@ -105,20 +105,7 @@ jobs:
             llvm-readelf -h reports/sec_class.o > reports/sec_class.elf.txt
             grep -E 'Machine:.*AArch64' reports/sec_class.elf.txt
             llvm-nm --defined-only reports/sec_class.o > reports/sec_class.defined.txt
-            grep -E '[[:space:]]sec_device_create
-      - name: Preserve exact results and source
-        if: always()
-        run: |
-          mkdir -p reports
-          printf '%s\n' 'A31-targeted compile-only probe of the pinned Samsung common PDIC layer. No policy, charging limits, IRQ wiring or register behavior changed. No S2MU106 PD controller module, runtime or flash claim.' > reports/status.txt
-          (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: a31-pdic-common-objects-NOT-FLASHABLE
-          path: reports/
-          if-no-files-found: error
- reports/sec_class.defined.txt
+            grep -E '[[:space:]]sec_device_create$' reports/sec_class.defined.txt
             echo 'sec_class: ARM64 object compiled' | tee -a reports/results.txt
           else
             tail -n 80 reports/sec_class.log
