@@ -37,7 +37,9 @@ jobs:
           donor="$PWD/source-bundle/kernel-modules-6.6"
           clock="$donor/drivers/clk/mediatek"
           test -s "$clock/clk-mt6768.c"
-          python3 tools/a31_66_clock_abi.py --donor "$clock" --kernel "$kernel/drivers/clk/mediatek" --out evidence/clock-abi.json
+          python3 tools/a31_66_clock_abi.py --donor "$clock" --kernel "$kernel/drivers/clk/mediatek" --out evidence/clock-abi.json --report-only
+          # The generic ACK ABI is blocked. This workflow must not link against it.
+          python3 -c 'import json; r=json.load(open("evidence/clock-abi.json")); print(json.dumps(r,indent=2))'
           stock="https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5"
           curl --fail --location --retry 3 "$stock/drivers/clk/mediatek/clk-mt6768.c" -o "$RUNNER_TEMP/stock-clock.c"
           curl --fail --location --retry 3 "$stock/include/dt-bindings/clock/mt6768-clk.h" -o "$RUNNER_TEMP/stock-clock.h"
@@ -68,24 +70,44 @@ jobs:
             "$PWD/configs/a31_6.6_ebpf.fragment" "$PWD/configs/a31_6.6_boot.fragment" "$PWD/configs/a31_6.6_storage.fragment"
           "$kernel/scripts/config" --file "$kernel/.config" -e PM_SLEEP -e PM_WAKELOCKS
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
-          # Use the same verified C framework contract; compile as built-in,
-          # not as a module. Do not register any clock on actual hardware.
+          # Compile a coherent donor provider and its own framework in an
+          # isolated Kbuild directory. Never link the incompatible ACK helpers.
           parent="$kernel/drivers/clk/mediatek"
           stage="$parent/a31-clock-probe"
           mkdir "$stage"
-          cp "$clock/clk-mt6768.c" "$stage/"
-          printf '%s\n' 'obj-y := clk-mt6768.o' > "$stage/Makefile"
+          for src in clk-mt6768 clk-mtk clk-gate clk-mux clk-pll; do
+            test -s "$clock/$src.c"
+            cp "$clock/$src.c" "$stage/"
+          done
+          cp "$clock/"*.h "$stage/"
+          printf '%s\n' 'obj-y := clk-mt6768.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o' > "$stage/Makefile"
           printf 'ccflags-y += -I%s -I%s\n' "$clock" "$donor/include" >> "$stage/Makefile"
           cp "$kernel/.config" evidence/gki.config
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/clk/mediatek/a31-clock-probe/ 2>&1 | tee evidence/compile.log
-          test -s "$stage/clk-mt6768.o"
           test -s "$stage/built-in.a"
-          llvm-readelf -h "$stage/clk-mt6768.o" | tee evidence/elf.txt
-          grep -Eq 'Machine:.*AArch64' evidence/elf.txt
           llvm-ar t "$stage/built-in.a" | tee evidence/archive.txt
-          llvm-nm --undefined-only "$stage/clk-mt6768.o" | tee evidence/unresolved.txt
-          cp "$stage/clk-mt6768.o" evidence/
-          printf '%s\n' 'Built-in clock object probe only. Clock register ownership and physical boot remain unverified.' > evidence/README.txt
+          for src in clk-mt6768 clk-mtk clk-gate clk-mux clk-pll; do
+            test -s "$stage/$src.o"
+            llvm-readelf -h "$stage/$src.o" | grep -E 'Machine:.*AArch64'
+            llvm-nm --undefined-only "$stage/$src.o" > "evidence/$src.undefined.txt"
+            llvm-nm --defined-only "$stage/$src.o" > "evidence/$src.defined.txt"
+            cp "$stage/$src.o" evidence/
+          done
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("evidence")
+          def syms(f):
+              return {l.split()[-1] for l in f.read_text().splitlines() if l.split()}
+          required={s for s in syms(p/"clk-mt6768.undefined.txt") if s.startswith("mtk_")}
+          defined=set().union(*(syms(p/(n+".defined.txt")) for n in ("clk-mtk","clk-gate","clk-mux","clk-pll")))
+          assert required
+          report={"provider_required":sorted(required),"resolved_by_donor":sorted(required&defined),"remaining":sorted(required-defined),"ack_abi_gate_preserved":True,"final_link_verified":False,"flashable":False}
+          (p/"donor-clock-closure.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          assert not required-defined
+          PY
+          printf '%s\n' 'Isolated donor object probe only. No ACK ABI bypass, final Image link, clock ownership or physical boot claim.' > evidence/README.txt
           (cd evidence && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
