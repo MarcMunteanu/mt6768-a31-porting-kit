@@ -79,8 +79,7 @@ jobs:
               "ist40xx_sys.c":[("struct timeval utc_time;","u32 utc_seconds;"),("do_gettimeofday(&utc_time);","utc_seconds = (u32)ktime_get_real_seconds();"),("(int)utc_time.tv_sec","(int)utc_seconds"),("(u32 *)&utc_time.tv_sec","&utc_seconds")],
               "ist40xx_update.c":[('class_create(THIS_MODULE, "touch")','class_create("touch")')],
           }
-          # The eight VLAs are fixed-size scratch arrays written with local
-          # const int bounds in the stock source. Use C integer constants.
+          # Include all fixed-size scratch arrays, even in inactive stock branches.
           for name,n128,n256 in (("ist40xx_misc.c",4,2),("ist40xx_sec.c",2,0)):
               changes=[]
               for size,count in ((128,n128),(256,n256)):
@@ -89,6 +88,15 @@ jobs:
                   p=root/name
                   assert p.read_text().count(old)==count,(name,size,count)
                   changes.extend([(old,new)]*count)
+              if name=="ist40xx_sec.c":
+                  old="const int msg_len = 16;\n\tchar msg[msg_len];"
+                  new="enum { msg_len = 16 };\n\tchar msg[msg_len];"
+                  assert p.read_text().count(old)==15
+                  changes.extend([(old,new)]*15)
+                  old="const int msg_len = 128;\n\t\tchar buff[msg_len] = {0, };"
+                  new="enum { msg_len = 128 };\n\t\tchar buff[msg_len] = {0, };"
+                  assert p.read_text().count(old)==1
+                  changes.append((old,new))
               replacements[name]=changes
           # Preserve the existing regulator-disable conditional semantics:
           # only its error check is unconditional inside the disable branch.
@@ -105,7 +113,7 @@ jobs:
                       assert after.count(old)==1,(name,old)
                   after=after.replace(old,new,1)
               if name in ("ist40xx_misc.c","ist40xx_sec.c"):
-                  assert "const int msg_len =" not in after or "char msg[msg_len];" not in after.replace("enum { msg_len = 128 };\n\tchar msg[msg_len];","").replace("enum { msg_len = 256 };\n\tchar msg[msg_len];","")
+                  assert "const int msg_len =" not in after,(name,"unconverted array bound")
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
                   assert after.count(anchor)==1
