@@ -51,6 +51,11 @@ jobs:
             cp "$pin/$src.c" "$stage/"
           done
           cp "$pin/"*.h "$stage/"
+          # Use the real native GPIO diagnostic provider required by MMC.
+          test "$(sha256sum "$pin/pinctrl-mtk-common-v2_debug.c" | cut -d' ' -f1)" = a4bc59bafb58d18534f286a03ad003390dde731d072140286e65c44349e4f5a3
+          grep -Fq 'EXPORT_SYMBOL_GPL(gpio_dump_regs_range)' "$pin/pinctrl-mtk-common-v2_debug.c"
+          grep -Fq 'obj-y += pinctrl-paris.o pinctrl-mtk-common-v2_debug.o' "$pin/Makefile"
+          cp "$pin/pinctrl-mtk-common-v2_debug.c" "$stage/"
           grep -Fq 'CONFIG_DEVICE_MODULES_EINT_MTK' "$stage/mtk-eint.h"
           mapfile -t binding < <(grep -rlE '^#define[[:space:]]+MTK_PULL_SET_RSEL_MAX[[:space:]]' "$donor/include/dt-bindings" | sort)
           test "${#binding[@]}" -eq 1
@@ -70,7 +75,7 @@ jobs:
           m=p/"Makefile"
           m.write_text("ifeq ($(CONFIG_PINCTRL_A31_MT6768),y)\nobj-y += a31-native/\nelse\n"+m.read_text()+"\nendif\n")
           PY
-          printf '%s\n' 'obj-y := pinctrl-mt6768.o pinctrl-paris.o pinctrl-mtk-common-v2.o mtk-eint.o' > "$stage/Makefile"
+          printf '%s\n' 'obj-y := pinctrl-mt6768.o pinctrl-paris.o pinctrl-mtk-common-v2.o mtk-eint.o pinctrl-mtk-common-v2_debug.o' > "$stage/Makefile"
           printf 'ccflags-y += -include %s -I%s -I%s -I%s -I%s\n' "$binding_header" "$pin" "$donor/include" "$parent" "$kernel/drivers/pinctrl" >> "$stage/Makefile"
           sha256sum "$stage/"*.c "$stage/"*.h > evidence/pinctrl-source.sha256
           # Select the coherent donor clock framework exclusively for this
@@ -169,7 +174,7 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/pinctrl/mediatek/a31-native/ 2>&1 | tee evidence/pinctrl-builtin.log
           test -s "$stage/built-in.a"
           llvm-ar t "$stage/built-in.a" | tee evidence/pinctrl-archive.txt
-          for obj in pinctrl-mt6768 pinctrl-paris pinctrl-mtk-common-v2 mtk-eint; do
+          for obj in pinctrl-mt6768 pinctrl-paris pinctrl-mtk-common-v2 mtk-eint pinctrl-mtk-common-v2_debug; do
             grep -Eq "(^|/)$obj[.]o$" evidence/pinctrl-archive.txt
           done
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 drivers/clk/mediatek/a31-native/ 2>&1 | tee evidence/clock-builtin.log
@@ -184,6 +189,55 @@ jobs:
             grep -Eq "(^|/)$obj[.]o$" evidence/mmc-archive.txt
             llvm-nm --undefined-only "$mmc_stage/$obj.o" > "evidence/$obj.undefined.txt"
           done
+          llvm-nm --defined-only "$stage/pinctrl-mtk-common-v2_debug.o" > evidence/gpio-debug-defined.txt
+          grep -Eq '[[:space:]]T[[:space:]]gpio_dump_regs_range 2>&1 | tee evidence/build.log
+          image="$kernel/arch/arm64/boot/Image"
+          test -s "$image"
+          test "$(od -An -tx1 -j 56 -N 4 "$image" | tr -d ' \n')" = 41524d64
+          test -s "$kernel/vmlinux"
+          test -s "$kernel/System.map"
+          test -s "$kernel/Module.symvers"
+          llvm-readelf -h "$kernel/vmlinux" | tee evidence/vmlinux-elf.txt
+          grep -Eq 'Machine:.*AArch64' evidence/vmlinux-elf.txt
+          grep -E 'pwrap_(probe|mt6768|driver)' "$kernel/System.map" > evidence/pwrap-symbols.txt
+          strings "$kernel/vmlinux" > "$RUNNER_TEMP/a31-vmlinux-strings.txt"
+          grep -Fx 'mediatek,mt6768-pwrap' "$RUNNER_TEMP/a31-vmlinux-strings.txt" > evidence/pwrap-compatible.txt
+          grep -Fx 'mediatek,mt6768-pinctrl' "$RUNNER_TEMP/a31-vmlinux-strings.txt" > evidence/pinctrl-compatible.txt
+          for sym in mtk_eint_do_init mtk_eint_find_irq mtk_paris_pinctrl_probe; do
+            grep -E "[[:space:]]$sym$" "$kernel/System.map" >> evidence/pinctrl-linked-symbols.txt
+          done
+          for sym in mtk_alloc_clk_data mtk_clk_register_gates mtk_clk_register_plls; do
+            grep -E "[[:space:]]$sym$" "$kernel/System.map" >> evidence/clock-linked-symbols.txt
+          done
+          # Require real MT6768 clock compatible strings in the linked ELF.
+          python3 - "$clk_stage/clk-mt6768.c" "$RUNNER_TEMP/a31-vmlinux-strings.txt" <<'PY'
+          import re,sys,json
+          from pathlib import Path
+          src,strings=map(Path,sys.argv[1:])
+          matches=sorted(set(re.findall(r'"(mediatek,mt6768-[^"]+)"',src.read_text())))
+          assert matches
+          linked=set(strings.read_text().splitlines())
+          missing=sorted(set(matches)-linked)
+          Path("evidence/clock-linked-compatibles.json").write_text(json.dumps({"source_compatibles":matches,"missing":missing,"flashable":False},indent=2)+"\n")
+          assert not missing,missing
+          PY
+          grep -Fx 'mediatek,mt6768-mmc' "$RUNNER_TEMP/a31-vmlinux-strings.txt" > evidence/mmc-compatible.txt
+          for sym in mmc_dbg_register msdc_dump_info cqhci_irq gpio_dump_regs_range; do
+            grep -E "[[:space:]]$sym$" "$kernel/System.map" >> evidence/mmc-linked-symbols.txt
+          done
+          cp "$image" "$kernel/System.map" "$kernel/Module.symvers" evidence/
+          cp "$kernel/include/config/kernel.release" evidence/
+          sha256sum "$kernel/vmlinux" > evidence/vmlinux.sha256
+          printf '%s\n' 'A31-only MMC, Clock, PWRAP and PINCTRL/EINT built-in link test; no reviewed board DT, clock ownership, handoff or physical boot validation. NOT FLASHABLE.' > evidence/README.txt
+          (cd evidence && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-native-storage-image-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: error
+ evidence/gpio-debug-defined.txt
+          llvm-nm --undefined-only "$stage/pinctrl-mtk-common-v2_debug.o" > evidence/gpio-debug-unresolved.txt
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules 2>&1 | tee evidence/build.log
           image="$kernel/arch/arm64/boot/Image"
           test -s "$image"
@@ -216,7 +270,7 @@ jobs:
           assert not missing,missing
           PY
           grep -Fx 'mediatek,mt6768-mmc' "$RUNNER_TEMP/a31-vmlinux-strings.txt" > evidence/mmc-compatible.txt
-          for sym in mmc_dbg_register msdc_dump_info cqhci_irq; do
+          for sym in mmc_dbg_register msdc_dump_info cqhci_irq gpio_dump_regs_range; do
             grep -E "[[:space:]]$sym$" "$kernel/System.map" >> evidence/mmc-linked-symbols.txt
           done
           cp "$image" "$kernel/System.map" "$kernel/Module.symvers" evidence/
