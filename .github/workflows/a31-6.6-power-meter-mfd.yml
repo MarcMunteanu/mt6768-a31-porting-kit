@@ -121,6 +121,22 @@ jobs:
           test "$(git -C donor rev-parse HEAD)" = 652449d2c4e9e18ec41a3c4277ab8b2230534878
           donor="$PWD/donor/kernel/kernel_device_modules-6.6"
           test -s "$donor/include/linux/ssdev_in_mtk/muic/s2mu106-muic.h"
+          # Replay the exact MUIC header adaptation from run 49373238805.
+          # CONFIG_MUIC_SUPPORT_POWERMETER remains off in this isolated MFD
+          # probe, not in the eventual complete charging stack.
+          python3 - "$donor/include/linux/ssdev_in_mtk/muic/muic_interface.h" <<'PY'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          s=p.read_text()
+          old=('#include <linux/ssdev_in_mtk/power_supply_ext.h>\n'
+               '#endif\n'
+               '#include "../drivers/misc/mediatek/ssdev_in_mtk/battery/common/include/sec_charging_common.h"\n')
+          assert s.count(old)==1
+          extension,endif,battery=old.splitlines(keepends=True)
+          p.write_text(s.replace(old,extension+battery+endif,1))
+          PY
+          cp "$donor/include/linux/ssdev_in_mtk/muic/muic_interface.h" reports/
           flags="-I$PWD/stage/include -I$donor/include -include $PWD/stage/include/a31_samsung_power_supply_compat.h -DCONFIG_MFD_S2MU106_MODULE=1 -DCONFIG_PM_S2MU106_MODULE=1 -DCONFIG_MUIC_S2MU106_MODULE=1 -DCONFIG_USE_MUIC_MODULE=1"
           printf '%s\n' "$flags" > reports/common-kcflags.txt
           make -C native ARCH=arm64 LLVM=1 -j2 M="$mfd" CONFIG_MFD_S2MU106=m KCFLAGS="$flags" modules 2>&1 | tee reports/mfd-build.log
