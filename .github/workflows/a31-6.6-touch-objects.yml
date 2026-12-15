@@ -156,7 +156,7 @@ jobs:
                   if name=="ist40xx_sec.c":
                       pattern=r'("%s: %s\()(%d)(\)\\n", __func__, buf,\s*strnlen\(buf, sizeof\(buf\)\)\);)'
                       after,formats=re.subn(pattern,lambda m:m[1]+"%zu"+m[3],after)
-                      assert formats==6,(name,formats)
+                      assert formats==25,(name,formats)
                   assert not re.search(r"\b(input_info|input_err|input_raw_info)\s*\(",after)
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
