@@ -155,6 +155,33 @@ replace_once(
     '};\n'
     'MODULE_DEVICE_TABLE(i2c, s2mu106_fuelgauge_id);\n',
 )
+# Keep the stock age-forecast path fail-closed before any future enablement.
+# The verified SM-A315F DT contains exactly five 161-cell records.
+replace_once(
+    "\tfuelgauge->fg_age_step = step;\n",
+    "\tif (!fuelgauge->age_data_info || step < 0 ||\n\t    step >= fuelgauge->fg_num_age_step)\n\t\treturn -EINVAL;\n\n\tfuelgauge->fg_age_step = step;\n",
+)
+
+replace_once(
+    "\t\tcase POWER_SUPPLY_EXT_PROP_UPDATE_BATTERY_DATA:\n\t\t\tfuelgauge->change_step = val->intval;\n",
+    "\t\tcase POWER_SUPPLY_EXT_PROP_UPDATE_BATTERY_DATA:\n\t\t\tif (!fuelgauge->age_data_info || val->intval < 0 ||\n\t\t\t    val->intval >= fuelgauge->fg_num_age_step)\n\t\t\t\treturn -EINVAL;\n\t\t\tfuelgauge->change_step = val->intval;\n",
+)
+
+replace_once(
+    "\t\t\tpr_err(\"%s battery_params node NULL\\n\", __func__);\n",
+    "\t\t\tpr_err(\"%s battery_params node NULL\\n\", __func__);\n#if defined(CONFIG_BATTERY_AGE_FORECAST)\n\t\t\treturn -EINVAL;\n#endif\n",
+)
+
+replace_once(
+    "\t\t\tof_get_property(np, \"battery,battery_data\", &len);\n\t\t\tfuelgauge->fg_num_age_step = len / sizeof(fg_age_data_info_t);\n\t\t\tfuelgauge->age_data_info = kzalloc(len, GFP_KERNEL);\n\t\t\tret = of_property_read_u32_array(np, \"battery,battery_data\",\n\t\t\t\t\t(int *)fuelgauge->age_data_info, len/sizeof(int));\n\n\t\t\tpr_err(\"%s: [Long life] fuelgauge->fg_num_age_step %d\\n\",\n\t\t\t\t__func__, fuelgauge->fg_num_age_step);\n\n\t\t\tif ((sizeof(fg_age_data_info_t) * fuelgauge->fg_num_age_step) != len) {\n\t\t\t\tpr_err(\"%s: [Long life] variables & data in device tree does not match\\n\", __func__);\n\t\t\t\tBUG();\n\t\t\t}\n",
+    "\t\t\t/* Five exact A31 stock records, each 161 DT cells. */\n\t\t\tBUILD_BUG_ON(sizeof(fg_age_data_info_t) != 161 * sizeof(u32));\n\t\t\tret = of_property_count_u32_elems(np, \"battery,battery_data\");\n\t\t\tif (ret != 5 * 161) {\n\t\t\t\tof_node_put(np);\n\t\t\t\treturn ret < 0 ? ret : -EINVAL;\n\t\t\t}\n\t\t\tfuelgauge->age_data_info = devm_kcalloc(&fuelgauge->i2c->dev,\n\t\t\t\t\t5, sizeof(fg_age_data_info_t), GFP_KERNEL);\n\t\t\tif (!fuelgauge->age_data_info) {\n\t\t\t\tof_node_put(np);\n\t\t\t\treturn -ENOMEM;\n\t\t\t}\n\t\t\tret = of_property_read_u32_array(np, \"battery,battery_data\",\n\t\t\t\t\t(u32 *)fuelgauge->age_data_info, 5 * 161);\n\t\t\tof_node_put(np);\n\t\t\tif (ret)\n\t\t\t\treturn ret;\n\t\t\tfuelgauge->fg_num_age_step = 5;\n",
+)
+
+replace_once(
+    "\ti2c_set_clientdata(client, fuelgauge);\n\tfuelgauge->capacity_max = fuelgauge->pdata->capacity_max;\n",
+    "\tif (!fuelgauge->pdata) {\n\t\tret = -EINVAL;\n\t\tgoto err_parse_dt;\n\t}\n#if defined(CONFIG_BATTERY_AGE_FORECAST)\n\t/* Never touch the gauge before a complete calibration is present. */\n\tif (!fuelgauge->age_data_info || fuelgauge->fg_num_age_step != 5) {\n\t\tret = -EINVAL;\n\t\tgoto err_parse_dt;\n\t}\n#endif\n\ti2c_set_clientdata(client, fuelgauge);\n\tfuelgauge->capacity_max = fuelgauge->pdata->capacity_max;\n",
+)
+
 source_path.write_text(source)
 
 compat_path.write_text("""/* A31 Samsung power-supply ABI retained for the staged 6.6 port. */
