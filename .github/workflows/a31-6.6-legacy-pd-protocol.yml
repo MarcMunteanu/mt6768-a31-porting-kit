@@ -110,6 +110,90 @@ jobs:
           assert required <= migrated,required-migrated
           print("Verified header namespace migrations:",sorted(migrated))
           PY
+          # Port elapsed-time accounting and the native Type-C callback ABI.
+          # Keep role decisions and all voltage/current/timeout constants unchanged.
+          python3 - <<'PY'
+          import difflib,re
+          from pathlib import Path
+          donor=Path("donor/kernel/kernel_device_modules-6.6")
+          common=donor/"drivers/misc/mediatek/ssdev_in_mtk/typec/slsi/common"
+          header=donor/"include/linux/ssdev_in_mtk/usb/typec/slsi/usbpd.h"
+          def save(p,before,after):
+              assert before!=after,p
+              label=p.name
+              (Path("reports/source")/(label+".api-before")).write_text(before)
+              (Path("reports/source")/(label+".api-after")).write_text(after)
+              (Path("reports/patches")/(label+".api.patch")).write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),fromfile="a/"+label,tofile="b/"+label)))
+              p.write_text(after)
+          before=header.read_text()
+          after,n=re.subn(r"struct timeval(\s+time[12];)",r"ktime_t\1",before)
+          assert n==2
+          save(header,before,after)
+          p=common/"usbpd.c"
+          before=p.read_text()
+          after=before
+          for i in (1,2):
+              old="do_gettimeofday(&pd_data->time%d);"%i
+              assert after.count(old)==1
+              after=after.replace(old,"pd_data->time%d = ktime_get();"%i)
+              old=(
+                  "int ms = 0;\n\tint sec = 0;\n\tstruct timeval time;\n\n"
+                  "\tdo_gettimeofday(&time);\n\n"
+                  "\tsec = time.tv_sec - pd_data->time%d.tv_sec;\n"
+                  "\tms = (time.tv_usec - pd_data->time%d.tv_usec) / 1000;\n\n"
+                  "\treturn (sec * 1000) + ms;"%(i,i))
+              assert after.count(old)==1,i
+              after=after.replace(old,"return ktime_ms_delta(ktime_get(), pd_data->time%d);"%i)
+          assert "do_gettimeofday" not in after
+          save(p,before,after)
+          Path("reports/source/usbpd.c.after").write_text(after)
+          p=common/"usbpd_cc.c"
+          before=p.read_text()
+          after=before
+          anchor="int typec_init(void *_data)\n{"
+          assert after.count(anchor)==1
+          adapter="""#if IS_ENABLED(CONFIG_PDIC_S2MU106)
+          static int a31_typec_port_type_set(struct typec_port *port,
+                                           enum typec_port_type type)
+          {
+              struct s2mu106_usbpd_data *data = typec_get_drvdata(port);
+
+              if (!data)
+                  return -ENODEV;
+              return typec_port_type_set(&data->typec_cap, type);
+          }
+
+          static int a31_typec_pr_set(struct typec_port *port, enum typec_role role)
+          {
+              struct s2mu106_usbpd_data *data = typec_get_drvdata(port);
+
+              if (!data)
+                  return -ENODEV;
+              return typec_pr_set_prop(&data->typec_cap, role);
+          }
+
+          static const struct typec_operations a31_typec_ops = {
+              .port_type_set = a31_typec_port_type_set,
+              .pr_set = a31_typec_pr_set,
+          };
+          #endif
+
+          """
+          after=after.replace(anchor,adapter+anchor)
+          old="\tpdic_data->typec_cap.port_type_set = typec_port_type_set;\n\tpdic_data->typec_cap.type = TYPEC_PORT_DRP;\n\tpdic_data->typec_cap.pr_set = typec_pr_set_prop;"
+          new=("#if IS_ENABLED(CONFIG_PDIC_S2MU106)\n"
+               "\tpdic_data->typec_cap.driver_data = pdic_data;\n"
+               "\tpdic_data->typec_cap.ops = &a31_typec_ops;\n"
+               "#else\n"
+               "\tpdic_data->typec_cap.port_type_set = typec_port_type_set;\n"
+               "\tpdic_data->typec_cap.pr_set = typec_pr_set_prop;\n"
+               "#endif\n"
+               "\tpdic_data->typec_cap.type = TYPEC_PORT_DRP;")
+          assert after.count(old)==1
+          after=after.replace(old,new)
+          save(p,before,after)
+          Path("reports/source/usbpd_cc.c.after").write_text(after)
+          PY
           cp source/kernel.config upstream-kernel/.config
           sudo apt-get update
           sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
@@ -148,7 +232,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only protocol source port. A31 stock feature declarations are selected for diagnostics, not a validated runtime configuration. No controller registration, hardware access, policy change, module linking or flash permission.' > reports/README.txt
+          printf '%s\n' 'Compile-only protocol source port. A31 stock feature declarations are selected for diagnostics, not a validated runtime configuration. Elapsed-time clock migrated to monotonic ktime; native Type-C operations forward to existing callbacks. Timing and lifecycle require hardware review. No controller registration, hardware access, module linking or flash permission.' > reports/README.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
