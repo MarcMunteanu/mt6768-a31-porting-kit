@@ -49,6 +49,12 @@ jobs:
           mkdir -p "stage/$src" stage/include/linux
           cp "stock/$src/"{s2mu106_charger.c,s2mu106_charger.h,s2mu106_pmeter.c,s2mu106_pmeter.h,Makefile,Kconfig} "stage/$src/"
           cp stock/include/linux/sec_batt.h stage/include/linux/
+          # Preserve original MUIC header dependencies for the stock charger.
+          # This is only an object compile; symbol and IRQ compatibility with
+          # the ported MUIC/MFD pair must be tested in a subsequent build.
+          mkdir -p stage/include/linux/muic
+          cp -a stock/include/linux/muic/. stage/include/linux/muic/
+
           python3 - <<'PY'
           from pathlib import Path
           d=Path("stage/drivers/battery/charger/s2mu106_charger")
