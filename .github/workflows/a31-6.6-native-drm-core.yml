@@ -134,7 +134,14 @@ jobs:
           if test -f "$kernel/include/soc/mediatek/smi.h"; then
             diff -u "$kernel/include/soc/mediatek/smi.h" "$native_smi" > evidence/smi-header-abi.diff || test "$?" -eq 1
           fi
-          printf '\nCFLAGS_mtk_dsi.o += -include %s\n' "$native_smi" >> "$stage/Makefile"
+          # DRM CRTC and master use the same real SMI ABI as DSI.
+          for symbol in mtk_smi_init_power_off mtk_smi_dbg_hang_detect mtk_smi_dbg_dump_for_disp; do
+            grep -Eq "\b$symbol\(" "$native_smi"
+            git -C "$donor" grep -n -E "EXPORT_SYMBOL(_GPL)?\($symbol\)" -- drivers/misc/mediatek/smi drivers/memory | tee -a evidence/core-smi-providers.txt
+          done
+          for obj in mtk_dsi mtk_drm_drv mtk_drm_crtc; do
+            printf '\nCFLAGS_%s.o += -include %s\n' "$obj" "$native_smi" >> "$stage/Makefile"
+          done
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
           "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m A31_DSI_SMI_PROBE
@@ -162,6 +169,16 @@ jobs:
               grep -Eq 'Machine:.*AArch64' "evidence/$obj.elf.txt"
               llvm-nm --undefined-only "$stage/$obj.o" > "evidence/$obj.undefined.txt"
               cp "$stage/$obj.o" evidence/
+              case "$obj" in
+                mtk_drm_drv)
+                  grep -Eq '[[:space:]]U[[:space:]]mtk_smi_init_power_off$' "evidence/$obj.undefined.txt"
+                  ;;
+                mtk_drm_crtc)
+                  for sym in mtk_smi_dbg_hang_detect mtk_smi_dbg_dump_for_disp; do
+                    grep -Eq "[[:space:]]U[[:space:]]$sym$" "evidence/$obj.undefined.txt"
+                  done
+                  ;;
+              esac
 
             else
               failures=$((failures+1))
