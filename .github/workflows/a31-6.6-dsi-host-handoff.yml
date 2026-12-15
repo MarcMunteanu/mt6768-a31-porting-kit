@@ -63,6 +63,20 @@ jobs:
           assert funcs
           Path("evidence/host-callback-functions.json").write_text(json.dumps(funcs,indent=2)+"\n")
           Path("evidence/host-handoff.json").write_text(json.dumps({"source_matches":report,"stock_order":"panel power -> DSI host power -> LP11 -> panel reset -> commands -> display on","host_lp11_verified":False,"panel_registered":False,"physical_verified":False,"flashable":False},indent=2)+"\n")
+          # Print exact primary host lifecycle functions so the next patch
+          # can anchor to the real cold-start and shutdown paths.
+          required={"mtk_preconfig_dsi_enable","mtk_output_dsi_enable","mtk_output_dsi_disable","mtk_dsi_probe","mtk_dsi_exit_ulps"}
+          by_name={x["name"]:x for x in funcs}
+          assert required <= by_name.keys(),required-by_name.keys()
+          primary={}
+          for name in sorted(required):
+              f=by_name[name]
+              primary[name]=f
+              print("BEGIN PRIMARY",name)
+              for i,line in enumerate(f["source"].splitlines(),f["line"]):
+                  print(f"{i}: {line}")
+              print("END PRIMARY",name)
+          Path("evidence/primary-host-sequences.json").write_text(json.dumps(primary,indent=2)+"\n")
           for f in funcs:
               print(f["name"],"line",f["line"])
               for l in f["source"].splitlines():
