@@ -61,10 +61,6 @@ alert_body = (alert_body[:first + len("goto err_supply_unreg;")]
               ))
 source = source[:alert_start] + alert_body + source[alert_end:]
 replace_once(
-    "\tfuelgauge->psy_fg = power_supply_register(\n",
-    "\tfuelgauge->psy_fg = devm_power_supply_register(\n",
-)
-replace_once(
     "\tif (!fuelgauge->psy_fg) {\n"
     '\t\tpr_err("%s: Failed to Register psy_fg\\n", __func__);\n'
     "\t\tret = PTR_ERR(fuelgauge->psy_fg);\n"
@@ -84,10 +80,21 @@ replace_once(
     "\t\tkfree(fuelgauge->pdata);\n\n"
     "err_parse_dt:\n",
     "err_wakeup_source_unregister:\n"
+    "\tpower_supply_unregister(fuelgauge->psy_fg);\n"
     "\twakeup_source_unregister(fuelgauge->fuel_alert_ws);\n"
+    "\tgoto err_data_free;\n"
     "err_supply_unreg:\n"
+    "\tpower_supply_unregister(fuelgauge->psy_fg);\n"
     "err_data_free:\n"
+    "\ti2c_set_clientdata(client, NULL);\n"
     "err_parse_dt:\n",
+)
+replace_once(
+    '\t\t\t\t\t\t__func__, fuelgauge->fg_irq);\n'
+    "\t\t\t\tgoto err_wakeup_source_unregister;\n",
+    '\t\t\t\t\t\t__func__, fuelgauge->fg_irq);\n'
+    "\t\t\t\tret = fuelgauge->fg_irq < 0 ? fuelgauge->fg_irq : -EINVAL;\n"
+    "\t\t\t\tgoto err_wakeup_source_unregister;\n",
 )
 start = source.index("static int s2mu106_fuelgauge_remove(")
 end = source.index("\n}\n", start) + 3
@@ -109,9 +116,11 @@ removal = """static void s2mu106_fuelgauge_remove(struct i2c_client *client)
 \t\t\t}
 \t\t\tcancel_delayed_work_sync(&fuelgauge->isr_work);
 \t\t}
-\t\tif (fuelgauge->fuel_alert_ws)
-\t\t\twakeup_source_unregister(fuelgauge->fuel_alert_ws);
 \t}
+\t/* Unregister the supply before freeing its callback state. */
+\tpower_supply_unregister(fuelgauge->psy_fg);
+\tif (fuelgauge->fuel_alert_ws)
+\t\twakeup_source_unregister(fuelgauge->fuel_alert_ws);
 \tif (fuelgauge->psy_chg)
 \t\tpower_supply_put(fuelgauge->psy_chg);
 \tif (fuelgauge->psy_bat)
