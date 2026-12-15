@@ -65,14 +65,31 @@ jobs:
           cp "$stage/Makefile" evidence/donor.Makefile
           if test -f "$stage/Kconfig"; then cp "$stage/Kconfig" evidence/donor.Kconfig; fi
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c > evidence/dsi-integrated.patch
+          # Locate the real SMI hang-detection provider before configuration.
+          git -C "$donor" grep -n -w mtk_smi_dbg_hang_detect -- '*.h' '*.c' | tee evidence/smi-provider.txt
+          python3 - "$donor" <<'PY'
+          import json,re,sys,subprocess
+          from pathlib import Path
+          d=Path(sys.argv[1])
+          hits=subprocess.check_output(["git","-C",str(d),"grep","-l","-w","mtk_smi_dbg_hang_detect","--","*.h","*.c"],text=True).splitlines()
+          report={}
+          for f in hits:
+              if not re.search(r"smi|mtk_dsi",f,re.I): continue
+              lines=(d/f).read_text(errors="replace").splitlines()
+              report[f]=[{"line":i+1,"context":"\n".join(lines[max(0,i-20):i+8])} for i,l in enumerate(lines) if "mtk_smi_dbg_hang_detect" in l]
+          assert any(f.endswith(".h") for f in report)
+          assert any(f.endswith(".c") and "smi" in f for f in report)
+          Path("evidence/smi-provider-context.json").write_text(json.dumps(report,indent=2)+"\n")
+          print(json.dumps(report,indent=2))
+          PY
           # Import the actual native Kconfig declarations. The compile probe
           # must use generated autoconf, not synthetic CONFIG -D switches.
           python3 - "$kernel" "$donor" <<'PY'
           import re,sys,json
           from pathlib import Path
           k,d=map(Path,sys.argv[1:])
-          wanted=("MTK_CMDQ_MBOX_EXT","MMPROFILE","MTK_MMPROFILE_SUPPORT")
-          candidates=list((d/"drivers/misc/mediatek/cmdq").rglob("Kconfig*"))+list((d/"drivers/misc/mediatek/mmp").rglob("Kconfig*"))
+          wanted=("MTK_CMDQ_MBOX_EXT","MMPROFILE","MTK_MMPROFILE_SUPPORT","DEVICE_MODULES_MTK_SMI")
+          candidates=list((d/"drivers/misc/mediatek/cmdq").rglob("Kconfig*"))+list((d/"drivers/misc/mediatek/mmp").rglob("Kconfig*"))+list((d/"drivers/misc/mediatek/smi").rglob("Kconfig*"))+list((d/"drivers/memory").rglob("Kconfig*"))
           existing=set()
           for p in k.rglob("Kconfig*"):
               if p.is_file():
@@ -103,13 +120,13 @@ jobs:
           # Compile the original guarded functions, not replacement stubs.
           grep -Fq '#ifdef MTK_FILL_MIPI_IMPEDANCE' "$stage/mtk_mipi_tx.c"
           grep -Fq 'static void backup_mipitx_impedance_mt6983' "$stage/mtk_mipi_tx.c"
-          printf '\nCFLAGS_mtk_mipi_tx.o += -DMTK_FILL_MIPI_IMPEDANCE\n' >> "$stage/Makefile"
+          printf '\nCFLAGS_mtk_mipi_tx.o += -DMTK_FILL_MIPI_IMPEDANCE=\n' >> "$stage/Makefile"
           git -C "$donor" diff -- drivers/gpu/drm/mediatek/mediatek_v2/Makefile > evidence/phy-kbuild.patch
           make -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
-          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT
+          "$kernel/scripts/config" --file "$kernel/.config" -e ARCH_MEDIATEK -e DRM -e DRM_MIPI_DSI -e DRM_PANEL -e COMMON_CLK_MEDIATEK -e GENERIC_PHY -m MTK_CMDQ_MBOX_EXT -m MMPROFILE -e MTK_MMPROFILE_SUPPORT -m DEVICE_MODULES_MTK_SMI
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           cp "$kernel/.config" evidence/gki.config
-          for sym in MTK_CMDQ_MBOX_EXT MMPROFILE; do
+          for sym in MTK_CMDQ_MBOX_EXT MMPROFILE DEVICE_MODULES_MTK_SMI; do
             grep -E "^CONFIG_${sym}=[ym]$" "$kernel/.config"
           done
           grep -E "^CONFIG_MTK_MMPROFILE_SUPPORT=[ym]$" "$kernel/.config"
