@@ -48,17 +48,26 @@ jobs:
           printf '%s\n' "$old_tree" > output/base-tree.sha1
           printf '%s\n' "$new_tree" > output/source-tree.sha1
           git -C kernel diff --name-only "$old_tree" "$new_tree" > output/provider-changed-paths.txt
-          grep -Fx 'drivers/clk/mediatek/clk-a31-mt6768-candidate.c' output/provider-changed-paths.txt
-          test "$(wc -l < output/provider-changed-paths.txt)" -eq 1
+          printf '%s\n' 'drivers/clk/mediatek/clk-a31-mt6768-candidate.c' > output/provider-expected-paths.txt
+          cat output/provider-changed-paths.txt
+          diff -u output/provider-expected-paths.txt output/provider-changed-paths.txt
+          echo 'PASS: exact one-file delta'
+          sha256sum kernel/drivers/clk/mediatek/clk-a31-mt6768-candidate.c provider/clk-a31-mt6768-candidate.c
           cmp kernel/drivers/clk/mediatek/clk-a31-mt6768-candidate.c provider/clk-a31-mt6768-candidate.c
+          echo 'PASS: exact validated driver bytes'
+          git -C kernel update-index --refresh
           git -C kernel diff --exit-code
-          test -z "$(git -C kernel ls-files --others --exclude-standard)"
+          echo 'PASS: worktree matches index'
+          git -C kernel ls-files --others --exclude-standard > output/untracked-paths.txt
+          cat output/untracked-paths.txt
+          test ! -s output/untracked-paths.txt
+          echo 'PASS: no untracked paths'
           git -C kernel ls-files -z > output/source-files.nul
           git -C kernel diff --cached --binary HEAD > output/complete-kernel.patch
           cp baseline/unified-registration.patch provider/provider-validation.patch output/patches/
           cp baseline/kernel.config baseline/kernel.release baseline/source-lock.txt baseline/source-manifest.json output/
           mv output/source-manifest.json output/baseline-source-manifest.json
-          cp -a baseline/board baseline/staged-source output/
+          cp -av baseline/board baseline/staged-source output/
           PYTHONPATH=tools python3 - <<'PY'
           from pathlib import Path
           from a31_66_dtb_boot_deps import Fdt
@@ -104,6 +113,20 @@ jobs:
           PY
           printf '%s\n' 'Reproducible pinned kernel source, full patch and baseline configuration. Samsung staged sources are inherited, not newly rebuilt. Not a flash image. SCM identity must be reconstructed from pinned upstream plus complete-kernel.patch.' > output/README.txt
           (cd output && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - name: Preserve diagnostics on failure
+        if: failure()
+        run: |
+          mkdir -p diagnostics
+          cp -f output/*paths.txt output/*.sha1 diagnostics/ 2>/dev/null || true
+          if test -d kernel/.git; then
+            git -C kernel status --porcelain=v1 > diagnostics/git-status.txt
+            git -C kernel diff --stat > diagnostics/worktree-diff.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: a31-clock-provider-source-diagnostics
+          path: diagnostics/
       - uses: actions/upload-artifact@v4
         with:
           name: a31-linux-6.6-clock-provider-source-NOT-FLASHABLE
