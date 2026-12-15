@@ -1,5 +1,9 @@
 name: A31 Linux 6.6 source preflight
 
+permissions:
+  actions: read
+  contents: read
+
 on:
   workflow_dispatch:
   push:
@@ -1010,6 +1014,7 @@ jobs:
         with:
           name: a31-6.6-integration-bundle-${{ github.sha }}
           path: uploaded-integration-bundle
+          github-token: ${{ github.token }}
 
       - name: Verify uploaded integration bundle
         run: |
