@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
           (cd board && sha256sum -c SHA256SUMS)
           mkdir -p evidence
+          curl --fail --silent --show-error --location --retry 2 https://raw.githubusercontent.com/Mouhamad10/SM-A315F/7094c6dc05cfe30576d0f01bf0109bcc1c369ed5/drivers/pinctrl/mediatek/pinctrl-mtk-mt6768.h -o evidence/stock-pinctrl.h
           PYTHONPATH=tools python3 - <<'PY'
           import json,hashlib,re
           from pathlib import Path
@@ -51,7 +52,7 @@ jobs:
               "clock":donor/"drivers/clk/mediatek/clk-mt6768.c",
               "pin":donor/"drivers/pinctrl/mediatek/pinctrl-mt6768.c",
               "pwrap":donor/"drivers/soc/mediatek/mtk-pmic-wrap.c",
-              "mmc":kernel/"drivers/mmc/host/mtk-sd.c",
+              "mmc":donor/"drivers/mmc/host/mtk-mmc.c",
               "regulator":kernel/"drivers/regulator/mt6358-regulator.c",
               "pmic":kernel/"drivers/mfd/mt6397-core.c",
           }
@@ -60,7 +61,12 @@ jobs:
           def match(node,kind):
               compat=optional_strings(f,node,"compatible")
               matches=[s for s in compat if '"'+s+'"' in texts[kind]]
-              records.append({"node":node,"source":kind,"dt_compatibles":compat,"literal_matches":matches})
+              indirect=False
+              if kind=="regulator":
+                  # MFD creates a platform child with the matching name and OF node.
+                  name=r'\.name\s*=\s*"mt6358-regulator"'
+                  indirect=(bool(re.search(name,texts["pmic"])) and bool(re.search(name,texts["regulator"])) and bool(re.search(r'\.of_compatible\s*=\s*"mediatek,mt6358-regulator"',texts["pmic"])))
+              records.append({"node":node,"source":kind,"dt_compatibles":compat,"literal_matches":matches,"mfd_platform_match":indirect})
           for entry in deps["dependencies"]["clocks"]:
               if any(s.startswith("mediatek,") for s in entry["compatible"]):
                   match(entry["compatible_owner"],"clock")
@@ -84,7 +90,32 @@ jobs:
                       states.append({"node":node,"properties":sorted(props),"pinmux":f.cells(node,"pinmux") if "pinmux" in props else [],"legacy_pins":f.cells(node,"mediatek,pins") if "mediatek,pins" in props else []})
           paris=(donor/"drivers/pinctrl/mediatek/pinctrl-paris.c").read_text()
           parser={"pinmux_literal":'"pinmux"' in paris,"legacy_pins_literal":'"mediatek,pins"' in paris}
-          missing=[r for r in records if not r["literal_matches"]]
+          # Compare each eMMC mux selector against the original A31 and native donor pin tables.
+          def mux_table(p):
+              body=p.read_text()
+              result={}
+              for m in re.finditer(r'MTK_PIN\(\s*(\d+)\s*,\s*"[^"]+"(.*?)(?=\bMTK_PIN\(|\Z)',body,re.S):
+                  pin=int(m.group(1))
+                  assert pin not in result,pin
+                  result[pin]={int(n):name for n,name in re.findall(r'MTK_FUNCTION\(\s*(\d+)\s*,\s*"([^"]+)"\s*\)',m.group(2))}
+              assert result,p
+              return result
+          stock=Path("evidence/stock-pinctrl.h")
+          native=donor/"drivers/pinctrl/mediatek/pinctrl-mtk-mt6768.h"
+          st,nt=mux_table(stock),mux_table(native)
+          mux=[]
+          for state in states:
+              for value in state["pinmux"]:
+                  pin,func=value>>8,value&255
+                  orig=st.get(pin,{}).get(func)
+                  new=nt.get(pin,{}).get(func)
+                  mux.append({"state":state["node"],"pin":pin,"function":func,"stock":orig,"donor":new,"match":bool(orig and orig==new and orig.startswith("MSDC0_"))})
+          assert parser["pinmux_literal"] and mux
+          assert len({x["pin"] for x in mux})==len(mux)==12,mux
+          Path("evidence/emmc-pinmux-contract.json").write_text(json.dumps({"pins":mux,"source_sha256":{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in (stock,native)},"physical_verified":False,"flashable":False},indent=2)+"\n")
+          print(json.dumps(mux,indent=2))
+          assert all(x["match"] for x in mux),mux
+          missing=[r for r in records if not r["literal_matches"] and not r["mfd_platform_match"]]
           assert "samsung,a31-clock-ownership-reviewed" not in f.nodes["/"]
           assert "samsung,a31-pwrap-handoff-reviewed" not in f.nodes[ref["node"]]
           report={"dtb_sha256":ref["output_sha256"],"bindings":records,"unmatched":missing,"emmc_pin_states":states,"paris_parser_inventory":parser,"source_sha256":{k:hashlib.sha256(v.read_bytes()).hexdigest() for k,v in sources.items()},"physical_verified":False,"flashable":False}
@@ -92,7 +123,7 @@ jobs:
           print(json.dumps(report,indent=2))
           assert not missing,missing
           PY
-          (cd evidence && sha256sum native-dt-contract.json > SHA256SUMS)
+          (cd evidence && sha256sum native-dt-contract.json emmc-pinmux-contract.json stock-pinctrl.h > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
