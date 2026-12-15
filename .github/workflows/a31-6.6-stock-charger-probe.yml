@@ -20,12 +20,21 @@ jobs:
           run-id: 49373238805
           github-token: ${{ github.token }}
           path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-charger-property-abi-evidence-NOT-FLASHABLE
+          run-id: 49468700776
+          github-token: ${{ github.token }}
+          path: abi
       - name: Materialize immutable stock charger and already compiled MFD interface
         run: |
           set -euo pipefail
           mkdir -p reports stage
           (cd baseline && sha256sum -c SHA256SUMS)
           tar -xzf baseline/staged-source/mfd-fuelgauge.tar.gz -C stage
+          (cd abi && sha256sum -c SHA256SUMS)
+          python3 tools/a31_66_charger_lsi_abi.py abi/source/stock/include/linux/mfd/slsi/s2mu106/s2mu106.h stage/include/a31_samsung_power_supply_compat.h
+
           git init stock
           git -C stock remote add origin https://github.com/Mouhamad10/SM-A315F.git
           git -C stock sparse-checkout init --cone
