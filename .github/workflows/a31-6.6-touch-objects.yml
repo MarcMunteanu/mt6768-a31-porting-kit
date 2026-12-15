@@ -57,7 +57,7 @@ jobs:
           done
           cp "$donor/include/linux/sec_debug.h" compat/include/linux/
           cp compat/include/linux/sec_debug.h reports/source/vendor-headers/
-          # Port only the removed time APIs and class_create signature.
+          # Port removed time, timer, I2C callback and class_create APIs.
           # Do not restore set_fs, suppress VLA diagnostics or enable firmware updates.
           mkdir -p reports/patches
           python3 - <<'PY'
@@ -66,7 +66,16 @@ jobs:
           root=Path("donor/drivers/input/touchscreen/imagis/ist4050")
           replacements={
               "ist40xx.h":[("struct timespec t_current;","struct timespec64 t_current;")],
-              "ist40xx.c":[("ktime_get_ts(&data->t_current);","ktime_get_ts64(&data->t_current);")],
+              "ist40xx.c":[
+                  ("ktime_get_ts(&data->t_current);","ktime_get_ts64(&data->t_current);"),
+                  ("#include <linux/input/mt.h>","#include <linux/input/mt.h>\n#include <linux/pinctrl/consumer.h>"),
+                  ("void timer_handler(unsigned long timer_data)","static void timer_handler(struct timer_list *timer)"),
+                  ("struct ist40xx_data *data = (struct ist40xx_data *)timer_data;","struct ist40xx_data *data = from_timer(data, timer, event_timer);"),
+                  ("init_timer(&data->event_timer);\n\tdata->event_timer.data = (unsigned long)data;\n\tdata->event_timer.function = timer_handler;","timer_setup(&data->event_timer, timer_handler, 0);"),
+                  ("static int ist40xx_probe(struct i2c_client *client,\n\t\tconst struct i2c_device_id *id)","static int ist40xx_probe(struct i2c_client *client)"),
+                  ("static int ist40xx_remove(struct i2c_client *client)","static void ist40xx_remove(struct i2c_client *client)"),
+                  ("input_unregister_device(data->input_dev);\n\tinput_free_device(data->input_dev);\n\tinput_unregister_device(data->input_dev_proximity);\n\tinput_free_device(data->input_dev_proximity);\t\n\tkfree(data);\n\n\treturn 0;","input_unregister_device(data->input_dev);\n\tinput_unregister_device(data->input_dev_proximity);\n\tkfree(data);"),
+              ],
               "ist40xx_sys.c":[("struct timeval utc_time;","u32 utc_seconds;"),("do_gettimeofday(&utc_time);","utc_seconds = (u32)ktime_get_real_seconds();"),("(int)utc_time.tv_sec","(int)utc_seconds"),("(u32 *)&utc_time.tv_sec","&utc_seconds")],
               "ist40xx_update.c":[('class_create(THIS_MODULE, "touch")','class_create("touch")')],
           }
@@ -122,7 +131,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping and class API patches. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units with explicit timekeeping, timer, I2C callback and class API patches. Remove path still requires full timer/work/notifier lifetime review before module integration. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
