@@ -48,6 +48,15 @@ jobs:
           grep -F 'ist40xx.o ist40xx_misc.o ist40xx_sys.o ist40xx_update.o ist40xx_sec.o ist40xx_cmcs.o' "$dir/Makefile"
           mkdir -p reports/source
           cp "$dir/"*.c "$dir/"*.h "$dir/Makefile" "$dir/Kconfig" reports/source/
+          # Stage only the exact missing Samsung interfaces; do not place
+          # the old entire Linux include tree on the compiler search path.
+          mkdir -p compat/include/linux/input reports/source/vendor-headers
+          for name in sec_cmd.h sec_tclm_v2.h; do
+            cp "$donor/include/linux/input/$name" "compat/include/linux/input/$name"
+            cp "compat/include/linux/input/$name" reports/source/vendor-headers/
+          done
+          cp "$donor/include/linux/sec_debug.h" compat/include/linux/
+          cp compat/include/linux/sec_debug.h reports/source/vendor-headers/
           cp source/kernel.config upstream-kernel/.config
           sudo apt-get update
           sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves bc
@@ -62,7 +71,7 @@ jobs:
           dir="$donor/drivers/input/touchscreen/imagis/ist4050"
           failed=0
           for name in ist40xx ist40xx_misc ist40xx_sys ist40xx_update ist40xx_sec ist40xx_cmcs; do
-            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$dir" CONFIG_TOUCHSCREEN_IST4050=m KCFLAGS="-DCONFIG_TOUCHSCREEN_IST4050_MODULE=1 -ferror-limit=0" "$name.o" > "reports/$name.log" 2>&1; then
+            if make -C upstream-kernel ARCH=arm64 LLVM=1 -j2 M="$dir" CONFIG_TOUCHSCREEN_IST4050=m KCFLAGS="-I$PWD/compat/include -DCONFIG_TOUCHSCREEN_IST4050_MODULE=1 -DCONFIG_INPUT_TOUCHSCREEN_TCLMV2=1 -ferror-limit=0" "$name.o" > "reports/$name.log" 2>&1; then
               cp "$dir/$name.o" reports/
               llvm-readelf -h "reports/$name.o" > "reports/$name.elf.txt"
               grep -E 'Machine:.*AArch64' "reports/$name.elf.txt"
@@ -80,7 +89,7 @@ jobs:
         if: always()
         run: |
           mkdir -p reports
-          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units. Native 6.6 headers only; no shadowing of native Linux headers by 4.14 headers. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
+          printf '%s\n' 'Compile-only probe of the six pinned A315F IST4050 touchscreen source units. Native 6.6 headers plus explicitly staged stock Samsung-specific declarations; no full legacy include path. TCLM declarations selected to match stock configuration, without claiming provider linkage. No firmware update, touchscreen activation, module link, runtime or flash claim.' > reports/status.txt
           (cd reports && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
