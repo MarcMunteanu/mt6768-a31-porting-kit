@@ -23,7 +23,7 @@ def transform(source):
         'struct device_node *np = of_find_node_by_name(NULL, "s2mu106-fuelgauge");',
         'struct device_node *np = of_node_get(fuelgauge->i2c->dev.of_node);')
     body = once(body,
-        '\t\tif (!np) {\n\t\t\tpr_err("%s battery_params node NULL\\n", __func__);\n\t\t} else {',
+        '\t\tif (!np) {\n\t\t\tpr_err("%s battery_params node NULL\\n", __func__);\n#if defined(CONFIG_BATTERY_AGE_FORECAST)\n\t\t\treturn -EINVAL;\n#endif\n\t\t} else {',
         '\t\tif (!np) {\n\t\t\tpr_err("%s battery_params node NULL\\n", __func__);\n\t\t\treturn -ENODEV;\n\t\t} else {')
     # Preserve the exact original reads, but stop on malformed or missing
     # calibration rather than programming the device using zeroed tables.

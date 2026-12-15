@@ -13,7 +13,7 @@ def transform(src, header):
     a = src.index("static int s2mu106_fuelgauge_parse_dt(")
     b = src.index("\n\treturn 0;\n}", a)
     body = src[a:b]
-    if body.count("of_find_node_by_name(") != 4 or "of_node_put(" in body:
+    if body.count("of_find_node_by_name(") != 4 or body.count("of_node_put(np);") != 3:
         raise ValueError("unexpected DT node references")
     body = once(body, 'if (np == NULL) {\n\t\tpr_err("%s np NULL\\n", __func__);\n\t} else {',
                 'if (np == NULL) {\n\t\tpr_err("%s np NULL\\n", __func__);\n\t\treturn -ENODEV;\n\t} else {')
@@ -35,27 +35,18 @@ def transform(src, header):
 			}''')
     body = once(body, '\t\t\t\tkfree(fuelgauge->cv_data);',
                 '\t\t\t\tdevm_kfree(&fuelgauge->i2c->dev, fuelgauge->cv_data);\n\t\t\t\tfuelgauge->cv_data_length = 0;')
-    body = once(body, '\t\t\tof_get_property(np, "battery,battery_data", &len);\n',
-                '''			if (!of_get_property(np, "battery,battery_data", &len) ||
-			    len <= 0 || len % sizeof(fg_age_data_info_t)) {
-				of_node_put(np);
-				return -EINVAL;
-			}
-''')
-    body = once(body, '\t\t\tfuelgauge->age_data_info = kzalloc(len, GFP_KERNEL);',
-                '''			fuelgauge->age_data_info = devm_kzalloc(&fuelgauge->i2c->dev,
-								 len, GFP_KERNEL);
-			if (!fuelgauge->age_data_info) {
-				of_node_put(np);
-				return -ENOMEM;
-			}''')
-    body = once(body, '\t\t\t\t\t(int *)fuelgauge->age_data_info, len/sizeof(int));\n',
-                '\t\t\t\t\t(int *)fuelgauge->age_data_info, len/sizeof(int));\n\t\t\tif (ret) {\n\t\t\t\tof_node_put(np);\n\t\t\t\treturn ret;\n\t\t\t}\n')
-    body = once(body, '\t\t\t\tBUG();', '\t\t\t\tof_node_put(np);\n\t\t\t\treturn -EINVAL;')
+    # The base importer now owns the exact five-profile age parser.
+    # Keep its failure releases, but let the shared exit release the success
+    # reference once, instead of releasing the same node twice.
+    if "devm_kcalloc(&fuelgauge->i2c->dev," not in body or "BUG();" in body:
+        raise ValueError("missing hardened age parser")
+    body = once(body,
+                '\t\t\tof_node_put(np);\n\t\t\tif (ret)\n\t\t\t\treturn ret;\n\t\t\tfuelgauge->fg_num_age_step = 5;',
+                '\t\t\tif (ret) {\n\t\t\t\tof_node_put(np);\n\t\t\t\treturn ret;\n\t\t\t}\n\t\t\tfuelgauge->fg_num_age_step = 5;')
     body += '\n\tof_node_put(np);\n'
     src = src[:a] + body + src[b:]
-    src = once(src, '\ti2c_set_clientdata(client, fuelgauge);\n\tfuelgauge->capacity_max',
-               '\tif (!fuelgauge->pdata) {\n\t\tret = -EINVAL;\n\t\tgoto err_parse_dt;\n\t}\n\n\ti2c_set_clientdata(client, fuelgauge);\n\tfuelgauge->capacity_max')
+    if src.count("if (!fuelgauge->pdata) {") != 1:
+        raise ValueError("missing base probe pdata validation")
     src = once(src, '\t\t\t\tret = enable_irq_wake(fuelgauge->fg_irq);\n',
                '\t\t\t\tret = enable_irq_wake(fuelgauge->fg_irq);\n\t\t\t\tfuelgauge->irq_wake_enabled = (ret == 0);\n')
     src = once(src, '\t\t\t\tdisable_irq_wake(fuelgauge->fg_irq);\n',

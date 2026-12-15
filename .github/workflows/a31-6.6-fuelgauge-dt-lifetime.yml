@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/a31-6.6-fuelgauge-dt-lifetime.yml
       - tools/a31_66_fuelgauge_dt_lifetime.py
+      - tools/a31_66_import_s2mu106_fuel_gauge.py
 permissions:
   contents: read
   actions: read
@@ -71,7 +72,8 @@ jobs:
           parse=s[s.index("static int s2mu106_fuelgauge_parse_dt("):s.index("ssize_t s2mu106_fg_show_attrs(")]
           assert "return -EPROBE_DEFER;" in parse
           assert "BUG();" not in parse
-          assert parse.count("devm_kzalloc(")==2
+          assert parse.count("devm_kzalloc(")==1
+          assert parse.count("devm_kcalloc(")==1
           assert "if (!fuelgauge->pdata)" in probe
           assert "fuelgauge->irq_wake_enabled = (ret == 0);" in probe
           assert "if (fuelgauge->irq_wake_enabled)" in remove
