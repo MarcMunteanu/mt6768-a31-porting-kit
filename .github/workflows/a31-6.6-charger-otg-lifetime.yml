@@ -70,14 +70,14 @@ jobs:
           static struct power_supply otg={1}, target={2};
           static struct pdata pdata={"charger"};
           static struct s2mu106_charger_data charger={&pdata,&otg};
-          static int mfc_fw_update, available, injected, gets, puts, calls, changed, requested;
+          static int mfc_fw_update, available, injected, gets, put_count, calls, changed, requested;
           #define pr_info(...) ((void)0)
           #define pr_err(...) ((void)0)
           static struct s2mu106_charger_data *power_supply_get_drvdata(struct power_supply *p) {assert(p==&otg);return &charger;}
           static struct power_supply *power_supply_get_by_name(const char *n) {assert(!strcmp(n,"charger"));gets++;return available?&target:NULL;}
           static int power_supply_set_property(struct power_supply *p,enum power_supply_property prop,const union power_supply_propval *v) {assert(p==&target&&prop==POWER_SUPPLY_PROP_CHARGE_OTG_CONTROL);calls++;requested=v->intval;return injected;}
-          static void power_supply_put(struct power_supply *p) {assert(p==&target);puts++;}
-          static void power_supply_changed(struct power_supply *p) {assert(p==&otg);assert(puts==1);changed++;}
+          static void power_supply_put(struct power_supply *p) {assert(p==&target);put_count++;}
+          static void power_supply_changed(struct power_supply *p) {assert(p==&otg);assert(put_count==1);changed++;}
           '''
           checks=r'''
           int main(void) {
@@ -88,11 +88,11 @@ jobs:
               for(int on=0;on<2;on++)
               for(int valid=0;valid<2;valid++) {
                   mfc_fw_update=fw;available=found;injected=err?-EIO:0;
-                  gets=puts=calls=changed=0;requested=-1;
+                  gets=put_count=calls=changed=0;requested=-1;
                   union power_supply_propval v={.intval=on};
                   int ret=s2mu106_otg_set_property(&otg,valid?POWER_SUPPLY_PROP_ONLINE:OTHER,&v);
                   int active=valid&&!fw, call=active&&found;
-                  assert(gets==active&&calls==call&&puts==call);
+                  assert(gets==active&&calls==call&&put_count==call);
                   assert(changed==(call&&!err));
                   assert(requested==(call?on:-1));
                   assert(ret==(!valid?-EINVAL:!active?0:!found?-EINVAL:injected));
