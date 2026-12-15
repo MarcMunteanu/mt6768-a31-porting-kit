@@ -142,4 +142,41 @@ int a31_ea8076_session_unprepare(struct a31_ea8076_session *s)
 	mutex_unlock(&s->lock);
 	return ret ? ret : power;
 }
+/*
+ * Serialize updates with suspend/resume and commit cached values only after
+ * all DSI writes complete. The caller supplies the actual panel temperature.
+ * A subsequent retry sends the entire payload, not a partially cached delta.
+ */
+int a31_ea8076_session_set_brightness(struct a31_ea8076_session *s,
+				      unsigned int level, int temperature,
+				      bool adaptive_control, bool mask_active);
+
+int a31_ea8076_session_set_brightness(struct a31_ea8076_session *s,
+				      unsigned int level, int temperature,
+				      bool adaptive_control, bool mask_active)
+{
+	struct a31_ea8076_backlight next;
+	int ret;
+
+	if (!s || level > 365 || temperature < -127 || temperature > 127)
+		return -EINVAL;
+
+	mutex_lock(&s->lock);
+	next = s->backlight;
+	next.level = level;
+	next.temperature = temperature;
+	next.adaptive_control = adaptive_control;
+	next.mask_active = mask_active;
+	if (!s->initialized || !s->enabled || !next.calibrated) {
+		ret = -EHOSTDOWN;
+		goto out;
+	}
+	ret = a31_ea8076_apply_backlight(s->dsi, &next);
+	if (!ret)
+		s->backlight = next;
+out:
+	mutex_unlock(&s->lock);
+	return ret;
+}
+
 MODULE_LICENSE("GPL");
