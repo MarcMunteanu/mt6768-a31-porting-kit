@@ -40,10 +40,18 @@ jobs:
           kernel="$PWD/source-bundle/kernel-6.6"
           donor="$PWD/source-bundle/kernel-modules-6.6"
           stage="$donor/drivers/gpu/drm/mediatek/mediatek_v2"
-          for patch in patches/000{1,2}-*.patch; do
-            git -C "$donor" apply --check "$PWD/$patch"
-            git -C "$donor" apply "$PWD/$patch"
+          # Consume only the two exact, reviewed DSI patches. Reject any
+          # unexpected path instead of applying a broad patch glob.
+          git -C "$donor" status --porcelain=v1 > evidence/donor-before.txt
+          target=drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c
+          for patch in patches/0001-dsi-exit-ulps-result.patch patches/0002-dsi-preconfig-gate.patch; do
+            test -s "$patch"
+            git -C "$donor" apply --numstat "$PWD/$patch" | tee -a evidence/patch-numstat.txt
+            git -C "$donor" apply --check --include="$target" "$PWD/$patch"
+            git -C "$donor" apply --include="$target" "$PWD/$patch"
           done
+          git -C "$donor" status --porcelain=v1 > evidence/donor-after.txt
+          grep -Fq "$target" evidence/donor-after.txt
           python3 - "$stage" <<'PY'
           import hashlib,json,sys
           from pathlib import Path
