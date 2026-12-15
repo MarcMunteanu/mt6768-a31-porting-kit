@@ -17,7 +17,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: a31-stock-ist4050-objects-NOT-FLASHABLE
-          run-id: 49526593854
+          run-id: 49529906060
           github-token: ${{ github.token }}
           path: touch
       - uses: actions/download-artifact@v4
@@ -89,12 +89,14 @@ jobs:
           report=dict(touch_objects=6,provider_objects=3,relocatable_link=True,
               undefined_symbols=len(undefined),known_export_symbols=len(known),
               missing_symbols=len(missing),known_exports=known,unresolved=missing,
-              source_runs=dict(touch=49526593854,providers=49528282973,power=49518184885,pdic=49519372805),
-              note="Touch objects were compiled on the pre-legacy-header source; provider and power objects use the legacy-aligned source. This audit is not a matched modpost or module build.",
+              source_runs=dict(touch=49529906060,providers=49528282973,power=49518184885,pdic=49519372805),
+              note="Touch and provider objects now use the same pinned legacy-aligned source and stock shipping guard for IST4050. This remains a relocatable link, not a modpost or module build.",
               module_link_verified=False,hardware_verified=False,flashable=False)
           Path("reports/dependency-contract.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({k:v for k,v in report.items() if k not in ("known_exports","unresolved")},indent=2))
           print("Unresolved:",json.dumps(missing,indent=2))
+          assert not ({"ist40xx_create_vendor_sysfs","ist40xx_remove_vendor_sysfs"} & missing.keys()),missing
+          assert set(missing) <= {"__this_module"},missing
           PY
       - name: Preserve diagnostics
         if: always()
