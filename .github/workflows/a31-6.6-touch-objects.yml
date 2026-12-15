@@ -66,10 +66,11 @@ jobs:
           stock=Path("donor/include/uapi/linux/input-event-codes.h").read_text()
           native=Path("upstream-kernel/include/uapi/linux/input-event-codes.h").read_text()
           result=[]
-          for name,value in (("ABS_MT_CUSTOM",0x3e),("ABS_MT_CUSTOM2",0x3f)):
+          for name,value in (("ABS_MT_CUSTOM",0x3e),("ABS_MT_CUSTOM2",0x3f),("KEY_INT_CANCEL",0x2be),("BTN_PALM",0x118),("KEY_BLACK_UI_GESTURE",0x1c7)):
               m=re.search(r"^#define\s+"+name+r"\s+(0x[0-9a-fA-F]+)\b",stock,re.M)
               assert m and int(m[1],16)==value,name
-              for key,number in re.findall(r"^#define\s+(ABS_\w+)\s+(0x[0-9a-fA-F]+)\b",native,re.M):
+              namespace=r"ABS_\w+" if name.startswith("ABS_") else r"(?:KEY|BTN)_\w+"
+              for key,number in re.findall(r"^#define\s+("+namespace+r")\s+(0x[0-9a-fA-F]+)\b",native,re.M):
                   if int(number,16)==value:
                       assert key in (name,"ABS_MAX"),(key,number)
               result.append("#ifndef "+name+"\n#define "+name+" "+hex(value)+"\n#endif")
@@ -128,6 +129,10 @@ jobs:
           # persistent-log boundary as a real unresolved provider dependency.
           import re
           replacements["ist40xx.c"].append(("input_log_fix();","sec_tsp_log_fix();"))
+          replacements["ist40xx.c"].extend([
+              ('"%s: timeout(%dms)\\n"','"%s: timeout(%ldms)\\n"'),
+              ("int offset = 1;\n\tu32 msg[IST40XX_MAX_FINGER_ID * IST40XX_TOUCH_FRAME_CNT + offset];","int offset = 1;\n\tu32 msg[IST40XX_MAX_FINGER_ID * IST40XX_TOUCH_FRAME_CNT + 1];"),
+          ])
           logging_counts={"ist40xx.c":147,"ist40xx_sys.c":33,"ist40xx_sec.c":423,"ist40xx_update.c":67}
           for name,count in logging_counts.items():
               original=(root/name).read_text()
@@ -148,6 +153,10 @@ jobs:
                   mapping={"input_info":"dev_info","input_err":"dev_err","input_raw_info":"dev_dbg"}
                   after,n=re.subn(r"\b(input_info|input_err|input_raw_info)\s*\(\s*true,\s*",lambda m:mapping[m[1]]+"(",after)
                   assert n==logging_counts[name],(name,n)
+                  if name=="ist40xx_sec.c":
+                      pattern=r'("%s: %s\()(%d)(\)\\n", __func__, buf,\s*strnlen\(buf, sizeof\(buf\)\)\);)'
+                      after,formats=re.subn(pattern,lambda m:m[1]+"%zu"+m[3],after)
+                      assert formats==6,(name,formats)
                   assert not re.search(r"\b(input_info|input_err|input_raw_info)\s*\(",after)
               if name=="ist40xx.h":
                   anchor="#include <linux/input/sec_cmd.h>"
