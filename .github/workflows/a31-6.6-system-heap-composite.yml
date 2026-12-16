@@ -5,6 +5,8 @@ on:
     branches: [a31-6.6-bringup]
     paths:
       - .github/workflows/a31-6.6-system-heap-composite.yml
+      - tools/a31_66_fix_smi_stub_linkage.py
+      - tests/test_a31_66_fix_smi_stub_linkage.py
 permissions:
   contents: read
   actions: read
@@ -33,6 +35,7 @@ jobs:
       - name: Build the native Kbuild system heap composite
         run: |
           set -euo pipefail
+          python3 -m unittest tests/test_a31_66_fix_smi_stub_linkage.py -v
           (cd baseline && sha256sum -c SHA256SUMS)
           (cd previous && sha256sum -c SHA256SUMS)
           mkdir evidence
@@ -47,6 +50,7 @@ jobs:
           kernel="$PWD/source-bundle/kernel-6.6"
           donor="$PWD/source-bundle/kernel-modules-6.6"
           heap="$donor/drivers/dma-buf/heaps"
+          python3 tools/a31_66_fix_smi_stub_linkage.py "$donor/include/soc/mediatek/smi.h"
           test -s "$heap/Makefile"
           test -s "$heap/mtk_system_heap.c"
           cp previous/gki.config "$kernel/.config"
@@ -76,7 +80,7 @@ jobs:
           assert raw.count(old)==1
           priv.write_text(raw.replace(old,'#include "'+m4u+'"'))
           PY
-          git -C "$donor" diff -- drivers/dma-buf/heaps/mtk_system_heap.c drivers/dma-buf/heaps/mtk_heap_priv.h > evidence/native-heap-abi.patch
+          git -C "$donor" diff -- include/soc/mediatek/smi.h drivers/dma-buf/heaps/mtk_system_heap.c drivers/dma-buf/heaps/mtk_heap_priv.h > evidence/native-heap-abi.patch
           test -s evidence/native-heap-abi.patch
           cp "$heap/Makefile" evidence/donor.Makefile
           make -C "$kernel" ARCH=arm64 LLVM=1 M="$heap" DEVICE_MODULES_PATH="$donor" \
