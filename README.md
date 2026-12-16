@@ -162,6 +162,11 @@ evidence-linked CI sequence is recorded in
 - Native MML now compiles and links as a 35-object AArch64 relocatable composite.
   This is deliberately recorded as **not** a full-Image display link and not a
   hardware/display result.
+- The native five-object MediaTek system-heap Kbuild composite now compiles as
+  ARM64 and supplies all 13 heap-provider symbols identified by the DRM audit.
+  Replacing the isolated heap object reduced the measured transitive DRM gap
+  from 24 symbols to 6. Module-entry and SMI diagnostic symbol collisions are
+  still open, so this is not a full-Image display link or flashable output.
 
 These are compilation, link, metadata and offline-DT results. They do **not**
 prove A31 boot, storage access, display, charging, radio or any other hardware
@@ -833,4 +838,5 @@ Importantly, this reference layout does **not** prove a 5.9 GB System partition:
 - GoFile mirror: https://gofile.io/d/IOqlcLxu
 
 **Run result: CI SUCCESS; System repairs applied; EROFS metadata verification PASS; BPF compatibility BLOCKED; capacity BLOCKED at stock System size; flash/boot readiness NOT ESTABLISHED.** Keep the PR draft and do not merge to `main`.
+
 
