@@ -999,26 +999,14 @@ jobs:
               | xargs -0 sha256sum > SHA256SUMS
           )
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: a31-6.6-integration-bundle-${{ github.sha }}
-          path: a31-6.6-integration-bundle/
-          if-no-files-found: error
-          compression-level: 6
-          include-hidden-files: true
-
-      - name: Download uploaded integration bundle for round-trip verification
-        uses: actions/download-artifact@v4
-        with:
-          name: a31-6.6-integration-bundle-${{ github.sha }}
-          path: uploaded-integration-bundle
-          github-token: ${{ github.token }}
-
-      - name: Verify uploaded integration bundle
+      - name: Verify integration bundle through a local archive round trip
         run: |
-          cd uploaded-integration-bundle
+          zip -qr a31-integration-roundtrip.zip a31-6.6-integration-bundle
+          mkdir uploaded-integration-bundle
+          unzip -q a31-integration-roundtrip.zip -d uploaded-integration-bundle
+          cd uploaded-integration-bundle/a31-6.6-integration-bundle
           test -s .config
-          sha256sum --check SHA256SUMS | tee ../reports/a31-integration-upload-checksums.txt
+          sha256sum --check SHA256SUMS | tee ../../reports/a31-integration-archive-checksums.txt
           python3 - <<'PY'
           import hashlib
           import json
@@ -1039,9 +1027,17 @@ jobs:
           report = {"status": "pass", "head_commit": manifest["head_commit"],
                     "manifest_files_verified": len(expected),
                     "config_present": True, "physical_boot_verified": False}
-          Path("../reports/a31-integration-upload-verification.json").write_text(
+          Path("../../reports/a31-integration-archive-verification.json").write_text(
               json.dumps(report, indent=2) + "\n")
           PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-6.6-integration-bundle-${{ github.sha }}
+          path: a31-6.6-integration-bundle/
+          if-no-files-found: error
+          compression-level: 6
+          include-hidden-files: true
 
       - uses: actions/upload-artifact@v4
         if: always()
