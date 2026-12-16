@@ -44,14 +44,33 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 modules_prepare
           native_m4u="$donor/include/dt-bindings/memory/mtk-memory-port.h"
           native_smi="$donor/include/soc/mediatek/smi.h"
+          native_sip="$donor/include/linux/soc/mediatek/mtk_sip_svc.h"
           test -s "$native_m4u"
           test -s "$native_smi"
+          test -s "$native_sip"
           mapfile -t aee < <(find "$donor" -type f -path '*/mt-plat/aee.h' | sort)
           test "${#aee[@]}" -eq 1
           aee_include="$(dirname "$(dirname "${aee[0]}")")"
           iommu_dir="$donor/drivers/misc/mediatek/iommu"
-          printf '\nCFLAGS_iommu_debug.o += -include %s -include %s\n' "$native_m4u" "$native_smi" >> "$iommu_dir/Makefile"
-          git -C "$donor" diff -- drivers/misc/mediatek/iommu/Makefile > evidence/native-provider-abi.patch
+          mmqos_dir="$donor/drivers/interconnect/mediatek"
+          irq_dir="$donor/drivers/misc/mediatek/sda"
+          # Select the native module-side declarations for the exact objects
+          # under test. Keep these flags local instead of changing the ACK
+          # configuration or globally forcing unrelated MediaTek features.
+          printf '\nCFLAGS_mmqos-hrt.o += -DCONFIG_INTERCONNECT_MTK_MMQOS_COMMON_MODULE=1\n' >> "$mmqos_dir/Makefile"
+          printf '\nCFLAGS_irq-dbg.o += -DCONFIG_MTK_IRQ_DBG_MODULE=1 -include %s\n' "$native_sip" >> "$irq_dir/Makefile"
+          # iommu_debug defines pr_fmt before printk. Insert the pinned native
+          # ABI headers after that definition instead of using early -include.
+          python3 - "$iommu_dir/iommu_debug.c" "$native_m4u" "$native_smi" <<'PY'
+          import re,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); raw=p.read_text()
+          m=list(re.finditer(r'(?m)^#define pr_fmt\(fmt\)[^\n]*$',raw))
+          assert len(m)==1
+          i=m[0].end()
+          p.write_text(raw[:i]+"\n"+''.join('#include "'+h+'"\n' for h in sys.argv[2:])+raw[i:])
+          PY
+          git -C "$donor" diff -- drivers/interconnect/mediatek/Makefile drivers/misc/mediatek/iommu/iommu_debug.c drivers/misc/mediatek/sda/Makefile > evidence/native-provider-abi.patch
           test -s evidence/native-provider-abi.patch
           cat > evidence/provider-plan.txt <<'EOF'
           drivers/interconnect/mediatek/mmqos-hrt.c
