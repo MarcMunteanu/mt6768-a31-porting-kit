@@ -74,7 +74,10 @@ jobs:
           git -C "$donor" diff -- drivers/dma-buf/heaps/mtk_system_heap.c > evidence/native-heap-abi.patch
           test -s evidence/native-heap-abi.patch
           cp "$heap/Makefile" evidence/donor.Makefile
-          make -C "$kernel" ARCH=arm64 LLVM=1 M="$heap" DEVICE_MODULES_PATH="$donor" KCFLAGS="-I$donor/include -I$aee_include" -j2 system_heap.o 2>&1 | tee evidence/system_heap.compile.log
+          make -C "$kernel" ARCH=arm64 LLVM=1 M="$heap" DEVICE_MODULES_PATH="$donor" \
+            CONFIG_DEVICE_MODULES_DMABUF_HEAPS_SYSTEM=m \
+            KCFLAGS="-I$donor/include -I$aee_include" -j2 system_heap.o \
+            2>&1 | tee evidence/system_heap.compile.log
           for obj in mtk_system_heap.o mtk_page_pool.o mtk_cache_pool.o mtk_dmabuf_monitor.o mtk-deferred-free-helper.o system_heap.o; do
             test -s "$heap/$obj"
             cp "$heap/$obj" evidence/
@@ -102,3 +105,4 @@ jobs:
           name: a31-system-heap-composite-NOT-FLASHABLE
           path: evidence/
           if-no-files-found: error
+
