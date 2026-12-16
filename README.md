@@ -154,6 +154,14 @@ evidence-linked CI sequence is recorded in
   completed the tenth meaningful cycle after #90. Its release-consistent
   integration bundle is artifact `16640606032`, digest
   `sha256:23382b720048453edb3f14bd9187a326b0914782391fa3087f38ac602de9811b`.
+- Cumulative preflight [#134](https://github.com/Mouhamad10/mt6768-a31-porting-kit/actions/runs/49702513166)
+  passed 69 unit tests plus the complete Image, DT, S2MU106/MUIC/fuel-gauge,
+  clock-probe and archive-manifest gates. Its externally downloaded integration
+  artifact `16956214362` passed all 22 internal hashes (ZIP SHA256
+  `3a3595b6cc44369c06d55842673459d0127e7f75ec2d3dc23318fe25ee029718`).
+- Native MML now compiles and links as a 35-object AArch64 relocatable composite.
+  This is deliberately recorded as **not** a full-Image display link and not a
+  hardware/display result.
 
 These are compilation, link, metadata and offline-DT results. They do **not**
 prove A31 boot, storage access, display, charging, radio or any other hardware
