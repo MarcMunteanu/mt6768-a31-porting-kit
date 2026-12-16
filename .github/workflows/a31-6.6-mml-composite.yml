@@ -6,7 +6,9 @@ on:
     paths:
       - .github/workflows/a31-6.6-mml-composite.yml
       - tools/a31_66_fix_mml_aee_guard.py
+      - tools/a31_66_mml_native_dmabuf_name.py
       - tests/test_a31_66_fix_mml_aee_guard.py
+      - tests/test_a31_66_mml_native_dmabuf_name.py
 permissions:
   contents: read
   actions: read
@@ -48,6 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest tests/test_a31_66_fix_mml_aee_guard.py
+          python3 -m unittest tests/test_a31_66_mml_native_dmabuf_name.py
           (cd patches && sha256sum -c SHA256SUMS)
           (cd requirements && sha256sum -c SHA256SUMS)
           (cd previous && sha256sum -c SHA256SUMS)
@@ -303,6 +306,19 @@ jobs:
           grep -Fq 'pr_err("[mml_pq][%s] " fmt, module, ##args)' "$pq_header"
           git -C "$donor" diff -- "$mml_rel/mtk-mml-pq-core.h" > evidence/mml-aee-fallback.patch
           test -s evidence/mml-aee-fallback.patch
+          # The pinned ACK exports dma_buf_set_name() with the same signature.
+          # Use it instead of pulling the vendor heap implementation into MML.
+          buf_source="$mml/mtk-mml-buf.c"
+          grep -Fq 'long dma_buf_set_name(struct dma_buf *dmabuf, const char *name);' "$kernel/include/linux/dma-buf.h"
+          grep -Fq 'EXPORT_SYMBOL_GPL(dma_buf_set_name);' "$kernel/drivers/dma-buf/dma-buf.c"
+          sha256sum "$kernel/include/linux/dma-buf.h" "$kernel/drivers/dma-buf/dma-buf.c" > evidence/ack-dmabuf-name-source.sha256
+          cp "$buf_source" evidence/mtk-mml-buf.c.original
+          python3 tools/a31_66_mml_native_dmabuf_name.py "$buf_source"
+          test "$(grep -c 'dma_buf_set_name(' "$buf_source")" -eq 2
+          ! grep -Fq 'mtk_dma_buf_set_name(' "$buf_source"
+          ! grep -Fq '#include <mtk_heap.h>' "$buf_source"
+          git -C "$donor" diff -- "$mml_rel/mtk-mml-buf.c" > evidence/mml-native-dmabuf-name.patch
+          test -s evidence/mml-native-dmabuf-name.patch
           cat "$mml/Makefile" | tee evidence/mml.Makefile.original
           python3 - "$mml" <<'PY'
           import re,sys,json

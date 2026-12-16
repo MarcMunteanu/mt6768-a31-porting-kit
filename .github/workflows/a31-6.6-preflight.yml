@@ -21,6 +21,7 @@ on:
       - tools/a31_66_repack_boot.py
       - tools/a31_66_dtb_boot_deps.py
       - tools/a31_66_fix_mml_aee_guard.py
+      - tools/a31_66_mml_native_dmabuf_name.py
       - tools/a31_66_provider_sources.py
       - tools/a31_66_clock_abi.py
       - tests/test_a31_66_clock_abi.py
@@ -48,6 +49,7 @@ on:
       - tests/test_a31_66_repack_boot.py
       - tests/test_a31_66_dtb_boot_deps.py
       - tests/test_a31_66_fix_mml_aee_guard.py
+      - tests/test_a31_66_mml_native_dmabuf_name.py
       - tests/test_a31_66_reserved_memory.py
       - tests/test_a31_66_preflight_workflow.py
       - .github/workflows/a31-6.6-preflight.yml
