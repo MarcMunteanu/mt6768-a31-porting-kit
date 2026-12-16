@@ -1,5 +1,7 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
+[A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
+
 A31 Linux 6.6 — [CMDQ evidence](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0017.md). Artifact 17041103668 confirms four direct CMDQ providers and the SMI dependency of SMI debug. Module and cumulative validation pending. No physical boot evidence. NOT FLASHABLE.
 
 A31 Linux 6.6 — [CMDQ evidence](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0016.md). CMDQ native Kbuild LD [M] passed with 314 definitions and 136 imports in artifact 17040289130. Module and cumulative validation pending. No physical boot evidence. NOT FLASHABLE.
