@@ -1,5 +1,7 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
+A31 Linux 6.6 — [CMDQ evidence](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0015.md). Relocatable ARM64 CMDQ link passed with all three private references resolved. Artifact 17040329674 passed ZIP and internal hashes. Native module build remains pending. No physical boot evidence. NOT FLASHABLE.
+
 A field guide and toolbox for **kernel and GSI porting** on the **MediaTek MT6768 (Helio P65)**,
 targeting the **Samsung Galaxy A31 (SM-A315F)**. It collects the parts that are hard to find and
 hard to re-derive: a **crash database** from real boots, a **data-safe test method**, the **A31
