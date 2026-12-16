@@ -167,6 +167,12 @@ evidence-linked CI sequence is recorded in
   Replacing the isolated heap object reduced the measured transitive DRM gap
   from 24 symbols to 6. Module-entry and SMI diagnostic symbol collisions are
   still open, so this is not a full-Image display link or flashable output.
+- Four additional pinned native provider objects close those last six measured
+  imports. The post-provider audit now reports zero missing transitive symbols,
+  zero pending ACK helpers and zero baseline export collisions across the 20
+  objects. Native Kbuild topology still has to eliminate independent module
+  entry points and duplicate SMI diagnostic helpers before a real integrated
+  link can be claimed.
 
 These are compilation, link, metadata and offline-DT results. They do **not**
 prove A31 boot, storage access, display, charging, radio or any other hardware
