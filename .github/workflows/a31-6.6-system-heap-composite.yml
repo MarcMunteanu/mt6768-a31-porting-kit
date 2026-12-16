@@ -62,16 +62,21 @@ jobs:
           # Preserve pr_fmt ordering exactly as in the prior successful
           # translation-unit build while applying one native ABI to the full
           # five-object Kbuild composite.
-          python3 - "$heap/mtk_system_heap.c" "$native_m4u" "$native_smi" <<'PY'
+          python3 - "$heap/mtk_system_heap.c" "$heap/mtk_heap_priv.h" "$native_m4u" "$native_smi" <<'PY'
           import re,sys
           from pathlib import Path
-          p=Path(sys.argv[1]); raw=p.read_text()
+          p=Path(sys.argv[1]); priv=Path(sys.argv[2]); m4u=sys.argv[3]; smi=sys.argv[4]
+          raw=p.read_text()
           m=list(re.finditer(r'(?m)^#define pr_fmt\(fmt\)[^\n]*$',raw))
           assert len(m)==1
           i=m[0].end()
-          p.write_text(raw[:i]+"\n"+''.join('#include "'+h+'"\n' for h in sys.argv[2:])+raw[i:])
+          p.write_text(raw[:i]+'\n#include "'+m4u+'"\n#include "'+smi+'"\n'+raw[i:])
+          raw=priv.read_text()
+          old='#include <dt-bindings/memory/mtk-memory-port.h>'
+          assert raw.count(old)==1
+          priv.write_text(raw.replace(old,'#include "'+m4u+'"'))
           PY
-          git -C "$donor" diff -- drivers/dma-buf/heaps/mtk_system_heap.c > evidence/native-heap-abi.patch
+          git -C "$donor" diff -- drivers/dma-buf/heaps/mtk_system_heap.c drivers/dma-buf/heaps/mtk_heap_priv.h > evidence/native-heap-abi.patch
           test -s evidence/native-heap-abi.patch
           cp "$heap/Makefile" evidence/donor.Makefile
           make -C "$kernel" ARCH=arm64 LLVM=1 M="$heap" DEVICE_MODULES_PATH="$donor" \
