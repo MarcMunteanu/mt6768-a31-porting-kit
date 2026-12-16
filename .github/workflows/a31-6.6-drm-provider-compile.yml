@@ -293,6 +293,29 @@ jobs:
           (out/"provider-compile.json").write_text(json.dumps(report,indent=2)+"\n")
           print(json.dumps({"compiled":report["compiled"],"covered":len(covered),"remaining":len(report["remaining_without_compiled_provider"])},indent=2))
           PY
+          cmdq="$donor/drivers/misc/mediatek/cmdq/mailbox"
+          grep -Fx 'CONFIG_MTK_CMDQ_MBOX_EXT=m' "$kernel/.config"
+          make -C "$kernel" ARCH=arm64 LLVM=1 M="$cmdq" DEVICE_MODULES_PATH="$donor" \
+            KCFLAGS="-I$donor/include -I$aee_include" -j2 mtk-cmdq-drv-ext.o \
+            2>&1 | tee evidence/cmdq-native.log
+          cp "$cmdq/mtk-cmdq-drv-ext.o" evidence/mtk-cmdq-drv-ext.o.kbuild
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          out=Path("evidence")
+          target=out/"mtk-cmdq-drv-ext.o.kbuild"
+          assert target.read_bytes()[:6]==b"\x7fELF\x02\x01" and target.read_bytes()[16:20]==b"\x01\x00\xb7\x00"
+          def symbols(path,flag):
+              raw=subprocess.check_output(["llvm-nm","--extern-only",flag,str(path)],text=True)
+              return {line.split()[-1] for line in raw.splitlines() if line.strip()}
+          members=[out/(n+".o") for n in ("mtk-cmdq-mailbox-ext","mtk-cmdq-helper-ext","cmdq-util")]
+          defs=set.union(*(symbols(p,"--defined-only") for p in members))
+          imports=set.union(*(symbols(p,"--undefined-only") for p in members))-defs
+          assert {"cmdq_thrd_irq_history_record","cmdq_mbox_reset_hw_id","cmdq_mbox_set_hw_id","init_module"}<=defs
+          assert defs==symbols(target,"--defined-only"),defs^symbols(target,"--defined-only")
+          assert imports==symbols(target,"--undefined-only"),imports^symbols(target,"--undefined-only")
+          (out/"cmdq-native.json").write_text(json.dumps(dict(definitions=sorted(defs),imports=sorted(imports),modpost_verified=False,flashable=False),indent=2)+"\n")
+          PY
           (cd evidence && sha256sum * > SHA256SUMS)
           test "$failures" -eq 0
       - uses: actions/upload-artifact@v4
