@@ -83,10 +83,24 @@ jobs:
           git -C "$donor" diff -- include/soc/mediatek/smi.h drivers/dma-buf/heaps/mtk_system_heap.c drivers/dma-buf/heaps/mtk_heap_priv.h > evidence/native-heap-abi.patch
           test -s evidence/native-heap-abi.patch
           cp "$heap/Makefile" evidence/donor.Makefile
+          # Resolve the native composite target from the pinned donor Kbuild.
+          target="$(python3 - "$heap/Makefile" <<'PY'
+          import re,sys
+          from pathlib import Path
+          raw=Path(sys.argv[1]).read_text().replace(chr(92)+chr(10)," ")
+          matches=re.findall(r'^([\w-]+)-(?:y|objs)\s*[:+?]?=\s*([^\n]+)',raw,re.M)
+          targets={name+".o" for name,objects in matches if "mtk_system_heap.o" in objects.split()}
+          assert len(targets)==1, (targets,raw)
+          print(targets.pop())
+          PY
+          )"
+          echo "Native composite target: $target"
+          cat "$heap/Makefile"
           make -C "$kernel" ARCH=arm64 LLVM=1 M="$heap" DEVICE_MODULES_PATH="$donor" \
             CONFIG_DEVICE_MODULES_DMABUF_HEAPS_SYSTEM=m \
-            KCFLAGS="-I$donor/include -I$aee_include" -j2 system_heap.o \
+            KCFLAGS="-I$donor/include -I$aee_include" -j2 "$target" \
             2>&1 | tee evidence/system_heap.compile.log
+          if [ "$target" != system_heap.o ]; then cp "$heap/$target" "$heap/system_heap.o"; fi
           for obj in mtk_system_heap.o mtk_page_pool.o mtk_cache_pool.o mtk_dmabuf_monitor.o mtk-deferred-free-helper.o system_heap.o; do
             test -s "$heap/$obj"
             cp "$heap/$obj" evidence/
