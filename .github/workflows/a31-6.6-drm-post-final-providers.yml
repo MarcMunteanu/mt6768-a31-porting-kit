@@ -61,7 +61,7 @@ jobs:
           set -euo pipefail
           for d in baseline drm primary secondary mml heap final; do (cd "$d" && sha256sum -c SHA256SUMS); done
           sudo apt-get update
-          sudo apt-get install -y llvm
+          sudo apt-get install -y llvm lld
           mkdir evidence
           PYTHONPATH=tools python3 - <<'PY'
           import collections,json,re,subprocess
@@ -132,12 +132,28 @@ jobs:
           confirmed={s for obj,marks in data["cross_object_export_markers"].items()
                      if obj.startswith("final/") for s,present in marks.items() if present}
           assert len(expected)==6 and expected<=confirmed,sorted(expected-confirmed)
+          import subprocess
+          rule="mtk-cmdq-drv-ext-y :="
+          members=["mtk-cmdq-mailbox-ext.o","mtk-cmdq-helper-ext.o","cmdq-util.o"]
+          for member in members:
+              lines=Path("primary",member.replace(".o",".Makefile")).read_text().splitlines()
+              assert [line[len(rule):].split() for line in lines if line.startswith(rule)]==[members]
+          target="evidence/mtk-cmdq-drv-ext.o"
+          subprocess.run(["ld.lld","-r","-o",target,*["primary/"+m for m in members]],check=True)
+          private={"cmdq_thrd_irq_history_record","cmdq_mbox_reset_hw_id","cmdq_mbox_set_hw_id"}
+          def symbols(flag):
+              return {line.split()[-1] for line in subprocess.check_output(
+                  ["llvm-nm",flag,"--extern-only",target],text=True).splitlines() if line.strip()}
+          assert private|{"init_module"} <= symbols("--defined-only")
+          assert not private & symbols("--undefined-only")
+          assert {s for marks in data["cross_object_export_markers"].values()
+                  for s,present in marks.items() if not present}==private
           duplicates=data["duplicate_object_definitions"]
           assert set(duplicates)=={"init_module","cleanup_module"},duplicates
           assert not data["transitive_missing"] and not data["global_but_not_exported"]
           assert not data["baseline_export_collisions"]
           PY
-          (cd evidence && sha256sum *.json > SHA256SUMS)
+          (cd evidence && sha256sum *.json *.o > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
