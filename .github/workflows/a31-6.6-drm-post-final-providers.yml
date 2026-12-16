@@ -116,7 +116,7 @@ jobs:
           for obj in objects:
               names={line.split()[-1] for line in subprocess.check_output(
                   ["llvm-nm","--defined-only",str(obj)],text=True).splitlines() if line.strip()}
-              edges[str(obj)]={s:("__ksymtab_"+s in names) for s in sorted(union)
+              edges[str(obj)]={s:("__export_symbol_"+s in names or "__ksymtab_"+s in names) for s in sorted(union)
                                if str(obj) in defs.get(s,()) and any(
                                    s in need for consumer,need in required.items() if consumer!=str(obj))}
           report={"cross_object_export_markers":edges,"objects":{p:{"required":sorted(v),"weak":sorted(weak[p]),"unresolved":sorted(v&missing)} for p,v in required.items()},"unique_imports":len(union),"pending_ack_helpers":sorted(missing&pending_ack),"transitive_missing":sorted(transitive),"global_but_not_exported":sorted(missing&base),"provider_candidates":dict(owners),"baseline_export_collisions":collisions,"duplicate_object_definitions":duplicate,"config_differences":delta,"baseline_run":49598766658,"mml_run":49711738305,"system_heap_run":49821930827,"final_provider_run":49818193544,"full_link_verified":False,"flashable":False}
@@ -128,6 +128,10 @@ jobs:
           import json
           from pathlib import Path
           data=json.loads(Path("evidence/transitive-dependencies.json").read_text())
+          expected=set(json.loads(Path("final/final-provider-compile.json").read_text())["expected"])
+          confirmed={s for obj,marks in data["cross_object_export_markers"].items()
+                     if obj.startswith("final/") for s,present in marks.items() if present}
+          assert len(expected)==6 and expected<=confirmed,sorted(expected-confirmed)
           duplicates=data["duplicate_object_definitions"]
           assert set(duplicates)=={"init_module","cleanup_module"},duplicates
           assert not data["transitive_missing"] and not data["global_but_not_exported"]
