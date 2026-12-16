@@ -29,7 +29,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: a31-drm-provider-compile-NOT-FLASHABLE
-          run-id: 49594964556
+          run-id: 49889172888
           github-token: ${{ github.token }}
           path: primary
       - uses: actions/download-artifact@v4
@@ -148,6 +148,45 @@ jobs:
           assert not private & symbols("--undefined-only")
           assert {s for marks in data["cross_object_export_markers"].values()
                   for s,present in marks.items() if not present}==private
+          from graphlib import TopologicalSorter
+          native=Path("primary/mtk-cmdq-drv-ext.o.kbuild")
+          for flag in ("--defined-only","--undefined-only"):
+              actual={l.split()[-1] for l in subprocess.check_output(
+                  ["llvm-nm",flag,"--extern-only",str(native)],text=True).splitlines() if l.strip()}
+              assert actual==symbols(flag),actual^symbols(flag)
+          cmdq="mtk-cmdq-drv-ext"
+          merged={"primary/"+m for m in members}
+          def owner(p):
+              return cmdq if p in merged else Path(p).stem
+          providers={}
+          for p,marks in data["cross_object_export_markers"].items():
+              for symbol,exported in marks.items():
+                  if exported:
+                      assert symbol not in providers,symbol
+                      providers[symbol]=owner(p)
+          needs={}
+          for p,info in data["objects"].items():
+              unit=owner(p)
+              imports=symbols("--undefined-only") if unit==cmdq else info["required"]
+              needs[unit]={s:providers[s] for s in imports if s in providers}
+          direct=set(needs[cmdq].values())
+          assert direct=={"mmprofile","mtk-smi-dbg","iommu_debug","irq-dbg"},direct
+          graph=TopologicalSorter()
+          queue=[cmdq]
+          seen=set()
+          while queue:
+              unit=queue.pop()
+              if unit in seen:
+                  continue
+              seen.add(unit)
+              deps=set(needs[unit].values())
+              graph.add(unit,*sorted(deps))
+              queue.extend(sorted(deps))
+          order=list(graph.static_order())
+          assert order.index("mtk-smi")<order.index("mtk-smi-dbg")<order.index(cmdq)
+          Path("evidence/cmdq-dependencies.json").write_text(json.dumps(
+              dict(order=order,imports={u:needs[u] for u in order},provider_run=49889172888,
+                   modpost_verified=False,flashable=False),sort_keys=True,indent=2)+"\n")
           duplicates=data["duplicate_object_definitions"]
           assert set(duplicates)=={"init_module","cleanup_module"},duplicates
           assert not data["transitive_missing"] and not data["global_but_not_exported"]
