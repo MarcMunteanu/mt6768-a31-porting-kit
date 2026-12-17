@@ -5,6 +5,8 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_a315f_placement.py
+      - tools/test_a31_66_a315f_placement.py
       - tools/a31_66_a315f_reserved.py
       - tools/a31_66_first_stage_name.py
       - tools/a31_66_bootdevice_name.py
@@ -690,6 +692,9 @@ jobs:
           python3 tools/a31_66_a315f_detect.py
           python3 tools/a31_66_storage_supplies.py > reports/a31-storage-supplies.txt
           python3 tools/a31_66_check_msdc_routes.py > reports/a31-msdc-routes.jsonl
+          python3 tools/test_a31_66_a315f_placement.py
+          python3 tools/a31_66_a315f_placement.py configure "$kernel"
+          git -C "$kernel" diff -- arch/arm64/kernel/head.S > reports/a315f-placement.patch
           python3 tools/a31_66_bootdevice_name.py "$kernel/drivers/of/platform.c"
           git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
           bash tools/a31_66_native_storage.sh configure
@@ -719,6 +724,7 @@ jobs:
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
+          python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           for sym in mtk_sysirq_domain_alloc mtk_sysirq_domain_translate mtk_sysirq_set_type mtk_sysirq_of_init; do
             grep -w "$sym" "$kernel/System.map"
@@ -933,6 +939,7 @@ jobs:
           cp reports/a31-early-log-memory.dtbo "$bundle/dt/"
           cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"
           cp reports/mt6768-a315f-boot-composed.dtb "$bundle/dt/"
+          cp reports/a315f-placement.{json,patch} "$bundle/"
           cp reports/mt6768-a315f-reserved.dtb "$bundle/dt/"
           cp reports/mt6768-a315f-first-stage.dtb "$bundle/dt/"
           # Preserve the exact MFD/MUIC set already linked and load-order tested.
@@ -977,6 +984,7 @@ jobs:
           A31 Linux 6.6 integration bundle — NOT FLASHABLE
 
           mt6768-a315f-boot-composed.dtb is an A315F-only GPIO18 candidate.
+          Image uses the A315F 0x80000 ARM64 offset. A315G placement unverified.
           mt6768-a315f-first-stage.dtb additionally opts into eMMC bootdevice naming.
           The shared DT retains legacy GPIO9. Neither is hardware validated.
 
