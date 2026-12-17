@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A31 preflight #138](AI_COORDINATION/guides/Guide_0022.md) passed with 11 modules and offline modules.load in one integration bundle. NOT FLASHABLE.
+[A31 preflight #140](AI_COORDINATION/guides/Guide_0023.md) linked native MT6768 clocks, PWRAP, PINCTRL/EINT and MMC into the cumulative Image with 11 staged modules. Offline only. NOT FLASHABLE.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
