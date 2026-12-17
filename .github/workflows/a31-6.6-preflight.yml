@@ -867,55 +867,19 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/a31-mt6768-clock-elf.txt
           llvm-nm --undefined-only "$clock/clk-mt6768.o" > reports/a31-mt6768-clock-unresolved.txt
 
-      - name: Link MT6768 clock provider module against final kernel symbols
-        timeout-minutes: 10
+      - name: Require a single built-in MT6768 clock provider
         run: |
-          set -o pipefail
+          set -euo pipefail
           kernel="$GITHUB_WORKSPACE/source-bundle/kernel-6.6"
-          modules="$GITHUB_WORKSPACE/source-bundle/kernel-modules-6.6"
-          clock="$modules/drivers/clk/mediatek"
-          test -s "$kernel/Module.symvers"
-          test -s "$clock/clk-mt6768.o"
-          # The pinned source has GPL metadata and a tristate Kconfig, but
-          # its downstream Kbuild uses srctree/src wildcard guards. Do not
-          # reuse the standalone object or assume it was compiled as a module.
-          # Stage a fresh external Kbuild probe; leave the donor unchanged.
-          stage="$RUNNER_TEMP/a31-clock-module-probe"
-          mkdir "$stage"
-          cp "$clock/clk-mt6768.c" "$stage/"
-          printf '%s\n' 'obj-m := clk-mt6768.o' > "$stage/Makefile"
-          python3 - "$stage/clk-mt6768.c" <<'PY'
-          from pathlib import Path
-          import sys
+          grep -qx CONFIG_COMMON_CLK_A31_MT6768=y "$kernel/.config"
+          for sym in pll_if_on aud_intbus_mux_sel; do
+            awk -v sym="$sym" '$2==sym {n++; if ($3!="vmlinux") exit 1} END {if(n!=1) exit 1}' "$kernel/Module.symvers"
+          done
+          for compat in mediatek,topckgen mediatek,infracfg_ao; do
+            grep -Fx "$compat" "$RUNNER_TEMP/a31-vmlinux-strings.txt"
+          done
+          llvm-readelf -h "$kernel/drivers/clk/mediatek/a31-native/clk-mt6768.o" | grep -E 'Machine:.*AArch64'
 
-          p = Path(sys.argv[1])
-          source = p.read_text()
-          assert source.count('MODULE_LICENSE("GPL");') == 1
-          assert source.count("static const struct of_device_id of_match_clk_mt6768[]") == 1
-          assert "MODULE_DEVICE_TABLE" not in source
-          anchor = "};\n\nstatic int clk_mt6768_probe("
-          assert source.count(anchor) == 1
-          p.write_text(source.replace(anchor, "};\nMODULE_DEVICE_TABLE(of, of_match_clk_mt6768);\n\nstatic int clk_mt6768_probe(", 1))
-          PY
-          diff -u "$clock/clk-mt6768.c" "$stage/clk-mt6768.c" > reports/a31-mt6768-clock-probe.patch || test "$?" -eq 1
-          # Full modpost is mandatory; never suppress missing symbols.
-          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$stage" \
-            KCFLAGS="-I$clock -I$modules/include" modules \
-            2>&1 | tee reports/a31-mt6768-clock-link.log
-          module="$stage/clk-mt6768.ko"
-          test -s "$module"
-          llvm-readelf -h "$module" | tee reports/a31-mt6768-clock-module-elf.txt
-          grep -Eq 'Machine:.*AArch64' reports/a31-mt6768-clock-module-elf.txt
-          release="$(cat "$kernel/include/config/kernel.release")"
-          vermagic="$(modinfo -F vermagic "$module")"
-          test "${vermagic%% *}" = "$release"
-          test -n "$(modinfo -F license "$module")"
-          modinfo "$module" | tee reports/a31-mt6768-clock-modinfo.txt
-          modinfo -F alias "$module" | tee reports/a31-mt6768-clock-aliases.txt
-          grep -Fq 'Cmediatek,topckgen' reports/a31-mt6768-clock-aliases.txt
-          grep -Fq 'Cmediatek,infracfg_ao' reports/a31-mt6768-clock-aliases.txt
-          cp "$module" reports/clk-mt6768.ko
-          sha256sum reports/clk-mt6768.ko > reports/a31-mt6768-clock-module.sha256
 
       - name: Assemble release-consistent A31 integration bundle
         run: |
@@ -924,7 +888,7 @@ jobs:
           release="$(cat "$kernel/include/config/kernel.release")"
           rm -rf "$bundle"
           mkdir -p "$bundle/modules" "$bundle/dt" "$bundle/probes"
-          cp reports/clk-mt6768.ko "$bundle/probes/"
+          cp reports/native-storage/clock-linked-compatibles.json "$bundle/probes/"
           test ! -e "$bundle/modules/clk-mt6768.ko"
 
           test -s reports/a31-gki-arm64-Image
@@ -975,7 +939,7 @@ jobs:
           python3 tools/a31_66_module_order.py "$root" "$release" > "$bundle/modules.load"
           cp "$stage/modules.dep" "$bundle/staging-modules.dep"
           : > "$bundle/module-vermagic.txt"
-          for module in "$bundle"/modules/*.ko "$bundle"/probes/*.ko; do
+          for module in "$bundle"/modules/*.ko; do
             vermagic="$(modinfo -F vermagic "$module")"
             module_release="${vermagic%% *}"
             printf '%s %s\n' "${module##*/}" "$vermagic" >> "$bundle/module-vermagic.txt"
@@ -988,8 +952,8 @@ jobs:
 
           This archive proves that the GKI-configured Image, symbol data,
           composed A31 DT artifacts and staged Samsung and CMDQ modules were produced
-          and validated together. The clock module in probes/ is a link-test
-          artifact only, not a configured boot-time module.
+          and validated together. The MT6768 clock driver is built into Image.
+          probes/ contains its compatible-string audit.
           It is not a boot.img, has not been signed,
           has not passed physical-device boot testing, and must not be flashed.
           EOF
