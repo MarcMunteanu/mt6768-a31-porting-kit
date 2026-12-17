@@ -5,6 +5,7 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_native_storage.sh
       - tools/a31_66_module_order.py
       - tools/test_a31_66_module_order.py
       - tools/a31_66_cmdq_providers.sh
@@ -677,7 +678,7 @@ jobs:
             -e PM_SLEEP -e PM_WAKELOCKS
           python3 tools/test_a31_66_module_order.py
           bash tools/a31_66_cmdq_providers.sh configure
-          make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
+          bash tools/a31_66_native_storage.sh configure
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
             --out reports/a31-6.6-built-ebpf.json
@@ -698,6 +699,7 @@ jobs:
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
+          bash tools/a31_66_native_storage.sh verify
           image="$kernel/arch/arm64/boot/Image"
           test -s "$image"
           test "$(od -An -tx1 -j 56 -N 4 "$image" | tr -d ' \n')" = 41524d64
