@@ -347,7 +347,18 @@ jobs:
             "$donor/drivers/memory/mtk-smi.o" \
             "$donor/drivers/misc/mediatek/smi/mtk-smi-dbg.o" \
             "$cmdq/mtk-cmdq-drv-ext.o" > evidence/modules.order
-          while IFS= read -r obj; do test -s "$obj"; done < evidence/modules.order
+          # Single-object builds do not request Kbuild's module member lists.
+          while IFS= read -r obj; do
+            test -s "$obj"
+            dir="$(dirname "$obj")"
+            mod="${obj%.o}.mod"
+            make -C "$kernel" -f scripts/Makefile.build srctree=. objtree=. \
+              ARCH=arm64 SRCARCH=arm64 KBUILD_EXTMOD="$dir" obj="$dir" \
+              DEVICE_MODULES_PATH="$donor" KBUILD_MODULES=1 need-modorder=1 "$mod"
+            test -s "$mod"
+            cp "$mod" evidence/
+          done < evidence/modules.order
+          test "$(wc -l < "$cmdq/mtk-cmdq-drv-ext.mod")" -eq 3
           "$kernel/scripts/mod/modpost" -m -i baseline/Module.symvers \
             -o evidence/Module.symvers -T evidence/modules.order 2>&1 | tee evidence/modpost.log
           test -s evidence/Module.symvers
