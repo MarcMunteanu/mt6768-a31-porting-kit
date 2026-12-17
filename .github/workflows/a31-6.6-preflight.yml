@@ -5,6 +5,7 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_cmdq_providers.sh
       - tools/a31_66_inventory.py
       - tools/a31_66_ebpf_contract.py
       - tools/a31_66_source_bundle.py
@@ -672,6 +673,7 @@ jobs:
           # are an integration-test setting, not a final A31 GKI ABI claim.
           "$kernel/scripts/config" --file "$kernel/.config" \
             -e PM_SLEEP -e PM_WAKELOCKS
+          bash tools/a31_66_cmdq_providers.sh configure
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
@@ -709,6 +711,15 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/a31-s2mu106-module-header.txt
           cp "$driver/mod-s2mu106-core.ko" reports/
           cp "$kernel/.config" reports/a31-s2mu106-test-kernel.config
+
+      - name: Link CMDQ providers against this A31 Image
+        run: bash tools/a31_66_cmdq_providers.sh link
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: a31-cmdq-cumulative-NOT-FLASHABLE
+          path: evidence/
+          if-no-files-found: warn
 
       - name: Link MUIC core and notifier with full kernel symbol validation
         run: |
