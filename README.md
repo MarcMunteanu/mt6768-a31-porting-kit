@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A31 CMDQ matched build](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0020.md) linked six ARM64 modules and checked 376 import CRCs. Cumulative preflight integration pending. NOT FLASHABLE.
+[A31 preflight #137](AI_COORDINATION/guides/Guide_0021.md) passed with six CMDQ provider modules linked against the cumulative Image. Separate evidence archive only. NOT FLASHABLE.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
