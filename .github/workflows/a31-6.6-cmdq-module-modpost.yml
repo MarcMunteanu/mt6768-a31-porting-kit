@@ -359,9 +359,12 @@ jobs:
             cp "$mod" evidence/
           done < evidence/modules.order
           test "$(wc -l < "$cmdq/mtk-cmdq-drv-ext.mod")" -eq 3
-          "$kernel/scripts/mod/modpost" -m -i baseline/Module.symvers \
+          "$kernel/scripts/mod/modpost" -M -e -m -i baseline/Module.symvers \
             -o evidence/Module.symvers -T evidence/modules.order 2>&1 | tee evidence/modpost.log
           test -s evidence/Module.symvers
+          for symbol in smi_lock mt_irq_dump_status mmprofile_log_ex mtk_iommu_register_fault_callback mtk_smi_dbg_hang_detect; do
+            awk -v sym="$symbol" '$2 == sym { n++ } END { exit n != 1 }' evidence/Module.symvers
+          done
           python3 - <<'PY'
           import json
           from pathlib import Path
