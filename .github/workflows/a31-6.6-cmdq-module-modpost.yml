@@ -11,7 +11,7 @@ permissions:
 jobs:
   compile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -35,7 +35,7 @@ jobs:
       - name: Install LLVM dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves
+          sudo apt-get install -y clang llvm lld flex bison libelf-dev libssl-dev dwarves kmod
       - name: Compile native CMDQ MMP SMI and DRM external providers
         run: |
           set -euo pipefail
@@ -377,8 +377,62 @@ jobs:
               "modpost_diagnostic_passed":True,"ko_link_verified":False,"flashable":False
           },indent=2)+"\n")
           PY
-          (cd evidence && sha256sum * > SHA256SUMS)
           test "$failures" -eq 0
+          grep -qx CONFIG_MODVERSIONS=y evidence/gki.config
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j"$(nproc)" Image modules 2>&1 | tee evidence/kernel.log
+          cmp evidence/gki.config "$kernel/.config"
+          test -s "$kernel/arch/arm64/boot/Image"
+          sha256sum "$kernel/arch/arm64/boot/Image" > evidence/Image.sha256
+          cp "$kernel/Module.symvers" evidence/kernel.symvers
+          cp "$kernel/include/config/kernel.release" evidence/kernel.release
+          "$kernel/scripts/mod/modpost" -M -e -m -i evidence/kernel.symvers \
+            -o evidence/matched.symvers -T evidence/modules.order 2>&1 | tee evidence/matched.log
+          while IFS= read -r obj; do
+            name="$(basename "${obj%.o}")"
+            awk -v self="${obj%.o}" '$3 != self' evidence/matched.symvers > "$PWD/peers.symvers"
+            make -C "$kernel" ARCH=arm64 LLVM=1 M="$(dirname "$obj")" DEVICE_MODULES_PATH="$donor" \
+              KCFLAGS="-I$donor/include -I$aee_include" KBUILD_EXTRA_SYMBOLS="$PWD/peers.symvers" \
+              -j2 "$name.ko" 2>&1 | tee "evidence/$name.link.log"
+            cp "${obj%.o}.ko" evidence/
+            modprobe --show-modversions "evidence/$name.ko" > "evidence/$name.versions"
+            modinfo -F vermagic "evidence/$name.ko" > "evidence/$name.vermagic"
+            modinfo -F depends "evidence/$name.ko" > "evidence/$name.depends"
+          done < evidence/modules.order
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("evidence")
+          release=(root/"kernel.release").read_text().strip()
+          symbols={}
+          for table in ("kernel.symvers","matched.symvers"):
+              for line in (root/table).read_text().splitlines():
+                  crc,sym,owner,*_=line.split()
+                  assert sym not in symbols,sym
+                  symbols[sym]=(int(crc,16),Path(owner).name.replace("-","_"))
+          mods=(root/"modules.order").read_text().splitlines()
+          assert len(set(mods))==len(mods)==6
+          report={}
+          for obj in mods:
+              name=Path(obj).stem
+              assert (root/(name+".ko")).stat().st_size>0
+              assert (root/(name+".vermagic")).read_text().split()[0]==release
+              deps=set()
+              seen=set()
+              for row in (root/(name+".versions")).read_text().splitlines():
+                  crc,sym=row.split()
+                  expected,owner=symbols[sym]
+                  assert int(crc,16)==expected,(name,sym,crc,expected)
+                  seen.add(sym)
+                  if owner!="vmlinux":
+                      deps.add(owner)
+              assert "module_layout" in seen,name
+              actual=set(filter(None,(root/(name+".depends")).read_text().strip().replace("-","_").split(",")))
+              assert deps==actual,(name,deps,actual)
+              report[name]=dict(import_crcs=len(seen),depends=sorted(deps))
+          assert len(report)==6
+          (root/"matched-link.json").write_text(json.dumps(dict(release=release,modules=report,flashable=False),indent=2)+"\n")
+          PY
+          (cd evidence && sha256sum * > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
