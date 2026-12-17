@@ -5,6 +5,9 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_first_stage_name.py
+      - tools/a31_66_bootdevice_name.py
+      - sources/a31-6.6-first-stage-ramdisk-evidence.json
       - tools/a31_66_a315f_detect.py
       - reports/a31-6.6-board-storage-v2-local.json
       - tools/a31_66_storage_supplies.py
@@ -686,6 +689,8 @@ jobs:
           python3 tools/a31_66_a315f_detect.py
           python3 tools/a31_66_storage_supplies.py > reports/a31-storage-supplies.txt
           python3 tools/a31_66_check_msdc_routes.py > reports/a31-msdc-routes.jsonl
+          python3 tools/a31_66_bootdevice_name.py "$kernel/drivers/of/platform.c"
+          git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
           bash tools/a31_66_native_storage.sh configure
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
@@ -703,6 +708,11 @@ jobs:
           cat reports/a31-6.6-built-storage-config.json >> "$GITHUB_STEP_SUMMARY"
           grep -qx 'CONFIG_PM_WAKELOCKS=y' "$kernel/.config"
           cp "$kernel/.config" reports/a31-gki-integration.config
+          first=reports/mt6768-a315f-first-stage.dtb
+          cp reports/mt6768-a315f-boot-composed.dtb "$first"
+          fdtput -t s "$first" / compatible samsung,a31 mediatek,MT6768
+          fdtput "$first" /mmc@11230000 samsung,a31-stock-bootdevice-name
+          python3 tools/a31_66_first_stage_name.py
 
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
@@ -921,6 +931,7 @@ jobs:
           cp reports/a31-early-log-memory.dtbo "$bundle/dt/"
           cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"
           cp reports/mt6768-a315f-boot-composed.dtb "$bundle/dt/"
+          cp reports/mt6768-a315f-first-stage.dtb "$bundle/dt/"
           # Preserve the exact MFD/MUIC set already linked and load-order tested.
           # The earlier standalone core probe has different IRQ compile flags.
           cp reports/s2mu106-muic-paired/*.ko "$bundle/modules/"
@@ -963,6 +974,7 @@ jobs:
           A31 Linux 6.6 integration bundle — NOT FLASHABLE
 
           mt6768-a315f-boot-composed.dtb is an A315F-only GPIO18 candidate.
+          mt6768-a315f-first-stage.dtb additionally opts into eMMC bootdevice naming.
           The shared DT retains legacy GPIO9. Neither is hardware validated.
 
           This archive proves that the GKI-configured Image, symbol data,
