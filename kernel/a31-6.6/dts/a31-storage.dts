@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * A31 board-specific removable-SD card-detect wiring.
+ * A31 board-specific MSDC SYSIRQ and removable-SD card-detect wiring.
  * The pinned MT6768 base already supplies the eMMC and SD host nodes.
  */
 
@@ -14,7 +14,16 @@
 		target-path = "/mmc@11240000";
 
 		__overlay__ {
+			interrupt-parent = <&sysirq>;
+			interrupts = <0 101 8>;
 			cd-gpios = <&pio 9 GPIO_ACTIVE_HIGH>;
+		};
+	};
+	fragment@1 {
+		target-path = "/mmc@11230000";
+		__overlay__ {
+			interrupt-parent = <&sysirq>;
+			interrupts = <0 100 8>;
 		};
 	};
 };

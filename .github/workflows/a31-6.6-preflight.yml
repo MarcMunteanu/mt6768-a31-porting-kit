@@ -5,6 +5,8 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_check_msdc_routes.py
+      - sources/a31-6.6-current-msdc-irq-evidence.json
       - tools/a31_66_native_storage.sh
       - tools/a31_66_module_order.py
       - tools/test_a31_66_module_order.py
@@ -678,6 +680,7 @@ jobs:
             -e PM_SLEEP -e PM_WAKELOCKS
           python3 tools/test_a31_66_module_order.py
           bash tools/a31_66_cmdq_providers.sh configure
+          python3 tools/a31_66_check_msdc_routes.py > reports/a31-msdc-routes.jsonl
           bash tools/a31_66_native_storage.sh configure
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
@@ -700,6 +703,9 @@ jobs:
           # supply the Module.symvers needed by the external Samsung module.
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
           bash tools/a31_66_native_storage.sh verify
+          for sym in mtk_sysirq_domain_alloc mtk_sysirq_domain_translate mtk_sysirq_set_type mtk_sysirq_of_init; do
+            grep -w "$sym" "$kernel/System.map"
+          done
           image="$kernel/arch/arm64/boot/Image"
           test -s "$image"
           test "$(od -An -tx1 -j 56 -N 4 "$image" | tr -d ' \n')" = 41524d64
