@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A315F #145](AI_COORDINATION/guides/Guide_0028.md) restored the stock modem dump reservation. Private boot-v2 round trip passed. ARM64 placement unresolved. DO NOT FLASH.
+[A315F #146](AI_COORDINATION/guides/Guide_0029.md) passed ARM64 header alignment and private Boot V2 round trip. Physical placement, AVB and Android compatibility unverified. DO NOT FLASH.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
