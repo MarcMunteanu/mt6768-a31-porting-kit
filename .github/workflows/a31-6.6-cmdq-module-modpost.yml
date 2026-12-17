@@ -352,7 +352,7 @@ jobs:
             test -s "$obj"
             dir="$(dirname "$obj")"
             mod="${obj%.o}.mod"
-            make -C "$kernel" -f scripts/Makefile.build srctree=. objtree=. \
+            make -C "$kernel" -f scripts/Makefile.build srctree=. objtree=. AWK=awk CONFIG_SHELL=/bin/bash \
               ARCH=arm64 SRCARCH=arm64 KBUILD_EXTMOD="$dir" obj="$dir" \
               DEVICE_MODULES_PATH="$donor" KBUILD_MODULES=1 need-modorder=1 "$mod"
             test -s "$mod"
