@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A31 preflight #144](AI_COORDINATION/guides/Guide_0027.md) built the A315F first-stage DTB and opt-in eMMC naming code. Offline only. NOT FLASHABLE.
+[A315F #145](AI_COORDINATION/guides/Guide_0028.md) restored the stock modem dump reservation. Private boot-v2 round trip passed. ARM64 placement unresolved. DO NOT FLASH.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
