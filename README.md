@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A31 preflight #141](AI_COORDINATION/guides/Guide_0024.md) verified stock-backed eMMC and SD SYSIRQ routes in both composed DTBs. Offline only. NOT FLASHABLE.
+[A31 preflight #142](AI_COORDINATION/guides/Guide_0025.md) verified SD VMCH selection and six storage pin state references. Card detect unresolved. NOT FLASHABLE.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
