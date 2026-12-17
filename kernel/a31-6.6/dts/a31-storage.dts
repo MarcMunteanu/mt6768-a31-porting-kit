@@ -16,6 +16,8 @@
 		__overlay__ {
 			interrupt-parent = <&sysirq>;
 			interrupts = <0 101 8>;
+			/* A315F working DT, reports/a31-6.6-board-storage-v2-local.json */
+			vmmc-supply = <&mt_pmic_vmch_ldo_reg>;
 			cd-gpios = <&pio 9 GPIO_ACTIVE_HIGH>;
 		};
 	};

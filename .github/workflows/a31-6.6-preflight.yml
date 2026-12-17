@@ -5,6 +5,7 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_storage_supplies.py
       - tools/a31_66_check_msdc_routes.py
       - sources/a31-6.6-current-msdc-irq-evidence.json
       - tools/a31_66_native_storage.sh
@@ -680,6 +681,7 @@ jobs:
             -e PM_SLEEP -e PM_WAKELOCKS
           python3 tools/test_a31_66_module_order.py
           bash tools/a31_66_cmdq_providers.sh configure
+          python3 tools/a31_66_storage_supplies.py > reports/a31-storage-supplies.txt
           python3 tools/a31_66_check_msdc_routes.py > reports/a31-msdc-routes.jsonl
           bash tools/a31_66_native_storage.sh configure
           python3 tools/a31_66_ebpf_contract.py \
