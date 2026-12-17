@@ -5,6 +5,8 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_module_order.py
+      - tools/test_a31_66_module_order.py
       - tools/a31_66_cmdq_providers.sh
       - tools/a31_66_inventory.py
       - tools/a31_66_ebpf_contract.py
@@ -673,6 +675,7 @@ jobs:
           # are an integration-test setting, not a final A31 GKI ABI claim.
           "$kernel/scripts/config" --file "$kernel/.config" \
             -e PM_SLEEP -e PM_WAKELOCKS
+          python3 tools/test_a31_66_module_order.py
           bash tools/a31_66_cmdq_providers.sh configure
           make -C "$kernel" ARCH=arm64 LLVM=1 olddefconfig
           python3 tools/a31_66_ebpf_contract.py \
@@ -957,6 +960,18 @@ jobs:
           test "$(fdtget -t s "$bundle/dt/mt6768-a31-boot-composed.dtb" \
             /reserved-memory/ramoops@4d010000 compatible)" = ramoops
 
+          cp evidence/*.ko "$bundle/modules/"
+          cmp evidence/kernel.symvers "$bundle/Module.symvers"
+          cmp evidence/gki.config "$bundle/.config"
+          root="$(mktemp -d)"
+          stage="$root/lib/modules/$release"
+          mkdir -p "$stage/extra"
+          cp "$kernel"/modules.builtin{,.modinfo} "$stage/"
+          cp "$bundle"/modules/*.ko "$stage/extra/"
+          (cd "$stage" && printf '%s\n' extra/*.ko > modules.order)
+          depmod -b "$root" "$release"
+          python3 tools/a31_66_module_order.py "$root" "$release" > "$bundle/modules.load"
+          cp "$stage/modules.dep" "$bundle/staging-modules.dep"
           : > "$bundle/module-vermagic.txt"
           for module in "$bundle"/modules/*.ko "$bundle"/probes/*.ko; do
             vermagic="$(modinfo -F vermagic "$module")"
@@ -970,7 +985,7 @@ jobs:
           A31 Linux 6.6 integration bundle — NOT FLASHABLE
 
           This archive proves that the GKI-configured Image, symbol data,
-          composed A31 DT artifacts and staged Samsung modules were produced
+          composed A31 DT artifacts and staged Samsung and CMDQ modules were produced
           and validated together. The clock module in probes/ is a link-test
           artifact only, not a configured boot-time module.
           It is not a boot.img, has not been signed,
