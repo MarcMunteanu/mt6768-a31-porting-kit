@@ -1,9 +1,27 @@
 import unittest
+from a31_66_dynamic_reservation import joint_witness
 from a31_66_a315f_placement import configure, verify, dynamic_layout
 import struct
 
 
 class Placement(unittest.TestCase):
+    def test_joint_contention(self):
+        requests = {k: dict(size=8, alignment=8, free_intervals=[(0, 12)])
+                    for k in ("a", "b")}
+        self.assertIsNone(joint_witness(requests))
+        requests["a"]["free_intervals"].append((16, 24))
+        self.assertEqual(joint_witness(requests), {"b": (0, 8), "a": (16, 24)})
+
+    def test_joint_padding_and_exclusions(self):
+        nodes = {k: {"size": struct.pack(">Q", 5), "alignment": struct.pack(">Q", 8),
+                     "alloc-ranges": struct.pack(">QQ", 0, 32)} for k in ("a", "b")}
+        def requests(end):
+            return dynamic_layout(nodes, [(0, end)], [("ramoops", 8, 8)],
+                                  list(nodes), [("Image", 0, 8)])["requests"]
+        self.assertIsNone(joint_witness(requests(28)))
+        self.assertEqual(joint_witness(requests(29)), {"a": (16, 21), "b": (24, 29)})
+        self.assertRaises(ValueError, joint_witness, dict.fromkeys(range(8)))
+
     def test_dynamic_geometry(self):
         props = {"size": struct.pack(">Q", 4096), "alignment": struct.pack(">Q", 4096),
                  "alloc-ranges": struct.pack(">QQ", 0xc0000000, 0x400000000)}

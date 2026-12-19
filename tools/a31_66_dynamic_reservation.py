@@ -26,3 +26,33 @@ def feasible_ranges(size, alignment, banks, fixed, alloc_ranges=None):
                 if start + size <= h:
                     result.add((start, h))
     return sorted(result)
+
+
+def joint_witness(requests):
+    """Place up to seven requests in precomputed aligned free intervals.
+
+    Try each address order. For a given order the earliest legal placement
+    leaves at least as much space for every later request as any other choice.
+    This proves geometric feasibility only, without predicting memblock order.
+    """
+    if len(requests) > 7:
+        raise ValueError("unreviewed allocation inventory")
+
+    def place(remaining, cursor):
+        if not remaining:
+            return {}
+        for path in remaining:
+            request = requests[path]
+            size, quantum = request["size"], request["alignment"]
+            for lo, hi in sorted(request["free_intervals"]):
+                start = (max(lo, cursor) + quantum - 1) & -quantum
+                end = start + size
+                if end > hi:
+                    continue
+                tail = place([p for p in remaining if p != path], end)
+                if tail is not None:
+                    return {path: (start, end), **tail}
+                break
+        return None
+
+    return place(sorted(requests), 0)

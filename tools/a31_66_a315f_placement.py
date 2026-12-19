@@ -3,7 +3,7 @@ import json
 import re
 import sys
 import struct
-from a31_66_dynamic_reservation import feasible_ranges
+from a31_66_dynamic_reservation import feasible_ranges, joint_witness
 from pathlib import Path
 from a31_66_boot_memory_gate import arm64_header, aligned, memory, parse, overlap, sha
 
@@ -71,6 +71,33 @@ def verify(image, dt, config):
             "reservation inventory")
     require(set(layout["no_fit"]) <= {"/reserved-memory/ion-carveout-heap"},
             "new dynamic reservation failure: " + str(layout["no_fit"]))
+    # Do not let a different ION constraint inherit the known stock warning.
+    ion = "/reserved-memory/ion-carveout-heap"
+    req = layout["requests"][ion]
+    require((req["size"], req["alignment"], req["allowed"]) ==
+            (0x9000, 0x1000, [(0xc0000000, 0x4c0000000)]) and
+            nodes[ion].get("compatible") == b"mediatek,ion-carveout-heap\0" and
+            nodes[ion].get("no-map") == b"", "unreviewed ION geometry")
+    # Under the pinned 4 KiB build, model an additional 16 MiB default
+    # CMA pool with conservative 16 MiB alignment. Firmware may override it.
+    for key in ("DMA_CMA=y", "CMA_SIZE_SEL_MBYTES=y", "CMA_SIZE_MBYTES=16"):
+        require("CONFIG_" + key in config.splitlines(), "review default CMA: " + key)
+    require(not any("linux,cma-default" in v for v in nodes.values()), "DT CMA override")
+    require(any(p == "/reserved-memory/ramoops@4d010000" and
+                (a, n) == (0x4d010000, 0xe0000) for p, a, n in fixed),
+            "ramoops exclusion missing")
+    occupied = [(a, a+n) for _, a, n in fixed + layout["exclusions"]]
+    pool = 16 << 20
+    candidates = {p: v for p, v in layout["requests"].items() if v["independent_fit"]}
+    candidates["default_cma_model"] = dict(size=pool, alignment=pool,
+        free_intervals=feasible_ranges(pool, pool, layout["banks"], occupied))
+    witness = joint_witness(candidates)
+    require(witness is not None, "dynamic requests compete for the same space")
+    layout["joint_model"] = dict(half_open_intervals=witness,
+                                 excluded_requests=layout["no_fit"],
+                                 default_cma_alignment=pool,
+                                 all_dt_requests_fit=not layout["no_fit"],
+                                 firmware_map_verified=False)
     if layout["no_fit"]:
         print("::warning::A315F physical test blocked by DT RAM map: " + str(layout["no_fit"]))
     return dict(dynamic_layout=layout, image_sha256=sha(image), dt_sha256=sha(dt), text_offset=hex(offset),
