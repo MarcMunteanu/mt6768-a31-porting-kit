@@ -18,6 +18,7 @@ on:
       - sources/a31-6.6-current-msdc-irq-evidence.json
       - tools/a31_66_native_storage.sh
       - tools/a31_66_vcore.py
+      - tools/a31_66_vcore_lifetime.py
       - tools/a31_66_vcore.sh
       - tools/a31_66_module_order.py
       - tools/test_a31_66_module_order.py
@@ -729,7 +730,7 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
-          for sym in mtk_dvfsrc_send_request mtk_dvfsrc_query_info mtk_dvfsrc_probe dvfsrc_vcore_regulator_probe mtk_dvfsrc_start_probe; do
+          for sym in mtk_dvfsrc_send_request mtk_dvfsrc_query_info mtk_dvfsrc_probe dvfsrc_vcore_regulator_probe mtk_dvfsrc_start_probe a31_start_remove mtk_dvfsrc_remove; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/a31-vcore/linked.txt
           done
           grep -aFq 'samsung,a315f-vcore-verified' "$kernel/arch/arm64/boot/Image"

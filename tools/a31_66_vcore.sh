@@ -11,6 +11,7 @@ cp "$d"/drivers/soc/mediatek/mtk-dvfsrc{,-start}.c "$stage/"
 cp "$d/drivers/regulator/mtk-dvfsrc-regulator.c" "$stage/"
 (cd "$stage" && sha256sum *.c) > "$out/inputs.sha256"
 python3 tools/a31_66_vcore.py "$stage/mtk-dvfsrc.c" "$out/opp.patch"
+python3 tools/a31_66_vcore_lifetime.py "$stage" "$out/lifetime.patch"
 cat > "$stage/Makefile" <<EOF
 obj-y := mtk-dvfsrc.o mtk-dvfsrc-start.o mtk-dvfsrc-regulator.o
 ccflags-y += -DCONFIG_MTK_DVFSRC=1 -I$d/drivers/soc/mediatek -I$d/include -I$k/drivers/regulator
@@ -42,6 +43,6 @@ if grep -w register_scpsys_notifier "$out/undefined.txt"; then
   exit 1
 fi
 grep -Fx samsung,a315f-vcore-verified "$out/strings.txt"
-for name in platform_get_irq devm_request_threaded_irq enable_irq; do
+for name in platform_get_irq devm_request_threaded_irq enable_irq disable_irq unregister_die_notifier atomic_notifier_chain_unregister; do
   grep -E " U $name$" "$out/undefined.txt"
 done
