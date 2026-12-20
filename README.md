@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A315F #147](AI_COORDINATION/guides/Guide_0030.md) passed cumulative CI. Five of six dynamic reservations fit independently. ION is outside declared RAM on both stock and candidate DTs. Physical testing blocked. DO NOT FLASH.
+[A315F #148](AI_COORDINATION/guides/Guide_0031.md) passed cumulative CI. Five DT requests and the configured CMA pool fit together in a static model. ION and firmware placement remain unresolved. DO NOT FLASH.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
