@@ -1,6 +1,6 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
-[A315F #154](AI_COORDINATION/guides/Guide_0035.md) links the MT6768 DVFSRC core, regulator and startup driver. Board activation remains off pending firmware review. No hardware results. DO NOT FLASH.
+[A315F #155](AI_COORDINATION/guides/Guide_0036.md) passed cumulative CI. Missing DVFSRC IRQ is handled without a request. Explicit interrupt failures stop probe before firmware calls. Activation remains off. DO NOT FLASH.
 
 [A31 CMDQ ownership](https://github.com/Mouhamad10/mt6768-a31-porting-kit/blob/a31-6.6-bringup/AI_COORDINATION/guides/Guide_0018.md) — Native IOMMU debug requires MTK_IOMMU_MISC. MODPOST and device testing remain pending.
 
