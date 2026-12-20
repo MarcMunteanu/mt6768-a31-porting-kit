@@ -17,6 +17,8 @@ on:
       - tools/a31_66_check_msdc_routes.py
       - sources/a31-6.6-current-msdc-irq-evidence.json
       - tools/a31_66_native_storage.sh
+      - tools/a31_66_vcore.py
+      - tools/a31_66_vcore.sh
       - tools/a31_66_module_order.py
       - tools/test_a31_66_module_order.py
       - tools/a31_66_cmdq_providers.sh
@@ -720,6 +722,7 @@ jobs:
           fdtput "$first" /mmc@11230000 samsung,a31-stock-bootdevice-name
           python3 tools/a31_66_first_stage_name.py
           python3 tools/a31_66_a315f_reserved.py
+          bash tools/a31_66_vcore.sh
 
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
@@ -917,6 +920,7 @@ jobs:
           release="$(cat "$kernel/include/config/kernel.release")"
           rm -rf "$bundle"
           mkdir -p "$bundle/modules" "$bundle/dt" "$bundle/probes"
+          cp -r reports/a31-vcore "$bundle/probes/"
           cp reports/native-storage/clock-linked-compatibles.json "$bundle/probes/"
           test ! -e "$bundle/modules/clk-mt6768.ko"
 
@@ -993,6 +997,8 @@ jobs:
           composed A31 DT artifacts and staged Samsung and CMDQ modules were produced
           and validated together. The MT6768 clock driver is built into Image.
           probes/ contains its compatible-string audit.
+          probes/a31-vcore/providers.o is a relocatable build probe only.
+          DVFSRC is not enabled in Image. Do not load this object.
           modules/ stages flat modules.dep, modules.alias, modules.softdep and
           modules.load beside the matched .ko files for offline vendor integration.
           staging-modules.dep is host depmod evidence only. No ramdisk or vendor

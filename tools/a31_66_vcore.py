@@ -1,0 +1,69 @@
+"""Prepare an isolated MT6768 DVFSRC build. No provider is registered."""
+import difflib
+import hashlib
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+GUARD = """static bool a31_valid_opp(const struct dvfsrc_soc_data *soc, unsigned long index)
+{
+	return soc->opps_desc && index < soc->num_opp_desc &&
+		soc->opps_desc[index].opps && soc->opps_desc[index].num_opp;
+}
+
+"""
+
+
+def prepare(data):
+    if hashlib.sha256(data).hexdigest() != "94eb1bedef4ae342b1d0c51c923818d2402284510756ad65e6fc500ec65d4259":
+        raise ValueError("unreviewed DVFSRC core")
+    source = data.decode()
+    probe = "static int mtk_dvfsrc_probe("
+    assign = "dvfsrc->dram_type = ares.a1;"
+    publish = "#ifdef DVFSRC_OPP_BW_QUERY\n\tdram_type = dvfsrc->dram_type;"
+    if source.count(probe) != 1 or source.count(assign) != 2 or source.count(publish) != 1:
+        raise ValueError("DVFSRC probe changed")
+    result = source.replace(probe, GUARD + probe)
+    # Check the full firmware result before narrowing it to int.
+    for tabs in (3, 2):
+        line = "\n" + "\t"*tabs + assign
+        guard = "\n" + "\t"*tabs + "if (!a31_valid_opp(dvfsrc->dvd, ares.a1))"
+        result = result.replace(line, guard + "\n" + "\t"*(tabs+1) + "return -EINVAL;" + line)
+    if result.count("!a31_valid_opp(") != 2:
+        raise ValueError("missing DRAM type guard")
+    # A failed or skipped firmware init must not publish an empty descriptor.
+    return result.replace(publish, "\tif (!dvfsrc->dvfsrc_enable)\n\t\treturn -ENODEV;\n\n" + publish)
+
+
+def test_guard():
+    src = """#include <stdbool.h>
+#include <limits.h>
+struct dvfsrc_opp_desc { const int *opps; unsigned num_opp; };
+struct dvfsrc_soc_data { const struct dvfsrc_opp_desc *opps_desc; unsigned num_opp_desc; };
+""" + GUARD + """
+int main(void) {
+    int opp = 1;
+    const struct dvfsrc_opp_desc desc[] = {{0}, {&opp,1}, {0}, {&opp,1}, {&opp,0}};
+    const struct dvfsrc_soc_data soc = {desc,5};
+    for (unsigned i=0; i<=5; ++i)
+        if (a31_valid_opp(&soc,i) != (i==1 || i==3)) return 1;
+    return a31_valid_opp(&soc, ULONG_MAX) || a31_valid_opp(&soc, 0x100000001UL);
+}
+"""
+    with tempfile.TemporaryDirectory() as tmp:
+        exe = Path(tmp)/"guard"
+        subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "-x", "c", "-", "-o", exe],
+                       input=src, text=True, check=True)
+        subprocess.run([exe], check=True)
+
+
+if __name__ == "__main__":
+    test_guard()
+    path, patch = map(Path, sys.argv[1:])
+    original = path.read_bytes()
+    result = prepare(original)
+    patch.write_text("".join(difflib.unified_diff(original.decode().splitlines(True),
+        result.splitlines(True), "a/drivers/soc/mediatek/mtk-dvfsrc.c",
+        "b/drivers/soc/mediatek/mtk-dvfsrc.c")))
+    path.write_text(result)
