@@ -1,0 +1,28 @@
+{
+  "reference_banks": [
+    [
+      1073741824,
+      5368709120
+    ]
+  ],
+  "additional_exclusions": 24,
+  "conflicts": [
+    "/reserved-memory/ramoops@4d010000 overlaps firmware",
+    "dt_table overlaps firmware"
+  ],
+  "no_fit": [],
+  "joint_witness": null,
+  "firmware_handoff_verified": false,
+  "flashable": false,
+  "candidate_only_fixed": [
+    "/reserved-memory/ramoops@4d010000"
+  ],
+  "candidate_dt_sha256": "659e3df6907820c0a41da63714ce9e6ce44ce6705db6f5a9f3b17d354bd22ff4",
+  "reference_dynamic_count": 7,
+  "provenance": "User-supplied running A31 FDT, reviewed offline. Device model independently unverified.",
+  "overlap_review": {
+    "pstore_geometry_matches": true,
+    "dt_table_fits_bootloader_dtb_slot": true,
+    "ownership_verified": false
+  }
+}
