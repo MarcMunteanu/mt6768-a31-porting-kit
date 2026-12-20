@@ -42,3 +42,6 @@ if grep -w register_scpsys_notifier "$out/undefined.txt"; then
   exit 1
 fi
 grep -Fx samsung,a315f-vcore-verified "$out/strings.txt"
+for name in platform_get_irq devm_request_threaded_irq enable_irq; do
+  grep -E " U $name$" "$out/undefined.txt"
+done
