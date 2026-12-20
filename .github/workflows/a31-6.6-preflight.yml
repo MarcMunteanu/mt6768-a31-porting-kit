@@ -18,6 +18,16 @@ on:
       - sources/a31-6.6-current-msdc-irq-evidence.json
       - tools/a31_66_native_storage.sh
       - tools/a31_66_vcore.py
+      - tools/test_a31_66_ion_vmap.py
+      - tools/a31_66_ion_vmap.py
+      - tools/test_a31_66_voltage_profile.py
+      - tools/a31_66_voltage_profile.py
+      - tools/test_a31_66_live_memory.py
+      - tools/a31_66_live_memory.py
+      - tools/test_a31_66_wmt_versions.py
+      - tools/a31_66_wmt_versions.py
+      - tools/a31_66_wmt_modules.sh
+      - tools/a31_66_boot_readiness.sh
       - tools/a31_66_vcore_lifetime.py
       - tools/a31_66_vcore.sh
       - tools/a31_66_module_order.py
@@ -85,7 +95,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Run inventory unit tests
-        run: python3 -m unittest discover -s tests -p 'test_a31_66_*.py' -v
+        run: |
+          python3 -m unittest discover -s tests -p 'test_a31_66_*.py' -v
+          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap -v)
 
       - name: Materialize pinned source references
         run: |
@@ -671,12 +683,19 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/a31-s2mu106-muic-header.txt
           llvm-nm --undefined-only "$muic/s2mu106-muic.o" > reports/a31-s2mu106-muic-unresolved.txt
 
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/a31-ccache
+          key: a31-clang-${{ runner.os }}-${{ hashFiles('sources/a31-6.6.lock.json') }}-${{ github.run_id }}
+          restore-keys: |
+            a31-clang-${{ runner.os }}-${{ hashFiles('sources/a31-6.6.lock.json') }}-
+
       - name: Build GKI eBPF Image and validate S2MU106 module symbols
         timeout-minutes: 90
         run: |
           kernel="$GITHUB_WORKSPACE/source-bundle/kernel-6.6"
           driver="$S2MU106_STAGE/drivers/misc/mediatek/ssdev_in_mtk/mfd/slsi/s2mu106"
-          sudo apt-get install --yes dwarves
+          sudo apt-get install --yes dwarves ccache
           # Replace the earlier object-probe defconfig with the actual Android GKI
           # baseline, then merge only the reviewed native eBPF/BTF requirements.
           cp "$kernel/.config" reports/a31-pre-gki-probe.config
@@ -702,6 +721,7 @@ jobs:
           git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
           bash tools/a31_66_native_storage.sh configure
+          bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
             --out reports/a31-6.6-built-ebpf.json
@@ -754,9 +774,15 @@ jobs:
 
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
-          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
+          export CCACHE_DIR="$RUNNER_TEMP/a31-ccache"
+          ccache --set-config=compiler_check=content
+          ccache --max-size=1G
+          make -C "$kernel" ARCH=arm64 LLVM=1 CC="ccache clang" -j2 Image vmlinux modules
+          ccache --show-stats
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
+          bash tools/a31_66_boot_readiness.sh verify "$kernel"
+          bash tools/a31_66_wmt_modules.sh
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt
