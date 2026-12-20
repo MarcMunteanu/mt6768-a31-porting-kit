@@ -31,6 +31,8 @@ on:
       - tools/a31_66_display_notifier_modules.sh
       - tools/a31_66_btif_modules.sh
       - tools/a31_66_boot_readiness.sh
+      - tools/a31_66_first_boot_memory.py
+      - tools/test_a31_66_first_boot_memory.py
       - tools/a31_66_vcore_lifetime.py
       - tools/a31_66_vcore.sh
       - tools/a31_66_module_order.py
@@ -100,7 +102,7 @@ jobs:
       - name: Run inventory unit tests
         run: |
           python3 -m unittest discover -s tests -p 'test_a31_66_*.py' -v
-          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap -v)
+          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap test_a31_66_first_boot_memory -v)
 
       - name: Materialize pinned source references
         run: |
@@ -746,6 +748,9 @@ jobs:
           fdtput -t s "$first" / compatible samsung,a31 mediatek,MT6768
           fdtput "$first" /mmc@11230000 samsung,a31-stock-bootdevice-name
           python3 tools/a31_66_first_stage_name.py
+          python3 tools/a31_66_first_boot_memory.py "$first" \
+            reports/mt6768-a315f-first-stage-nomap.dtb reports/a31-first-boot-memory.json
+          mv reports/mt6768-a315f-first-stage-nomap.dtb "$first"
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_vcore.sh
           wmt="$GITHUB_WORKSPACE/source-bundle/mt6768-connectivity-6.6/common"
