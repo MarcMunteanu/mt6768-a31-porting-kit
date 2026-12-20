@@ -700,6 +700,7 @@ jobs:
           git -C "$kernel" diff -- arch/arm64/kernel/head.S > reports/a315f-placement.patch
           python3 tools/a31_66_bootdevice_name.py "$kernel/drivers/of/platform.c"
           git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
+          "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
           bash tools/a31_66_native_storage.sh configure
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
@@ -730,6 +731,13 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
+          grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
+          for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
+            grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt
+          done
+          # These names are compiled heap registrations. Device nodes need runtime validation.
+          grep -Fx system "$RUNNER_TEMP/a31-vmlinux-strings.txt"
+          grep -Fx system-uncached "$RUNNER_TEMP/a31-vmlinux-strings.txt"
           for sym in mtk_dvfsrc_send_request mtk_dvfsrc_query_info mtk_dvfsrc_probe dvfsrc_vcore_regulator_probe mtk_dvfsrc_start_probe a31_start_remove mtk_dvfsrc_remove; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/a31-vcore/linked.txt
           done
