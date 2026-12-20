@@ -48,6 +48,85 @@ def dynamic_layout(nodes, regions, fixed, paths, loads):
                 simultaneous_placement_verified=False)
 
 
+def reservation_map(data, header):
+    """Read the FDT reservation list separately from /reserved-memory."""
+    offset, limit = header[4], header[2]
+    require(offset % 8 == 0, "misaligned reservation map")
+    entries = []
+    while offset + 16 <= limit:
+        start, size = struct.unpack_from(">QQ", data, offset)
+        offset += 16
+        if not start and not size:
+            return entries
+        require(size and start + size <= 1 << 64, "invalid reservation map range")
+        entries.append((start, start + size))
+    raise ValueError("unterminated reservation map")
+
+
+def replay_ranges(layout, fixed, banks, firmware):
+    """Conservative placement against a reference map. Never modify either DT."""
+    banks = sorted(banks)
+    require(banks and all(0 <= a < b <= 1 << 64 for a, b in banks), "invalid banks")
+    require(all(a[1] <= b[0] for a, b in zip(banks, banks[1:])), "overlapping banks")
+    blocked = list(firmware)
+    conflicts = []
+    for name, addr, size in fixed + layout["exclusions"]:
+        end = addr + size
+        if not any(lo <= addr < end <= hi for lo, hi in banks):
+            conflicts.append(name + " outside reference RAM")
+        for lo, hi in firmware:
+            if addr < hi and lo < end:
+                conflicts.append(name + " overlaps firmware")
+                break
+        blocked.append((addr, end))
+    requests = {}
+    pool = 16 << 20
+    specs = dict(layout["requests"], default_cma_model=dict(
+        size=pool, alignment=pool, allowed=banks))
+    for name, spec in specs.items():
+        spans = feasible_ranges(spec["size"], spec["alignment"], banks, blocked, spec["allowed"])
+        requests[name] = dict(spec, free_intervals=spans)
+    missing = sorted(k for k, v in requests.items() if not v["free_intervals"])
+    witness = None if conflicts or missing else joint_witness(requests)
+    return dict(reference_banks=banks, additional_exclusions=len(firmware),
+                conflicts=conflicts, no_fit=missing, joint_witness=witness,
+                firmware_handoff_verified=False, flashable=False)
+
+
+def fixed_identity(path, addr, size, props):
+    stem, sep, unit = path.partition("@")
+    if sep and re.fullmatch(r"(?:0[xX])?[a-fA-F0-9]+", unit) and int(unit, 16) == addr:
+        path = stem + "@" + format(addr, "x")
+    return (path, addr, size, props.get("compatible"), "no-map" in props, "reusable" in props)
+
+
+def compare_fdt(report, dt, reference):
+    """Return only memory geometry and candidate labels. Never serialize /chosen."""
+    require(sha(dt) == report["dt_sha256"], "unmatched candidate")
+    candidate = parse(dt)[1]
+    _, fixed, _ = memory(candidate)
+    header, nodes, _, _ = parse(reference)
+    compat = nodes["/"]["compatible"].rstrip(b"\0").split(b"\0")
+    require(b"mediatek,MT6768" in compat, "unexpected reference platform")
+    require("linux,usable-memory-range" not in nodes.get("/chosen", {}),
+            "restricted RAM requires manual review")
+    require(not any("linux,usable-memory" in v for v in nodes.values()),
+            "usable memory override requires manual review")
+    regions, old_fixed, old_dynamic = memory(nodes)
+    # Only identical named fixed reservations may be shared. Even an exact
+    # address match with an unrelated firmware allocation is a conflict.
+    extra = reservation_map(reference, header)
+    required = {fixed_identity(p, a, n, candidate[p]): p for p, a, n in fixed}
+    seen = {fixed_identity(p, a, n, nodes[p]) for p, a, n in old_fixed}
+    extra += [(k[1], k[1]+k[2]) for k in seen if k not in required]
+    result = replay_ranges(report["dynamic_layout"], fixed,
+                           [(a, a+n) for a, n in regions], extra)
+    result["candidate_only_fixed"] = sorted(required[k] for k in required.keys() - seen)
+    result["candidate_dt_sha256"] = sha(dt)
+    result["reference_dynamic_count"] = len(old_dynamic)
+    return result
+
+
 def verify(image, dt, config):
     offset, size, flags = arm64_header(image)
     require(offset == 0x80000 and aligned(0x40080000, offset), "A315F load offset")
@@ -99,13 +178,20 @@ def verify(image, dt, config):
                                  all_dt_requests_fit=not layout["no_fit"],
                                  firmware_map_verified=False)
     if layout["no_fit"]:
-        print("::warning::A315F physical test blocked by DT RAM map: " + str(layout["no_fit"]))
+        print("::warning::A315F physical test blocked by DT RAM map: " + str(layout["no_fit"]), file=sys.stderr)
     return dict(dynamic_layout=layout, image_sha256=sha(image), dt_sha256=sha(dt), text_offset=hex(offset),
                 effective_bytes=size, flags=flags, dynamic_unresolved=dynamic,
                 header_alignment=True, physical_placement_verified=False, flashable=False)
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "compare-fdt":
+        bundle = Path(sys.argv[2])
+        dt = (bundle / "dt/mt6768-a315f-reserved.dtb").read_bytes()
+        report = verify((bundle / "Image").read_bytes(), dt, (bundle / ".config").read_text())
+        reference = sys.stdin.buffer.read() if sys.argv[3] == "-" else Path(sys.argv[3]).read_bytes()
+        print(json.dumps(compare_fdt(report, dt, reference), indent=2))
+        sys.exit(0)
     evidence = json.loads(Path("sources/a31-6.6-load-address-evidence.json").read_text())
     for profile in ("stock", "working_legacy"):
         entry = evidence[profile]
@@ -123,6 +209,11 @@ if __name__ == "__main__":
         report = verify((kernel / "arch/arm64/boot/Image").read_bytes(),
                         Path("reports/mt6768-a315f-reserved.dtb").read_bytes(),
                         (kernel / ".config").read_text())
+        dt = Path("reports/mt6768-a315f-reserved.dtb").read_bytes()
+        replay = compare_fdt(report, dt, dt)
+        require(not replay["conflicts"] and replay["no_fit"] == report["dynamic_layout"]["no_fit"],
+                "inconsistent static reference replay")
+        report["static_reference_replay"] = replay
         Path("reports/a315f-placement.json").write_text(json.dumps(report, indent=2) + "\n")
     else:
         raise ValueError("unknown action")
