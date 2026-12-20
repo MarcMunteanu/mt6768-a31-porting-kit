@@ -21,7 +21,15 @@ for h in mtk_dvfsrc.h mtk_sip_svc.h; do
     sed -i "s|<linux/soc/mediatek/$h>|\"$d/include/linux/soc/mediatek/$h\"|" "$stage"/*.c
   fi
 done
-make -C "$k" ARCH=arm64 LLVM=1 -j2 "$rel/"
+# Kbuild only descends into listed directories. Restore the parent before Image.
+(
+  parent="$k/drivers/soc/mediatek/Makefile"
+  cp "$parent" "$stage/parent.saved"
+  trap 'cp "$stage/parent.saved" "$parent"' EXIT
+  printf '\nobj-y += a31-vcore/\n' >> "$parent"
+  make -C "$k" ARCH=arm64 LLVM=1 -j2 "$rel/"
+)
+cmp "$stage/parent.saved" "$k/drivers/soc/mediatek/Makefile"
 ld.lld -r "$stage"/mtk-dvfsrc{,-start,-regulator}.o -o "$out/providers.o"
 llvm-readelf -h "$out/providers.o" | grep AArch64
 llvm-nm --defined-only "$out/providers.o" > "$out/defined.txt"
