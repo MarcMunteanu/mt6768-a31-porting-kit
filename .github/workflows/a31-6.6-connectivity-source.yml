@@ -1,0 +1,52 @@
+name: A31 pinned connectivity source inventory
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-connectivity-source.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect pinned connectivity sources and module entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          name=mt6768-connectivity-6.6
+          pin="$(jq -er --arg n "$name" '.sources[]|select(.name==$n)|.revision' sources/a31-6.6.lock.json)"
+          url="$(jq -er --arg n "$name" '.sources[]|select(.name==$n)|.url' sources/a31-6.6.lock.json)"
+          test "$url" = "https://gitlab.com/mt6768-dev/mt6768-connectivity-6.6.git"
+          [[ "$pin" =~ ^[a-f0-9]{40}$ ]]
+          git init -q donor
+          git -C donor fetch -q --no-tags --depth=1 "$url" "$pin"
+          test "$(git -C donor rev-parse FETCH_HEAD)" = "$pin"
+          git -C donor archive "$pin" | tar -x -C donor
+          printf '%s %s\n' "$url" "$pin" > evidence/revision.txt
+          (cd donor && git ls-tree -r --name-only "$pin") > evidence/paths.txt
+          test -s evidence/paths.txt
+          # Preserve source text and licensing evidence for offline review.
+          # These are source findings, without claims about board compatibility.
+          (cd donor && git grep -nE 'MODULE_LICENSE|SPDX-License-Identifier|GNU General Public License' "$pin" -- '*.c' '*.h' '*LICENSE*') > evidence/licenses.txt || test $? = 1
+          (cd donor && git grep -nE 'module_init|module_platform_driver|obj-.*[+:]?=|CONFIG_MTK|CONFIG_WLAN|mt6768|MT6768' "$pin" -- '*Makefile*' '*Kconfig*' '*.c') > evidence/build-entry-points.txt || test $? = 1
+          test -s evidence/licenses.txt
+          test -s evidence/build-entry-points.txt
+          find donor -type d -name .git -prune -o -type f \( -name Makefile -o -name Kconfig -o -iname '*license*' -o -iname '*copying*' \) -print | while read -r file; do
+            dest="evidence/source/${file#donor/}"
+            mkdir -p "$(dirname "$dest")"
+            cp "$file" "$dest"
+          done
+          (cd evidence && find . -type f -print0 | sort -z | xargs -0 sha256sum) > checksums
+          mv checksums evidence/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-pinned-connectivity-source-evidence
+          path: evidence/
+          retention-days: 7
