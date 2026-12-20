@@ -1,5 +1,7 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
+[A315F #157](AI_COORDINATION/guides/Guide_0041.md) passed cumulative CI with native system DMA-BUF heaps linked. Legacy ION and A31 firmware integration remain unfinished. Physical boot unverified. DO NOT FLASH.
+
 [Live A31 FDT review](AI_COORDINATION/guides/Guide_0040.md) confirms independent ION space under the 4 GiB reference bank. Pstore and DTB ownership remain unverified. Firmware and memory ABI integration are unfinished. DO NOT FLASH.
 
 [A315F #156](AI_COORDINATION/guides/Guide_0038.md) reproduced an unsigned boot-v2 image twice offline. Stock and 6.6 VCOREFS calls differ. DVFSRC is guarded, 11 modules are separate and ION placement is unresolved. DO NOT FLASH.
