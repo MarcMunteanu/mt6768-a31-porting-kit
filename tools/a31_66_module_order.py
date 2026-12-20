@@ -29,8 +29,50 @@ def ordered(rows):
     return order
 
 
+def flat_metadata(rows, order, aliases, softdeps):
+    """Translate only the reviewed extra/ layout to a flat Android module directory."""
+    if ordered(rows) != order:
+        raise ValueError("inconsistent load order")
+    names = {Path(path).stem.replace("-", "_") for path in order}
+    if len(names) != len(order):
+        raise ValueError("ambiguous normalized module name")
+    alias_lines = []
+    for line in aliases:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        fields = line.split()
+        if len(fields) != 3 or fields[0] != "alias" or fields[2].replace("-", "_") not in names:
+            raise ValueError("unknown alias target: " + line)
+        alias_lines.append(line)
+    if not alias_lines:
+        raise ValueError("missing depmod aliases")
+    if any(line.strip() and not line.lstrip().startswith("#") for line in softdeps):
+        raise ValueError("new soft dependency requires order review")
+    deps = []
+    for line in rows:
+        path, providers = line.split(":")
+        deps.append(Path(path).name + ":" + "".join(" " + Path(x).name for x in providers.split()))
+    return {"modules.dep": deps, "modules.load": [Path(x).name for x in order],
+            "modules.alias": alias_lines, "modules.softdep": ["# No soft dependencies"]}
+
+
+def stage_flat(base, dest, rows, order):
+    metadata = flat_metadata(rows, order, (base / "modules.alias").read_text().splitlines(),
+                             (base / "modules.softdep").read_text().splitlines())
+    if set(dest.iterdir()) != {dest / name for name in metadata["modules.load"]}:
+        raise ValueError("unexpected destination inventory")
+    for item in order:
+        target = dest / Path(item).name
+        if target.is_symlink() or target.read_bytes() != (base / item).read_bytes():
+            raise ValueError("module changed after depmod: " + item)
+    for name, lines in metadata.items():
+        (dest / name).write_text("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
-    root, release = sys.argv[1:]
+    root, release, *output = sys.argv[1:]
+    if len(output) > 1:
+        raise ValueError("expected at most one staging directory")
     base = Path(root) / "lib/modules" / release
     rows = (base / "modules.dep").read_text().splitlines()
     order = ordered(rows)
@@ -42,4 +84,6 @@ if __name__ == "__main__":
                  for line in result.splitlines() if line.startswith("insmod ")]
         if not paths or paths[-1] != item or any(p not in order[:order.index(item)] for p in paths[:-1]):
             raise ValueError(result)
+    if output:
+        stage_flat(base, Path(output[0]), rows, order)
     print(*(Path(p).name for p in order), sep="\n")

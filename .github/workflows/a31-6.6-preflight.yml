@@ -969,7 +969,8 @@ jobs:
           cp "$bundle"/modules/*.ko "$stage/extra/"
           (cd "$stage" && printf '%s\n' extra/*.ko > modules.order)
           depmod -b "$root" "$release"
-          python3 tools/a31_66_module_order.py "$root" "$release" > "$bundle/modules.load"
+          python3 tools/a31_66_module_order.py "$root" "$release" "$bundle/modules" > "$bundle/modules.load"
+          cmp "$bundle/modules.load" "$bundle/modules/modules.load"
           cp "$stage/modules.dep" "$bundle/staging-modules.dep"
           : > "$bundle/module-vermagic.txt"
           for module in "$bundle"/modules/*.ko; do
@@ -992,6 +993,10 @@ jobs:
           composed A31 DT artifacts and staged Samsung and CMDQ modules were produced
           and validated together. The MT6768 clock driver is built into Image.
           probes/ contains its compatible-string audit.
+          modules/ stages flat modules.dep, modules.alias, modules.softdep and
+          modules.load beside the matched .ko files for offline vendor integration.
+          staging-modules.dep is host depmod evidence only. No ramdisk or vendor
+          partition was modified. Loading and signing policy remain untested.
           It is not a boot.img, has not been signed,
           has not passed physical-device boot testing, and must not be flashed.
           EOF
