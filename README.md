@@ -1,5 +1,7 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
+[A315F first-stage candidate v2, #162](AI_COORDINATION/guides/Guide_0047.md) passed cumulative build and reproducible private packaging. Ramoops no-map policy and tmpfs xattr support are integrated. Physical entry/init/storage/logging remain untested. Full graphical Android, legacy ION and firmware voltage support are unfinished.
+
 [A315F #161](AI_COORDINATION/guides/Guide_0046.md) passed cumulative CI. Native UART and four original WMT dependency modules passed offline linkage and CRC checks. Device loading, graphics, legacy ION and firmware voltage integration remain unverified. No physical boot.
 
 [A315F #157](AI_COORDINATION/guides/Guide_0041.md) passed cumulative CI with native system DMA-BUF heaps linked. Legacy ION and A31 firmware integration remain unfinished. Physical boot unverified. DO NOT FLASH.
