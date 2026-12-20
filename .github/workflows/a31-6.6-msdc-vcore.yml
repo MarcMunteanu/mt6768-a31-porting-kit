@@ -1,0 +1,57 @@
+name: A31 MSDC VCORE source check
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-bringup]
+    paths:
+      - .github/workflows/a31-6.6-msdc-vcore.yml
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Resolve the locked MMC consumer and possible VCORE providers
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          for source in kernel-modules-6.6 kernel-6.6; do
+            pin="$(jq -er --arg n "$source" '.sources[]|select(.name==$n)|.revision' sources/a31-6.6.lock.json)"
+            url="$(jq -er --arg n "$source" '.sources[]|select(.name==$n)|.url' sources/a31-6.6.lock.json)"
+            test "$url" = "https://gitlab.com/mt6768-dev/$source.git"
+            [[ "$pin" =~ ^[a-f0-9]{40}$ ]]
+            git init -q "$source"
+            git -C "$source" fetch -q --no-tags --depth=1 "$url" "$pin"
+            test "$(git -C "$source" rev-parse FETCH_HEAD)" = "$pin"
+            (
+              cd "$source"
+              git ls-tree -r --name-only "$pin" drivers include | grep -i dvfsrc > "../evidence/$source.paths" || test $? = 1
+              git grep -nE 'mt6768-dvfsrc|dvfsrc-vcore|MTK_DVFSRC|mtk-dvfsrc' "$pin" -- drivers/soc/mediatek drivers/regulator drivers/mmc/host drivers/interconnect/mediatek include/linux/soc/mediatek > "../evidence/$source.matches" || test $? = 1
+              if test "$source" = kernel-modules-6.6; then
+                git show "$pin:drivers/mmc/host/mtk-mmc.c" > ../evidence/msdc.c
+                grep -F 'dvfsrc-vcore' ../evidence/msdc.c
+              fi
+              while read -r path; do
+                case "$path" in
+                  drivers/soc/mediatek/*dvfsrc*.c|drivers/regulator/*dvfsrc*.c|include/linux/soc/mediatek/*dvfsrc*.h)
+                    if git show "$pin:$path" | grep -E 'SPDX-License-Identifier: GPL-2.0' > /dev/null; then
+                      mkdir -p "../evidence/$source/$(dirname "$path")"
+                      git show "$pin:$path" > "../evidence/$source/$path"
+                    fi ;;
+                esac
+              done < "../evidence/$source.paths"
+              echo "$source $pin" >> ../evidence/revisions
+            )
+          done
+          grep 'SPDX-License-Identifier: GPL-2.0' evidence/msdc.c
+          (cd evidence && find . -type f -print0 | sort -z | xargs -0 sha256sum) > checksums
+          mv checksums evidence/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-msdc-vcore-evidence
+          path: evidence/
+          retention-days: 7
