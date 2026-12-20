@@ -1045,6 +1045,13 @@ jobs:
           unzip -q a31-integration-roundtrip.zip -d uploaded-integration-bundle
           cd uploaded-integration-bundle/a31-6.6-integration-bundle
           test -s .config
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from tools.a31_66_repack_boot import matched_inputs
+          _, _, report = matched_inputs(Path("."), os.environ["GITHUB_SHA"])
+          print("Matched A315F payload inputs", report)
+          PY
           sha256sum --check SHA256SUMS | tee ../../reports/a31-integration-archive-checksums.txt
           python3 - <<'PY'
           import hashlib

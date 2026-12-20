@@ -1,9 +1,11 @@
 import gzip
+import tempfile
+from pathlib import Path
 import io
 import struct
 import unittest
 
-from tools.a31_66_repack_boot import build, parse_boot_v2
+from tools.a31_66_repack_boot import build, parse_boot_v2, matched_boot, matched_inputs
 
 
 def gz(data):
@@ -76,6 +78,17 @@ class A31BootRepackTest(unittest.TestCase):
             ramdisk,
             output[info["ramdisk_offset"]:info["ramdisk_offset"] + info["ramdisk_size"]],
         )
+
+    def test_unpinned_donor_has_no_access_to_matched_packaging(self):
+        with self.assertRaisesRegex(ValueError, "pinned A315F"):
+            matched_boot(self.fixture()[0], Path("unused"), "a"*40)
+
+    def test_revision_mismatch(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)
+            (path / "manifest.json").write_text('{"head_commit":"other"}')
+            with self.assertRaisesRegex(ValueError, "revision"):
+                matched_inputs(path, "a"*40)
 
     def test_rejects_wrong_board(self):
         stock, _ = self.fixture()

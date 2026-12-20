@@ -180,6 +180,74 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
     return bytes(output), report
 
 
+def matched_inputs(root, commit):
+    """Consume the archived preflight files, with an externally selected revision."""
+    manifest = json.loads((root / "manifest.json").read_text())
+    if (len(commit) != 40 or any(ch not in "0123456789abcdef" for ch in commit)
+            or manifest["head_commit"] != commit or manifest["kernel_target"] != "android15-6.6"
+            or "SM-A315F" not in manifest["device"] or manifest["flashable"] is not False):
+        raise ValueError("unexpected A315F bundle revision or target")
+    files = {e["path"]: e for e in manifest["files"]}
+    if len(files) != len(manifest["files"]):
+        raise ValueError("duplicate manifest entry")
+
+    def checked(path):
+        entry = files.get(path)
+        file = root / path
+        if not entry or file.is_symlink() or not file.is_file():
+            raise ValueError("missing or unsafe input " + path)
+        data = file.read_bytes()
+        if len(data) != entry["size"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+            raise ValueError("bundle mismatch " + path)
+        return data
+
+    if (root / "modules").is_symlink() or (root / "dt").is_symlink():
+        raise ValueError("unsafe bundle directory")
+    order = checked("modules.load")
+    if order != checked("modules/modules.load"):
+        raise ValueError("inconsistent module lists")
+    names = order.decode("ascii").splitlines()
+    if (not names or len(set(names)) != len(names)
+            or any(Path(n).name != n or not n.endswith(".ko") for n in names)
+            or set(names) != {p.name for p in (root / "modules").glob("*.ko")}):
+        raise ValueError("unexpected module set")
+    for n in names + ["modules.dep", "modules.alias", "modules.softdep"]:
+        checked("modules/" + n)
+    release = checked("kernel.release").decode("ascii").strip()
+    if not release.startswith("6.6.") or release != manifest["kernel_release"]:
+        raise ValueError("kernel release mismatch")
+    image = checked("Image")
+    dt = checked("dt/mt6768-a315f-reserved.dtb")
+    placement = json.loads(checked("a315f-placement.json"))
+    if (placement["image_sha256"] != hashlib.sha256(image).hexdigest()
+            or placement["dt_sha256"] != hashlib.sha256(dt).hexdigest()
+            or placement["header_alignment"] is not True):
+        raise ValueError("unmatched placement report")
+    return image, dt, dict(head_commit=commit, kernel_release=release,
+                           separate_module_count=len(names), modules_installed=False,
+                           unresolved_ranges=placement["dynamic_layout"]["no_fit"])
+
+
+def matched_boot(stock, root, commit):
+    evidence = Path(__file__).resolve().parents[1] / "sources/a31-6.6-first-stage-ramdisk-evidence.json"
+    expected = json.loads(evidence.read_text())["stock"]
+    if hashlib.sha256(stock).hexdigest() != expected["boot_sha256"]:
+        raise ValueError("matched packaging requires the pinned A315F stock boot")
+    image, dt, provenance = matched_inputs(root, commit)
+    output, report = build(stock, image, dt)
+    header = parse_boot_v2(output)
+    k, r, d = (header[x + "_offset"] for x in ("kernel", "ramdisk", "dtb"))
+    table = output[d:d+header["dtb_size"]]
+    if (gzip.decompress(output[k:k+header["kernel_size"]]) != image
+            or hashlib.sha256(output[r:r+header["ramdisk_size"]]).hexdigest() != expected["ramdisk_sha256"]
+            or struct.unpack_from(">8I", table) != (DT_TABLE_MAGIC, len(table), 32, 32, 1, 32, 2048, 0)
+            or struct.unpack_from(">8I", table, 32) != (len(dt), 64, 0, 0, 0, 0, 0, 0)
+            or table[64:] != dt):
+        raise ValueError("matched payload round trip failed")
+    report.update(provenance, payload_round_trip=True)
+    return output, report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--stock-boot", "--donor-boot", dest="stock_boot", required=True, type=Path)
@@ -188,15 +256,22 @@ def main():
         choices=("stock-partition", "working-unpadded"),
         default="stock-partition",
     )
-    parser.add_argument("--image", required=True, type=Path)
-    parser.add_argument("--dtb", required=True, type=Path)
+    parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--commit")
+    parser.add_argument("--image", type=Path)
+    parser.add_argument("--dtb", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args()
-    output, report = build(
-        args.stock_boot.read_bytes(), args.image.read_bytes(), args.dtb.read_bytes(),
-        layout_profile=args.layout_profile,
-    )
+    if args.bundle or args.commit is not None:
+        if not args.bundle or not args.commit or args.image or args.dtb or args.layout_profile != "stock-partition":
+            parser.error("use --bundle with --commit and stock-partition only")
+        output, report = matched_boot(args.stock_boot.read_bytes(), args.bundle, args.commit)
+    else:
+        if not args.image or not args.dtb:
+            parser.error("supply --bundle and --commit or both --image and --dtb")
+        output, report = build(args.stock_boot.read_bytes(), args.image.read_bytes(),
+                               args.dtb.read_bytes(), layout_profile=args.layout_profile)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(output)
