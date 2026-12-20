@@ -27,6 +27,9 @@ on:
       - tools/test_a31_66_wmt_versions.py
       - tools/a31_66_wmt_versions.py
       - tools/a31_66_wmt_modules.sh
+      - tools/a31_66_wmt_capture.sh
+      - tools/a31_66_display_notifier_modules.sh
+      - tools/a31_66_btif_modules.sh
       - tools/a31_66_boot_readiness.sh
       - tools/a31_66_vcore_lifetime.py
       - tools/a31_66_vcore.sh
@@ -683,7 +686,7 @@ jobs:
           grep -Eq 'Machine:.*AArch64' reports/a31-s2mu106-muic-header.txt
           llvm-nm --undefined-only "$muic/s2mu106-muic.o" > reports/a31-s2mu106-muic-unresolved.txt
 
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/a31-ccache
           key: a31-clang-${{ runner.os }}-${{ hashFiles('sources/a31-6.6.lock.json') }}-${{ github.run_id }}
@@ -1165,3 +1168,9 @@ jobs:
         with:
           name: a31-6.6-source-inventory
           path: reports/
+
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/a31-ccache
+          key: a31-clang-${{ runner.os }}-${{ hashFiles('sources/a31-6.6.lock.json') }}-${{ github.run_id }}
