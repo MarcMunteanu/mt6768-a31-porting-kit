@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Object-only probe, deliberately outside the Image's Kbuild graph.
+# Compile the guarded provider into the cumulative Image.
 set -euo pipefail
 k=$PWD/source-bundle/kernel-6.6
 d=$PWD/source-bundle/kernel-modules-6.6
@@ -21,15 +21,11 @@ for h in mtk_dvfsrc.h mtk_sip_svc.h; do
     sed -i "s|<linux/soc/mediatek/$h>|\"$d/include/linux/soc/mediatek/$h\"|" "$stage"/*.c
   fi
 done
-# Kbuild only descends into listed directories. Restore the parent before Image.
-(
-  parent="$k/drivers/soc/mediatek/Makefile"
-  cp "$parent" "$stage/parent.saved"
-  trap 'cp "$stage/parent.saved" "$parent"' EXIT
+parent="$k/drivers/soc/mediatek/Makefile"
+if ! grep -Fxq 'obj-y += a31-vcore/' "$parent"; then
   printf '\nobj-y += a31-vcore/\n' >> "$parent"
-  make -C "$k" ARCH=arm64 LLVM=1 -j2 "$rel/"
-)
-cmp "$stage/parent.saved" "$k/drivers/soc/mediatek/Makefile"
+fi
+make -C "$k" ARCH=arm64 LLVM=1 -j2 "$rel/"
 ld.lld -r "$stage"/mtk-dvfsrc{,-start,-regulator}.o -o "$out/providers.o"
 llvm-readelf -h "$out/providers.o" | grep AArch64
 llvm-nm --defined-only "$out/providers.o" > "$out/defined.txt"
@@ -40,3 +36,9 @@ done
 strings "$out/providers.o" > "$out/strings.txt"
 grep -Fx mediatek,mt6768-dvfsrc "$out/strings.txt"
 grep -Fx dvfsrc-vcore "$out/strings.txt"
+
+if grep -w register_scpsys_notifier "$out/undefined.txt"; then
+  echo "unresolved SCPSYS dependency" >&2
+  exit 1
+fi
+grep -Fx samsung,a315f-vcore-verified "$out/strings.txt"

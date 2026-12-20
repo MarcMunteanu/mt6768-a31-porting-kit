@@ -729,6 +729,14 @@ jobs:
           make -C "$kernel" ARCH=arm64 LLVM=1 -j2 Image vmlinux modules
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
+          for sym in mtk_dvfsrc_send_request mtk_dvfsrc_query_info mtk_dvfsrc_probe dvfsrc_vcore_regulator_probe mtk_dvfsrc_start_probe; do
+            grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/a31-vcore/linked.txt
+          done
+          grep -aFq 'samsung,a315f-vcore-verified' "$kernel/arch/arm64/boot/Image"
+          if grep -aFq 'samsung,a315f-vcore-verified' reports/mt6768-a315f-reserved.dtb; then
+            echo 'DVFSRC requires separate firmware review before board activation' >&2
+            exit 1
+          fi
           for sym in mtk_sysirq_domain_alloc mtk_sysirq_domain_translate mtk_sysirq_set_type mtk_sysirq_of_init; do
             grep -w "$sym" "$kernel/System.map"
           done
@@ -997,8 +1005,8 @@ jobs:
           composed A31 DT artifacts and staged Samsung and CMDQ modules were produced
           and validated together. The MT6768 clock driver is built into Image.
           probes/ contains its compatible-string audit.
-          probes/a31-vcore/providers.o is a relocatable build probe only.
-          DVFSRC is not enabled in Image. Do not load this object.
+          DVFSRC is linked but the A315F DT omits the required firmware opt-in.
+          probes/a31-vcore/providers.o is diagnostic only. Do not load it.
           modules/ stages flat modules.dep, modules.alias, modules.softdep and
           modules.load beside the matched .ko files for offline vendor integration.
           staging-modules.dep is host depmod evidence only. No ramdisk or vendor

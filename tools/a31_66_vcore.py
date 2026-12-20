@@ -1,4 +1,4 @@
-"""Prepare an isolated MT6768 DVFSRC build. No provider is registered."""
+"""Stage A315F DVFSRC with explicit board and firmware opt-in."""
 import difflib
 import hashlib
 from pathlib import Path
@@ -25,6 +25,26 @@ def prepare(data):
     if source.count(probe) != 1 or source.count(assign) != 2 or source.count(publish) != 1:
         raise ValueError("DVFSRC probe changed")
     result = source.replace(probe, GUARD + probe)
+    # No descriptor in this pinned tree initializes power domains. Reject
+    # domain-dependent SoCs rather than linking an unavailable notifier.
+    if ".num_domains" in source or ".domains" in source:
+        raise ValueError("SCPSYS integration required")
+    begin = result.index("static int dvfsrc_set_performance(")
+    end = result.index("static irqreturn_t mtk_dvfsrc_irq_handler_thread", begin)
+    result = result[:begin] + result[end:]
+    result = result.replace('#include "mtk-scpsys.h"\n', '')
+    result = result.replace("\tif (dvfsrc->dvd->num_domains)\n\t\tpstate_notifier_register(dvfsrc);\n", "")
+    anchor = "\tdvfsrc->dev = &pdev->dev;"
+    if result.count(anchor) != 1 or "pstate_notifier_register" in result:
+        raise ValueError("unexpected domain or probe path")
+    result = result.replace(anchor, """\tif (dvfsrc->dvd->num_domains ||
+	    !of_machine_is_compatible("samsung,a31") ||
+	    !of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6768-dvfsrc") ||
+	    !of_property_read_bool(pdev->dev.of_node, "samsung,a315f-vcore-verified"))
+		return -ENODEV;
+""" + anchor)
+    if result.index("samsung,a315f-vcore-verified") > result.index("devm_ioremap_resource"):
+        raise ValueError("board check after MMIO")
     # Check the full firmware result before narrowing it to int.
     for tabs in (3, 2):
         line = "\n" + "\t"*tabs + assign
