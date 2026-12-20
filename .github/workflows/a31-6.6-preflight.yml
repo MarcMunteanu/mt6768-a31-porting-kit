@@ -725,6 +725,18 @@ jobs:
           python3 tools/a31_66_first_stage_name.py
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_vcore.sh
+          wmt="$GITHUB_WORKSPACE/source-bundle/mt6768-connectivity-6.6/common"
+          test -f "$wmt/Kbuild"
+          # Probe the OS abstraction first. This is not a loadable WMT module.
+          make -C "$kernel" ARCH=arm64 LLVM=1 -j2 M="$wmt" \
+            DEVICE_MODULES_PATH="$GITHUB_WORKSPACE/source-bundle/kernel-modules-6.6" \
+            CONFIG_MTK_COMBO=m CONFIG_MTK_COMBO_CHIP_CONSYS_6768=y \
+            MTK_PLATFORM=mt6768 common_main/linux/osal.o
+          mkdir -p reports/a31-wmt
+          cp "$wmt/common_main/linux/osal.o" reports/a31-wmt/
+          llvm-readelf -h reports/a31-wmt/osal.o | tee reports/a31-wmt/elf.txt
+          grep -Eq 'Machine:.*AArch64' reports/a31-wmt/elf.txt
+          llvm-nm -u reports/a31-wmt/osal.o > reports/a31-wmt/undefined.txt
 
           # Build actual GKI symbol versions; modules_prepare alone cannot
           # supply the Module.symvers needed by the external Samsung module.
