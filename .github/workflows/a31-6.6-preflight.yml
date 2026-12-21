@@ -52,6 +52,8 @@ on:
       - tools/a31_66_boot_contract.py
       - tools/a31_66_boot_config.py
       - tools/a31_66_repack_boot.py
+      - tools/a31_66_system_erofs.py
+      - tools/test_a31_66_system_erofs.py
       - tools/a31_66_dtb_boot_deps.py
       - tools/a31_66_fix_mml_aee_guard.py
       - tools/a31_66_mml_native_dmabuf_name.py
@@ -102,7 +104,7 @@ jobs:
       - name: Run inventory unit tests
         run: |
           python3 -m unittest discover -s tests -p 'test_a31_66_*.py' -v
-          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap test_a31_66_first_boot_memory -v)
+          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap test_a31_66_first_boot_memory test_a31_66_system_erofs -v)
 
       - name: Materialize pinned source references
         run: |

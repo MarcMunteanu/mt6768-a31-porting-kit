@@ -1,9 +1,12 @@
 import gzip
+import hashlib
+import json
 import tempfile
 from pathlib import Path
 import io
 import struct
 import unittest
+from unittest.mock import patch
 
 from tools.a31_66_repack_boot import build, parse_boot_v2, matched_boot, matched_inputs
 
@@ -83,6 +86,36 @@ class A31BootRepackTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "pinned A315F"):
             matched_boot(self.fixture()[0], Path("unused"), "a"*40)
 
+    def test_profile_wiring_updates_ramdisk_size_and_preserves_source_digest(self):
+        stock, original = self.fixture()
+        replacement = gz(gzip.decompress(original) + b"profile wiring payload")
+        image = bytearray(4096)
+        image[56:60] = b"ARMd"
+        dtb = b"\xd0\x0d\xfe\xed" + bytes(124)
+        with patch("tools.a31_66_system_erofs.transform", return_value=(replacement, {"profile": "fixture"})) as transform:
+            output, report = build(stock, bytes(image), dtb, ramdisk_profile="system-erofs")
+        transform.assert_called_once_with(original)
+        header = parse_boot_v2(output)
+        self.assertEqual(header["ramdisk_size"], len(replacement))
+        start = header["ramdisk_offset"]
+        self.assertEqual(output[start:start + len(replacement)], replacement)
+        self.assertEqual(report["stock_ramdisk_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(report["ramdisk_sha256"], hashlib.sha256(replacement).hexdigest())
+        self.assertFalse(report["signed"])
+
+    def test_profile_requires_its_kernel_filesystem(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            config = b"# CONFIG_EROFS_FS is not set\n"
+            (root / ".config").write_bytes(config)
+            manifest = {"head_commit": "a" * 40, "kernel_target": "android15-6.6",
+                        "device": ["SM-A315F"], "flashable": False,
+                        "files": [{"path": ".config", "size": len(config),
+                                   "sha256": hashlib.sha256(config).hexdigest()}]}
+            (root / "manifest.json").write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "filesystem configuration"):
+                matched_inputs(root, "a" * 40, required_config=("EROFS_FS",))
+
     def test_revision_mismatch(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root)
@@ -119,3 +152,4 @@ class A31BootRepackTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

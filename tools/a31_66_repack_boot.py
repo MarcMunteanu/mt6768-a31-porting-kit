@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build an unsigned A31 Android boot-v2 test image from a stock boot image.
 
-The stock ramdisk and header contract are preserved.  The kernel and the one
-entry Android DT table are replaced.  No AVB success is claimed: the output is
+The default preserves the stock ramdisk and header contract. An explicit,
+audited profile adds a system EROFS alternative while preserving AVB policy.
+The kernel and one-entry Android DT table are replaced. No AVB success is claimed: the output is
 partition-sized, carries the Samsung SEANDROIDENFORCE marker, and intentionally
 has no copied/stale AVB footer.
 """
@@ -92,7 +93,20 @@ def boot_id(kernel, ramdisk, second, recovery_dtbo, dt_table):
     return digest.digest().ljust(32, b"\0")
 
 
-def build(stock, image, dtb, partition_size=None, layout_profile="stock-partition"):
+def profile_ramdisk(ramdisk, profile):
+    if profile == "stock":
+        return ramdisk, {"profile": "stock", "changed_entries": []}
+    if profile != "system-erofs":
+        raise ValueError("unknown ramdisk profile")
+    if __package__:
+        from .a31_66_system_erofs import transform
+    else:
+        from a31_66_system_erofs import transform
+    return transform(ramdisk)
+
+
+def build(stock, image, dtb, partition_size=None, layout_profile="stock-partition",
+          ramdisk_profile="stock"):
     info = parse_boot_v2(stock)
     if info["board"] != "SRPSL24A005":
         raise ValueError(f"unexpected A31 board field: {info['board']!r}")
@@ -123,12 +137,15 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
             "stock ramdisk is not the audited SM-A315F/a31 image: missing "
             + ", ".join(missing_identities)
         )
+    source_ramdisk = ramdisk
+    ramdisk, ramdisk_change = profile_ramdisk(ramdisk, ramdisk_profile)
     second = b""
     recovery_dtbo = b""
     dt_table = build_dt_table(dtb, page)
 
     header = bytearray(stock[:page])
     struct.pack_into("<I", header, 8, len(kernel))
+    struct.pack_into("<I", header, 16, len(ramdisk))
     struct.pack_into("<I", header, 16, len(ramdisk))
     struct.pack_into("<I", header, 24, 0)
     struct.pack_into("<I", header, 1632, 0)
@@ -160,7 +177,10 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
         "layout_profile": layout_profile,
         "partition_size": partition_size,
         "stock_boot_sha256": hashlib.sha256(stock).hexdigest(),
-        "stock_ramdisk_sha256": hashlib.sha256(ramdisk).hexdigest(),
+        "stock_ramdisk_sha256": hashlib.sha256(source_ramdisk).hexdigest(),
+        "ramdisk_sha256": hashlib.sha256(ramdisk).hexdigest(),
+        "ramdisk_profile": ramdisk_profile,
+        "ramdisk_change": ramdisk_change,
         "stock_ramdisk_identity": "SM-A315F/a31",
         "replacement_image_sha256": hashlib.sha256(image).hexdigest(),
         "compressed_kernel_sha256": hashlib.sha256(kernel).hexdigest(),
@@ -180,7 +200,7 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
     return bytes(output), report
 
 
-def matched_inputs(root, commit):
+def matched_inputs(root, commit, required_config=()):
     """Consume the archived preflight files, with an externally selected revision."""
     manifest = json.loads((root / "manifest.json").read_text())
     if (len(commit) != 40 or any(ch not in "0123456789abcdef" for ch in commit)
@@ -203,6 +223,10 @@ def matched_inputs(root, commit):
 
     if (root / "modules").is_symlink() or (root / "dt").is_symlink():
         raise ValueError("unsafe bundle directory")
+    if required_config:
+        config = set(checked(".config").decode("ascii").splitlines())
+        if any("CONFIG_" + option + "=y" not in config for option in required_config):
+            raise ValueError("bundle lacks required filesystem configuration")
     order = checked("modules.load")
     if order != checked("modules/modules.load"):
         raise ValueError("inconsistent module lists")
@@ -228,18 +252,24 @@ def matched_inputs(root, commit):
                            unresolved_ranges=placement["dynamic_layout"]["no_fit"])
 
 
-def matched_boot(stock, root, commit):
+def matched_boot(stock, root, commit, ramdisk_profile="stock"):
     evidence = Path(__file__).resolve().parents[1] / "sources/a31-6.6-first-stage-ramdisk-evidence.json"
     expected = json.loads(evidence.read_text())["stock"]
     if hashlib.sha256(stock).hexdigest() != expected["boot_sha256"]:
         raise ValueError("matched packaging requires the pinned A315F stock boot")
-    image, dt, provenance = matched_inputs(root, commit)
-    output, report = build(stock, image, dt)
+    image, dt, provenance = matched_inputs(
+        root, commit, required_config=("EROFS_FS",) if ramdisk_profile == "system-erofs" else ())
+    output, report = build(stock, image, dt, ramdisk_profile=ramdisk_profile)
+    original = parse_boot_v2(stock)
+    source_ramdisk = stock[original["ramdisk_offset"]:
+                           original["ramdisk_offset"] + original["ramdisk_size"]]
+    expected_ramdisk, _ = profile_ramdisk(source_ramdisk, ramdisk_profile)
     header = parse_boot_v2(output)
     k, r, d = (header[x + "_offset"] for x in ("kernel", "ramdisk", "dtb"))
     table = output[d:d+header["dtb_size"]]
     if (gzip.decompress(output[k:k+header["kernel_size"]]) != image
-            or hashlib.sha256(output[r:r+header["ramdisk_size"]]).hexdigest() != expected["ramdisk_sha256"]
+            or hashlib.sha256(source_ramdisk).hexdigest() != expected["ramdisk_sha256"]
+            or output[r:r+header["ramdisk_size"]] != expected_ramdisk
             or struct.unpack_from(">8I", table) != (DT_TABLE_MAGIC, len(table), 32, 32, 1, 32, 2048, 0)
             or struct.unpack_from(">8I", table, 32) != (len(dt), 64, 0, 0, 0, 0, 0, 0)
             or table[64:] != dt):
@@ -257,6 +287,7 @@ def main():
         default="stock-partition",
     )
     parser.add_argument("--bundle", type=Path)
+    parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--dtb", type=Path)
@@ -266,12 +297,16 @@ def main():
     if args.bundle or args.commit is not None:
         if not args.bundle or not args.commit or args.image or args.dtb or args.layout_profile != "stock-partition":
             parser.error("use --bundle with --commit and stock-partition only")
-        output, report = matched_boot(args.stock_boot.read_bytes(), args.bundle, args.commit)
+        output, report = matched_boot(args.stock_boot.read_bytes(), args.bundle, args.commit,
+                                      ramdisk_profile=args.ramdisk_profile)
     else:
+        if args.ramdisk_profile != "stock":
+            parser.error("the audited EROFS profile requires --bundle and --commit")
         if not args.image or not args.dtb:
             parser.error("supply --bundle and --commit or both --image and --dtb")
         output, report = build(args.stock_boot.read_bytes(), args.image.read_bytes(),
-                               args.dtb.read_bytes(), layout_profile=args.layout_profile)
+                               args.dtb.read_bytes(), layout_profile=args.layout_profile,
+                               ramdisk_profile=args.ramdisk_profile)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(output)
@@ -281,3 +316,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
