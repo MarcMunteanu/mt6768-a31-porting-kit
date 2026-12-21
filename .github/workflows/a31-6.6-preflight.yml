@@ -32,6 +32,9 @@ on:
       - tools/a31_66_btif_modules.sh
       - tools/a31_66_boot_readiness.sh
       - tools/a31_66_first_boot_memory.py
+      - tools/a31_66_ramoops_layout.py
+      - tools/test_a31_66_ramoops_layout.py
+      - sources/a31-6.6-ramoops-layout-evidence.json
       - tools/test_a31_66_first_boot_memory.py
       - tools/a31_66_vcore_lifetime.py
       - tools/a31_66_vcore.sh
@@ -104,7 +107,7 @@ jobs:
       - name: Run inventory unit tests
         run: |
           python3 -m unittest discover -s tests -p 'test_a31_66_*.py' -v
-          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap test_a31_66_first_boot_memory test_a31_66_system_erofs -v)
+          (cd tools && python3 -m unittest test_a31_66_wmt_versions test_a31_66_live_memory test_a31_66_voltage_profile test_a31_66_ion_vmap test_a31_66_first_boot_memory test_a31_66_system_erofs test_a31_66_ramoops_layout -v)
 
       - name: Materialize pinned source references
         run: |
@@ -729,6 +732,8 @@ jobs:
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
           bash tools/a31_66_native_storage.sh configure
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
+          python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json
+          git -C "$kernel" diff -- fs/pstore/ram.c > reports/a31-ramoops-layout.patch
           python3 tools/a31_66_ebpf_contract.py \
             --config "$kernel/.config" \
             --out reports/a31-6.6-built-ebpf.json
@@ -753,6 +758,9 @@ jobs:
           python3 tools/a31_66_first_boot_memory.py "$first" \
             reports/mt6768-a315f-first-stage-nomap.dtb reports/a31-first-boot-memory.json
           mv reports/mt6768-a315f-first-stage-nomap.dtb "$first"
+          python3 tools/a31_66_ramoops_layout.py dtb "$first" \
+            reports/mt6768-a315f-first-stage-legacy.dtb reports/a31-ramoops-layout.json
+          mv reports/mt6768-a315f-first-stage-legacy.dtb "$first"
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_vcore.sh
           wmt="$GITHUB_WORKSPACE/source-bundle/mt6768-connectivity-6.6/common"
@@ -792,6 +800,8 @@ jobs:
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
+          grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"
+          grep -E "[[:space:]][tT][[:space:]]ramoops_probe$" "$kernel/System.map" > reports/a31-ramoops-linked.txt
           bash tools/a31_66_wmt_modules.sh
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
@@ -1023,6 +1033,7 @@ jobs:
           cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"
           cp reports/mt6768-a315f-boot-composed.dtb "$bundle/dt/"
           cp reports/a315f-placement.{json,patch} "$bundle/"
+          cp reports/a31-ramoops-{source.json,layout.json,layout.patch,linked.txt} "$bundle/"
           cp reports/mt6768-a315f-reserved.dtb "$bundle/dt/"
           cp reports/mt6768-a315f-first-stage.dtb "$bundle/dt/"
           # Preserve the exact MFD/MUIC set already linked and load-order tested.
@@ -1181,3 +1192,4 @@ jobs:
         with:
           path: ${{ runner.temp }}/a31-ccache
           key: a31-clang-${{ runner.os }}-${{ hashFiles('sources/a31-6.6.lock.json') }}-${{ github.run_id }}
+
