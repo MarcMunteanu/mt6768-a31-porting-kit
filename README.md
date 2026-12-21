@@ -1,5 +1,7 @@
 # MT6768 / Galaxy A31 (SM-A315F) Porting Kit
 
+[A315F diagnostic v4, #164](AI_COORDINATION/guides/Guide_0050.md) passed cumulative ARM64 build, actual artifact checks and reproducible private packaging. Opt-in ramoops matches observed legacy console/pmsg addresses and preserves the bootloader console. EROFS fallback and verification policy are retained. Physical logging, reset cause and boot success remain unverified.
+
 [A315F diagnostic v3, #163](AI_COORDINATION/guides/Guide_0049.md) passed cumulative tests and private reproducible packaging with an audited EROFS system-fstab alternative. AVB policy and EXT4 fallback are retained. Supplied logs identify the old4.14 kernel; the6.6 reset cause and physical boot remain unverified.
 
 [Physical attempt and log review](AI_COORDINATION/guides/Guide_0048.md): owner reports an early restart. Supplied console is 4.14; no 6.6 panic/entry is identified. Stock/native pstore layouts differ. Effective logger parameters are needed before the next diagnostic candidate. No physical boot success.
