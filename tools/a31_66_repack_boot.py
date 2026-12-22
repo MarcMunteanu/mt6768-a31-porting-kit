@@ -288,6 +288,7 @@ def main():
     )
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
+    parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics"), default="stock")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--dtb", type=Path)
@@ -307,6 +308,12 @@ def main():
         output, report = build(args.stock_boot.read_bytes(), args.image.read_bytes(),
                                args.dtb.read_bytes(), layout_profile=args.layout_profile,
                                ramdisk_profile=args.ramdisk_profile)
+    if args.diagnostic_profile != "stock":
+        if not args.bundle or args.ramdisk_profile != "system-erofs":
+            parser.error("v4.1 diagnostics require matched bundle and system-erofs profile")
+        from a31_66_boot_diagnostics import apply
+        output, diagnostics = apply(output, args.diagnostic_profile)
+        report.update(diagnostics=diagnostics, output_sha256=hashlib.sha256(output).hexdigest())
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_bytes(output)
@@ -316,4 +323,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
