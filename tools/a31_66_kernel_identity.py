@@ -14,7 +14,8 @@ def verify(image, release, compile_header):
     if any(c.isspace() for c in release):
         raise ValueError('whitespace in kernel release breaks module paths')
     banner = ('Linux version '+release+' (ML@LUXURY-KERNEL)').encode()
-    if image.count(banner) != 1:
+    # Locked 6.6 links both temporary weak and final timestamped banners.
+    if image.count(banner) != 2:
         raise ValueError('compiled Image does not contain the branded release/user/host')
     for line in ['#define LINUX_COMPILE_BY "ML"', '#define LINUX_COMPILE_HOST "LUXURY-KERNEL"']:
         if not any(row.split() == line.split() for row in compile_header.splitlines()):
