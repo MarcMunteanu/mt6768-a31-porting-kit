@@ -288,7 +288,7 @@ def main():
     )
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
-    parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics"), default="stock")
+    parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics", "v4.2-luxury-logs"), default="stock")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--dtb", type=Path)
@@ -310,7 +310,7 @@ def main():
                                ramdisk_profile=args.ramdisk_profile)
     if args.diagnostic_profile != "stock":
         if not args.bundle or args.ramdisk_profile != "system-erofs":
-            parser.error("v4.1 diagnostics require matched bundle and system-erofs profile")
+            parser.error("diagnostic profiles require matched bundle and system-erofs profile")
         from a31_66_boot_diagnostics import apply
         output, diagnostics = apply(output, args.diagnostic_profile)
         report.update(diagnostics=diagnostics, output_sha256=hashlib.sha256(output).hexdigest())

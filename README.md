@@ -870,3 +870,5 @@ Importantly, this reference layout does **not** prove a 5.9 GB System partition:
 **Run result: CI SUCCESS; System repairs applied; EROFS metadata verification PASS; BPF compatibility BLOCKED; capacity BLOCKED at stock System size; flash/boot readiness NOT ESTABLISHED.** Keep the PR draft and do not merge to `main`.
 
 
+
+LUXURY v4.2 diagnostic capture: [Guide0053](AI_COORDINATION/guides/Guide_0053.md) documents an explicit boot log identifier and automatic read-only ADB collection with unique archive names, stale-log detection and boot checksum reporting. Local tests pass; cumulative acceptance and physical capture are pending. This is not a proven reset fix.

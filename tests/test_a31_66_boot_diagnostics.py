@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0
 import struct
+import hashlib
+from unittest.mock import patch
 import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
-from a31_66_boot_diagnostics import apply, BASE_CMDLINE, PROFILE, PARAMETERS
+from a31_66_boot_diagnostics import apply, BASE_CMDLINE, PROFILE, PARAMETERS, PROFILE_V42, LOG_ID, upgrade_v42
 
 
 def fixture():
@@ -44,3 +46,21 @@ class Diagnostics(unittest.TestCase):
             with self.subTest(size=len(case)):
                 self.assertRaises(ValueError, apply, case, PROFILE)
         self.assertRaises(ValueError, apply, b, 'unknown')
+
+
+class LuxuryV42(unittest.TestCase):
+    def test_v42_marker_and_payload_identity(self):
+        source=fixture();out,report=apply(source,PROFILE_V42)
+        self.assertIn(('luxury.log_id='+LOG_ID).encode(),out[64:576])
+        self.assertIn(b'a31_diag.version=v4.2',out[64:576])
+        self.assertEqual(source[:64]+source[576:],out[:64]+out[576:])
+        self.assertRaises(ValueError,apply,out,PROFILE_V42)
+
+    def test_upgrade_strict_source_hash_and_actual_header_transition(self):
+        source,_=apply(fixture(),PROFILE)
+        self.assertRaises(ValueError,upgrade_v42,source)
+        with patch('a31_66_boot_diagnostics.V41_SHA256',hashlib.sha256(source).hexdigest()):
+            out,report=upgrade_v42(source)
+            self.assertEqual(out,apply(fixture(),PROFILE_V42)[0])
+            self.assertEqual(report['log_id'],LOG_ID)
+            self.assertRaises(ValueError,upgrade_v42,source[:-1]+b'x')
