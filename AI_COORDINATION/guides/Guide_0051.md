@@ -23,3 +23,13 @@ Authored implementation in this batch: one. Accepted additional implementations:
 Use the pinned stock boot, integration #164 bundle and commit e82bc06e1c254130fdf39ffe52b0263163f6154f with `tools/a31_66_repack_boot.py --ramdisk-profile system-erofs --diagnostic-profile v4.1-diagnostics`. Keep private donor binaries out of Git.
 
 For an owner-authorized attempt, collect all pstore files directly in recovery before starting the old Android kernel; record recovery kernel identity, mount status and read-only dmesg if empty. A useful trace must identify 6.6 and/or the `a31_diag.version=v4.1` command line. Do not infer execution stage from the logo or claim the reset is fixed. No automatic flashing, data format, verification bypass or donor redistribution.
+
+Publication: implementation [12241ae02d2d79df5e0ef465d49c30619a4cf9d5](https://github.com/Mouhamad10/mt6768-a31-porting-kit/commit/12241ae02d2d79df5e0ef465d49c30619a4cf9d5) triggered [cumulative #165 / 51031972317](https://github.com/Mouhamad10/mt6768-a31-porting-kit/actions/runs/51031972317), still pending at this checkpoint. Local helper suite also passed 28 tests. Actual compiled Image contains all four diagnostic parameter parser strings.
+
+## Final acceptance
+
+Cumulative #165 / 51031972317 completed successfully. Actual job 157558026304 logs confirm 88 general and 28 helper tests, full Image, module linking and integration checks passed. Downloaded integration artifact 17536126888 (166636219 bytes) matches GitHub SHA256 3794d2e4b6fe3832b20db4c8eab0f6ebdcf5b96de2517799609f0fde1e224f70; all 52 internal checksums and manifest commit were verified locally. Its final A315F DTB, ramoops source/layout reports and sources.lock.json equal #164. Its rebuilt Image is not byte-identical (build timestamp differs; other differences were not exhaustively attributed), so no cross-CI bit-reproducibility claim is made.
+
+The delivered v4.1 intentionally retains the exact previously verified #164 kernel/DT/ramdisk to isolate the diagnostic change. Deterministic packaging was verified, not byte-reproducible full kernel compilation. The new cumulative result verifies current integrated source; it does not change the delivered image's manifest provenance. Candidate SHA256 remains 70123476c965fb6ab2f9aa77f337a4acdef3305e0e254ea36f23d6ee021d42f7.
+
+Acceptance supersedes the pending statements above: one authored / one accepted offline diagnostic-packaging implementation, zero pending in this batch; total offline accepted implementations 31 after Guide6. Physical boot/logging remains unverified. Next gate is attributable device evidence, not another blind source patch or a claim that boot-loop root cause is fixed.
