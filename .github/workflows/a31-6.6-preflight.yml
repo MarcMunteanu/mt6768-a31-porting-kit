@@ -101,6 +101,9 @@ permissions:
 jobs:
   inventory:
     runs-on: ubuntu-24.04
+    env:
+      KBUILD_BUILD_USER: ML
+      KBUILD_BUILD_HOST: LUXURY-KERNEL
     steps:
       - uses: actions/checkout@v4
 
@@ -797,6 +800,7 @@ jobs:
           ccache --max-size=1G
           make -C "$kernel" ARCH=arm64 LLVM=1 CC="ccache clang" -j2 Image vmlinux modules
           ccache --show-stats
+          python3 tools/a31_66_kernel_identity.py "$kernel" > reports/a31-kernel-identity.json
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
@@ -1020,6 +1024,7 @@ jobs:
           cp reports/a31-gki-arm64-Image "$bundle/Image"
           cp "$kernel/vmlinux" "$bundle/vmlinux"
           cp "$kernel/System.map" "$bundle/System.map"
+          cp reports/a31-kernel-identity.json "$bundle/"
           cp reports/a31-gki-integration.config "$bundle/.config"
           cp reports/a31-gki-arm64-Module.symvers "$bundle/Module.symvers"
           printf '%s\n' "$release" > "$bundle/kernel.release"
