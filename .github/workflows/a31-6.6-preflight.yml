@@ -5,6 +5,10 @@ on:
   push:
     branches: [a31-6.6-bringup]
     paths:
+      - tools/a31_66_kernel_identity.py
+      - tests/test_a31_66_kernel_identity.py
+      - tools/a31_66_boot_diagnostics.py
+      - tests/test_a31_66_boot_diagnostics.py
       - tools/a31_66_a315f_placement.py
       - tools/test_a31_66_a315f_placement.py
       - tools/a31_66_a315f_reserved.py
