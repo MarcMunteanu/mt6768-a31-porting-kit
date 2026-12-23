@@ -207,6 +207,13 @@ def matched_inputs(root, commit, required_config=()):
             or manifest["head_commit"] != commit or manifest["kernel_target"] != "android15-6.6"
             or "SM-A315F" not in manifest["device"] or manifest["flashable"] is not False):
         raise ValueError("unexpected A315F bundle revision or target")
+    # Reject unsafe archive paths before consuming any module or DT payload.
+    for entry in manifest["files"]:
+        name = entry["path"]
+        path = Path(name)
+        if (not name or path.is_absolute() or ".." in path.parts
+                or path.as_posix() != name or "\\" in name):
+            raise ValueError("unsafe bundle manifest path " + name)
     files = {e["path"]: e for e in manifest["files"]}
     if len(files) != len(manifest["files"]):
         raise ValueError("duplicate manifest entry")
