@@ -20,7 +20,7 @@ case "$mode" in
       grep -qx "CONFIG_${option}=y" "$kernel/.config"
     done
     mkdir -p "$report"
-    for stage in ARCH_SETUP_RETURNED CONSOLE_INIT_RETURNED BASIC_SETUP_RETURNED; do
+    for stage in ARCH_SETUP_ENTERED ARCH_SETUP_RETURNED CONSOLE_INIT_RETURNED BASIC_SETUP_RETURNED; do
       grep -aFq "LUXURY_V43_STAGE: $stage" "$kernel/arch/arm64/boot/Image"
     done
     grep -E '[[:space:]][tT][[:space:]]mtk8250_probe$' "$kernel/System.map" > "$report/linked-symbols.txt"
