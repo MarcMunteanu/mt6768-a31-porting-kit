@@ -106,7 +106,7 @@ def profile_ramdisk(ramdisk, profile):
 
 
 def build(stock, image, dtb, partition_size=None, layout_profile="stock-partition",
-          ramdisk_profile="stock"):
+          ramdisk_profile="stock", module_payload=None):
     info = parse_boot_v2(stock)
     if info["board"] != "SRPSL24A005":
         raise ValueError(f"unexpected A31 board field: {info['board']!r}")
@@ -139,6 +139,13 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
         )
     source_ramdisk = ramdisk
     ramdisk, ramdisk_change = profile_ramdisk(ramdisk, ramdisk_profile)
+    if module_payload is not None:
+        if __package__:
+            from .a31_66_ramdisk_modules import insert
+        else:
+            from a31_66_ramdisk_modules import insert
+        ramdisk = insert(ramdisk, module_payload)
+        ramdisk_change["module_archive_inserted"] = True
     second = b""
     recovery_dtbo = b""
     dt_table = build_dt_table(dtb, page)
@@ -327,18 +334,38 @@ def matched_inputs(root, commit, required_config=()):
                            unresolved_ranges=placement["dynamic_layout"]["no_fit"])
 
 
-def matched_boot(stock, root, commit, ramdisk_profile="stock"):
+def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=False):
     evidence = Path(__file__).resolve().parents[1] / "sources/a31-6.6-first-stage-ramdisk-evidence.json"
     expected = json.loads(evidence.read_text())["stock"]
     if hashlib.sha256(stock).hexdigest() != expected["boot_sha256"]:
         raise ValueError("matched packaging requires the pinned A315F stock boot")
     image, dt, provenance = matched_inputs(
         root, commit, required_config=("EROFS_FS",) if ramdisk_profile == "system-erofs" else ())
-    output, report = build(stock, image, dt, ramdisk_profile=ramdisk_profile)
+    payload = None
+    if install_modules:
+        manifest = json.loads((root / "manifest.json").read_text())
+        files = {e["path"]: e for e in manifest["files"]}
+        names = (root / "modules/modules.load").read_text().splitlines()
+        payload = {}
+        for name in names + ["modules.load", "modules.dep", "modules.alias", "modules.softdep"]:
+            key = "modules/" + name
+            data = (root / key).read_bytes()
+            if hashlib.sha256(data).hexdigest() != files[key]["sha256"]:
+                raise ValueError("module changed after validation")
+            payload[name] = data
+    output, report = build(stock, image, dt, ramdisk_profile=ramdisk_profile, module_payload=payload)
     original = parse_boot_v2(stock)
     source_ramdisk = stock[original["ramdisk_offset"]:
                            original["ramdisk_offset"] + original["ramdisk_size"]]
     expected_ramdisk, _ = profile_ramdisk(source_ramdisk, ramdisk_profile)
+    if payload is not None:
+        if __package__:
+            from .a31_66_ramdisk_modules import insert
+        else:
+            from a31_66_ramdisk_modules import insert
+        expected_ramdisk = insert(expected_ramdisk, payload)
+        provenance["modules_installed"] = True
+        provenance["module_runtime_verified"] = False
     header = parse_boot_v2(output)
     k, r, d = (header[x + "_offset"] for x in ("kernel", "ramdisk", "dtb"))
     table = output[d:d+header["dtb_size"]]
@@ -364,6 +391,7 @@ def main():
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
     parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics", "v4.2-luxury-logs", "v4.3.1-luxury-logs"), default="stock")
+    parser.add_argument("--install-modules", action="store_true")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--dtb", type=Path)
@@ -374,8 +402,10 @@ def main():
         if not args.bundle or not args.commit or args.image or args.dtb or args.layout_profile != "stock-partition":
             parser.error("use --bundle with --commit and stock-partition only")
         output, report = matched_boot(args.stock_boot.read_bytes(), args.bundle, args.commit,
-                                      ramdisk_profile=args.ramdisk_profile)
+                                      ramdisk_profile=args.ramdisk_profile, install_modules=args.install_modules)
     else:
+        if args.install_modules:
+            parser.error("--install-modules requires a matched bundle")
         if args.ramdisk_profile != "stock":
             parser.error("the audited EROFS profile requires --bundle and --commit")
         if not args.image or not args.dtb:
