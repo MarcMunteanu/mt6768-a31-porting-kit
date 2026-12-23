@@ -49,7 +49,13 @@ def classify(data):
     elif identity: status = 'LUXURY_VERSION_ONLY'
     elif token: status = 'TOKEN_ONLY'
     else: status = 'UNATTRIBUTED'
-    return {'status': status, 'sha256': digest, 'bytes': len(data),
+    # initcall_debug output is useful only when the retained record is attributable.
+    # A returned initcall is not proof of successful device initialization.
+    calls = []
+    if status == 'MATCHED_V4_2_TEXT':
+        for match in re.finditer(rb'(?m)^(?:[^\n]*?\] )?initcall ([A-Za-z0-9_.]+)(?:\+[^ \n]+)? returned (-?[0-9]+) after ([0-9]+) usecs', data):
+            calls.append({'symbol': match[1].decode(), 'return_code': int(match[2]), 'duration_us': int(match[3])})
+    return {'last_observed_initcall_returns': calls[-16:], 'status': status, 'sha256': digest, 'bytes': len(data),
             'expected_kernel_banner': identity, 'expected_log_token': token,
             'known_previous_console': digest == OLD_CONSOLE}
 
