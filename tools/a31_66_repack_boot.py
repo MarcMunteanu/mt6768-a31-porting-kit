@@ -266,6 +266,9 @@ def matched_inputs(root, commit, required_config=()):
         tags = [part for part in module.split(b"\0") if part.startswith(b"vermagic=")]
         if len(tags) != 1 or tags[0][len(b"vermagic="):].split(b" ", 1)[0] != release.encode("ascii"):
             raise ValueError("module vermagic release mismatch: " + name)
+        if (len(module) < 64 or module[:6] != b"\x7fELF\x02\x01"
+                or struct.unpack_from("<HH", module, 16) != (1, 183)):
+            raise ValueError("module is not an ARM64 relocatable ELF: " + name)
     image = checked("Image")
     dt = checked("dt/mt6768-a315f-reserved.dtb")
     placement = json.loads(checked("a315f-placement.json"))
