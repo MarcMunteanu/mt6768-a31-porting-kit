@@ -38,24 +38,28 @@ READS = {
 LIST = 'for f in /sys/fs/pstore/*; do if [ -f "$f" ]; then printf "%s\\n" "${f##*/}"; fi; done'
 
 
-def classify(data):
+def classify(data, release=RELEASE, log_id=LOG_ID):
+    matched = 'MATCHED_V4_2_TEXT' if log_id == LOG_ID else 'MATCHED_V4_3_1_TEXT'
     digest = hashlib.sha256(data).hexdigest()
-    identity = ('Linux version '+RELEASE+' (ML@LUXURY-KERNEL)').encode() in data
-    token = re.search(rb'(?:^|[\s\x00])luxury\.log_id='+LOG_ID.encode()+rb'(?=$|[\s\x00])', data) is not None
+    identity = ('Linux version '+release+' (ML@LUXURY-KERNEL)').encode() in data
+    token = re.search(rb'(?:^|[\s\x00])luxury\.log_id='+log_id.encode()+rb'(?=$|[\s\x00])', data) is not None
     old = digest == OLD_CONSOLE or re.search(rb'4\.14\.[0-9]+', data) is not None
     if old and (identity or token): status = 'MIXED_OR_AMBIGUOUS'
     elif old: status = 'OLD_4_14'
-    elif identity and token: status = 'MATCHED_V4_2_TEXT'
+    elif identity and token: status = matched
     elif identity: status = 'LUXURY_VERSION_ONLY'
     elif token: status = 'TOKEN_ONLY'
     else: status = 'UNATTRIBUTED'
     # initcall_debug output is useful only when the retained record is attributable.
     # A returned initcall is not proof of successful device initialization.
     calls = []
-    if status == 'MATCHED_V4_2_TEXT':
+    if status == matched:
         for match in re.finditer(rb'(?m)^(?:[^\n]*?\] )?initcall ([A-Za-z0-9_.]+)(?:\+[^ \n]+)? returned (-?[0-9]+) after ([0-9]+) usecs', data):
             calls.append({'symbol': match[1].decode(), 'return_code': int(match[2]), 'duration_us': int(match[3])})
-    return {'last_observed_initcall_returns': calls[-16:], 'status': status, 'sha256': digest, 'bytes': len(data),
+    stages = []
+    if status == matched and log_id != LOG_ID:
+        stages = [m.decode() for m in re.findall(rb'LUXURY_V43_STAGE: (ARCH_SETUP_RETURNED|CONSOLE_INIT_RETURNED|BASIC_SETUP_RETURNED)', data)]
+    return {'observed_boot_stages': stages, 'last_observed_initcall_returns': calls[-16:], 'status': status, 'sha256': digest, 'bytes': len(data),
             'expected_kernel_banner': identity, 'expected_log_token': token,
             'known_previous_console': digest == OLD_CONSOLE}
 
