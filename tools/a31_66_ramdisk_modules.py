@@ -6,7 +6,10 @@ No vendor replacement or automatic module loading is performed here.
 import gzip
 import stat
 import re
-from a31_66_system_erofs import _parse, require
+if __package__:
+    from .a31_66_system_erofs import _parse, require
+else:
+    from a31_66_system_erofs import _parse, require
 
 
 def insert(compressed, modules):
