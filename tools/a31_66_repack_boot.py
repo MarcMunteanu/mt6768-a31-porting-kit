@@ -190,6 +190,8 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
         "stock_ramdisk_sha256": hashlib.sha256(source_ramdisk).hexdigest(),
         "ramdisk_sha256": hashlib.sha256(ramdisk).hexdigest(),
         "ramdisk_profile": ramdisk_profile,
+        "ramdisk_load_interval": [ramdisk_addr, ramdisk_addr + len(ramdisk)],
+        "dt_table_load_interval": [info["dtb_addr"], info["dtb_addr"] + len(dt_table)],
         "ramdisk_change": ramdisk_change,
         "stock_ramdisk_identity": "SM-A315F/a31",
         "replacement_image_sha256": hashlib.sha256(image).hexdigest(),
@@ -373,6 +375,7 @@ def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=F
         expected_ramdisk = insert(expected_ramdisk, payload)
         provenance["modules_installed"] = True
         provenance["module_runtime_verified"] = False
+        provenance["first_stage_autoload_possible"] = True
     header = parse_boot_v2(output)
     k, r, d = (header[x + "_offset"] for x in ("kernel", "ramdisk", "dtb"))
     table = output[d:d+header["dtb_size"]]
