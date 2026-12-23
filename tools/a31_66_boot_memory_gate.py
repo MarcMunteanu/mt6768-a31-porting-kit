@@ -37,7 +37,10 @@ def memory(nodes):
                 fixed += [(path,a,s) for a,s in struct.iter_unpack('>QQ',p['reg'])]
             else:
                 dynamic.append(path)
-    check(regions and all(s>0 for _,s in regions), 'missing usable RAM')
+    check(regions and all(s>0 and a+s <= 1 << 64 for a,s in regions), 'missing or invalid usable RAM')
+    ordered = sorted(regions)
+    check(all(a+s <= b for (a,s),(b,_) in zip(ordered,ordered[1:])),
+          'overlapping DRAM banks')
     for path,a,s in fixed:
         check(s>0 and any(a>=b and a+s<=b+l for b,l in regions), 'reservation outside DT RAM: '+path)
     for i,(p,a,s) in enumerate(fixed):
