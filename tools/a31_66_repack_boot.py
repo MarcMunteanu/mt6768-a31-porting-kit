@@ -146,7 +146,6 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
     header = bytearray(stock[:page])
     struct.pack_into("<I", header, 8, len(kernel))
     struct.pack_into("<I", header, 16, len(ramdisk))
-    struct.pack_into("<I", header, 16, len(ramdisk))
     struct.pack_into("<I", header, 24, 0)
     struct.pack_into("<I", header, 1632, 0)
     struct.pack_into("<Q", header, 1636, 0)
@@ -299,6 +298,8 @@ def matched_inputs(root, commit, required_config=()):
             return module[offset:offset + size]
         table = section_bytes(sections[strings])
         for section in sections:
+            if section[0] >= len(table) or b"\0" not in table[section[0]:]:
+                raise ValueError("invalid module section name: " + name)
             label = table[section[0]:].split(b"\0", 1)[0]
             if label != b"__versions":
                 continue
