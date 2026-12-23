@@ -1,7 +1,7 @@
 """Experimental deterministic first-stage module archive insertion.
 
 Caller must validate the matched kernel bundle before invoking this helper.
-No vendor replacement or automatic module loading is performed here.
+No vendor replacement is performed here. Android first-stage init may load\nmodules listed in the inserted modules.load; runtime safety is not established.
 """
 import gzip
 import stat
