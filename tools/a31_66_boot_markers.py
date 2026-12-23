@@ -20,6 +20,10 @@ def instrument(source):
                 raise ValueError("misplaced boot marker: " + stage)
         else:
             source = source.replace(needle, needle + marker)
+    anchor = "\tsetup_arch(&command_line);\n"
+    before = '\tpr_notice("LUXURY_V43_STAGE: ARCH_SETUP_ENTERED\\n");\n'
+    if before not in source:
+        source = source.replace(anchor, before + anchor)
     return source
 
 if __name__ == "__main__":
