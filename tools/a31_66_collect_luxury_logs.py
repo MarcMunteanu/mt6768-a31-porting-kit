@@ -64,15 +64,17 @@ def classify(data, release=RELEASE, log_id=LOG_ID):
             'known_previous_console': digest == OLD_CONSOLE}
 
 
-def summary(files, boot_hash_output, expected_hash):
+def summary(files, boot_hash_output, expected_hash, log_id=LOG_ID):
+    v42 = log_id == LOG_ID
+    matched = 'MATCHED_V4_2_TEXT' if v42 else 'MATCHED_V4_3_1_TEXT'
     hashes = re.findall(rb'(?m)^([a-fA-F0-9]{64})\s+', boot_hash_output)
     unique = {v.decode().lower() for v in hashes}
     boot = ('matches_expected' if unique == {expected_hash} else
             'different_image' if len(unique) == 1 else
             'ambiguous' if len(unique) > 1 else 'unavailable')
-    evidence = any(x['status'] == 'MATCHED_V4_2_TEXT' for x in files.values())
-    return {'boot_partition': boot, 'attributable_v42_pstore_text': evidence,
-            'outcome': 'V4_2_TEXT_FOUND' if evidence else
+    evidence = any(x['status'] == matched for x in files.values())
+    return {'boot_partition': boot, ('attributable_v42_pstore_text' if v42 else 'attributable_v431_pstore_text'): evidence,
+            'outcome': ('V4_2_TEXT_FOUND' if v42 else 'V4_3_1_TEXT_FOUND') if evidence else
                        'CANDIDATE_WRITTEN_NO_ATTRIBUTABLE_LOG' if boot == 'matches_expected' else
                        'NO_ATTRIBUTABLE_LOG',
             'physical_boot_success_proven': False, 'latest_attempt_proven': False,
@@ -102,9 +104,11 @@ class Adb:
 
 
 
-def capture(adb, root, expected_hash):
+def capture(adb, root, expected_hash, release=RELEASE, log_id=LOG_ID):
+    version = 'v4.2' if log_id == LOG_ID else 'v4.3.1'
+    matched = 'MATCHED_V4_2_TEXT' if log_id == LOG_ID else 'MATCHED_V4_3_1_TEXT'
     root.mkdir(parents=True, exist_ok=False)
-    meta = {'schema': 1, 'expected_log_id': LOG_ID, 'expected_release': RELEASE,
+    meta = {'schema': 1, 'expected_log_id': log_id, 'expected_release': release,
             'expected_boot_sha256': expected_hash, 'commands': {}, 'pstore': {}}
     for name, cmd in READS.items():
         code, data = adb.read(cmd)
@@ -123,11 +127,11 @@ def capture(adb, root, expected_hash):
             meta['pstore_listing_error'] = 'unsafe basename rejected'
             continue
         code, data = adb.read('cat /sys/fs/pstore/'+name)
-        record = classify(data) if code == 0 else {'status': 'READ_FAILED', 'bytes': len(data)}
+        record = classify(data, release, log_id) if code == 0 else {'status': 'READ_FAILED', 'bytes': len(data)}
         record['exit_code'] = code
         # Always retain original basename and raw bytes. MATCHED is used only for validated content.
-        label = 'MATCHED' if record['status'] == 'MATCHED_V4_2_TEXT' else 'RAW_'+record['status']
-        target = 'LUXURY_v4.2_'+label+'_'+name
+        label = 'MATCHED' if record['status'] == matched else 'RAW_'+record['status']
+        target = 'LUXURY_'+version+'_'+label+'_'+name
         (root/target).write_bytes(data)
         record['capture_file'] = target;meta['pstore'][name] = record
     mounts = (root/'READER_mounts.txt').read_bytes().splitlines()
@@ -139,7 +143,7 @@ def capture(adb, root, expected_hash):
     # Never treat those bytes as proof of the currently written boot image.
     boot_read = meta['commands']['BOOT_PARTITION_SHA256.txt']
     boot_output = (root/'BOOT_PARTITION_SHA256.txt').read_bytes() if boot_read['exit_code'] == 0 else b''
-    meta.update(summary(meta['pstore'], boot_output, expected_hash))
+    meta.update(summary(meta['pstore'], boot_output, expected_hash, log_id))
     (root/'LUXURY_REPORT.json').write_text(json.dumps(meta, indent=2)+'\n')
     (root/'LUXURY_RESULT.txt').write_text(meta['outcome']+'\n'+meta['note']+'\n')
     return meta
