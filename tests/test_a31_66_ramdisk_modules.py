@@ -30,6 +30,16 @@ class RamdiskModulesTests(unittest.TestCase):
         for name, data in self.modules.items():
             self.assertEqual(actual["lib/modules/" + name]["data"], data)
 
+    def test_dependency_order(self):
+        modules = dict(self.modules, **{"b.ko": b"provider",
+                       "modules.load": b"b.ko\na.ko\n",
+                       "modules.dep": b"a.ko: b.ko\nb.ko:\n"})
+        insert(self.stock, modules)
+        for bad in (b"a.ko: missing.ko\nb.ko:\n",
+                    b"a.ko:\nb.ko: a.ko\n", b"a.ko:\n"):
+            with self.assertRaises(ValueError):
+                insert(self.stock, dict(modules, **{"modules.dep": bad}))
+
     def test_refuse_existing_modules(self):
         with self.assertRaises(ValueError):
             insert(insert(self.stock, self.modules), self.modules)
