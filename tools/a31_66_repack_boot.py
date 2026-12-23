@@ -345,7 +345,10 @@ def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=F
     if install_modules:
         manifest = json.loads((root / "manifest.json").read_text())
         files = {e["path"]: e for e in manifest["files"]}
-        names = (root / "modules/modules.load").read_text().splitlines()
+        order = (root / "modules/modules.load").read_bytes()
+        if hashlib.sha256(order).hexdigest() != files["modules/modules.load"]["sha256"]:
+            raise ValueError("module order changed after validation")
+        names = order.decode("ascii").splitlines()
         payload = {}
         for name in names + ["modules.load", "modules.dep", "modules.alias", "modules.softdep"]:
             key = "modules/" + name
