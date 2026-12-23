@@ -130,3 +130,10 @@ class LuxuryLogs(unittest.TestCase):
             self.assertEqual(r['boot_partition'], 'unavailable')
             self.assertEqual(r['outcome'], 'NO_ATTRIBUTABLE_LOG')
             self.assertEqual(r['commands']['BOOT_PARTITION_SHA256.txt']['exit_code'], 1)
+
+    def test_initcall_evidence_requires_attributed_record(self):
+        line = b'[    1.123] initcall example_probe+0x0/0x10 returned -19 after 42 usecs\n'
+        self.assertEqual(classify(GOOD + line)['last_observed_initcall_returns'],
+                         [{'symbol': 'example_probe', 'return_code': -19, 'duration_us': 42}])
+        self.assertEqual(classify(line)['last_observed_initcall_returns'], [])
+        self.assertEqual(classify(GOOD + b'4.14.186\n' + line)['last_observed_initcall_returns'], [])
