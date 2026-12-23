@@ -38,6 +38,14 @@ def joint_witness(requests):
     if len(requests) > 7:
         raise ValueError("unreviewed allocation inventory")
 
+    for path, request in requests.items():
+        size, quantum = request["size"], request["alignment"]
+        if size <= 0 or quantum <= 0 or quantum & (quantum - 1):
+            raise ValueError("invalid allocation geometry: " + path)
+        for lo, hi in request["free_intervals"]:
+            if not 0 <= lo < hi <= 2**64:
+                raise ValueError("invalid allocation interval: " + path)
+
     def place(remaining, cursor):
         if not remaining:
             return {}
