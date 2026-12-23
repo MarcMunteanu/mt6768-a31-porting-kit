@@ -42,6 +42,13 @@ class A31BootRepackTest(unittest.TestCase):
         stock += ramdisk + b"\0" * (page - len(ramdisk))
         return bytes(stock).ljust(33554432, b"\0"), ramdisk
 
+    def test_rejects_oversized_dt_table(self):
+        stock, _ = self.fixture()
+        image = bytearray(4096)
+        image[56:60] = b"ARMd"
+        with self.assertRaisesRegex(ValueError, "DT table exceeds"):
+            build(stock, bytes(image), b"\xd0\x0d\xfe\xed" + bytes(0x80000))
+
     def test_rejects_ramdisk_physical_overlap(self):
         stock, _ = self.fixture()
         stock = bytearray(stock)
