@@ -172,6 +172,13 @@ def verify(image, dt, config):
         free_intervals=feasible_ranges(pool, pool, layout["banks"], occupied))
     witness = joint_witness(candidates)
     require(witness is not None, "dynamic requests compete for the same space")
+    # Distinguish a partial geometric witness from a complete boot-memory plan.
+    layout["physical_test_blockers"] = [
+        {"reservation": path, "reason": "no aligned allocation in static DT RAM",
+         "size": layout["requests"][path]["size"],
+         "allowed": layout["requests"][path]["allowed"]}
+        for path in layout["no_fit"]
+    ]
     layout["joint_model"] = dict(half_open_intervals=witness,
                                  excluded_requests=layout["no_fit"],
                                  default_cma_alignment=pool,
