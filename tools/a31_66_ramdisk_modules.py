@@ -29,6 +29,15 @@ def insert(compressed, modules):
     require(len(order) == len(set(order)) and set(order) ==
             {n for n in modules if n.endswith(".ko")} and bool(order),
             "module inventory mismatch")
+    positions = {name: i for i, name in enumerate(order)}
+    seen = set()
+    for line in modules["modules.dep"].decode("ascii").splitlines():
+        owner, sep, deps = line.partition(":")
+        require(sep and owner in positions and owner not in seen, "invalid module dependency owner")
+        seen.add(owner)
+        require(all(d in positions and positions[d] < positions[owner] for d in deps.split()),
+                "invalid module dependency order")
+    require(seen == set(order), "incomplete dependency index")
     inode = max(e["fields"][0] for e in entries) + 1
     def encode(name, mode, data):
         nonlocal inode
