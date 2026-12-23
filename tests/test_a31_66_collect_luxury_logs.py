@@ -36,6 +36,11 @@ class LuxuryLogs(unittest.TestCase):
         self.assertEqual(classify(old)['status'],'OLD_4_14')
         self.assertEqual(classify(old+GOOD)['status'],'MIXED_OR_AMBIGUOUS')
 
+    def test_known_cross_version_token_is_ambiguous(self):
+        other = b'Kernel command line: luxury.log_id=LUXURY_A315F_V4_3_1\n'
+        self.assertEqual(classify(GOOD+other)['status'],'MIXED_OR_AMBIGUOUS')
+        self.assertEqual(classify(BANNER+other)['status'],'MIXED_OR_AMBIGUOUS')
+
     def test_written_image_is_not_proof_of_execution(self):
         x=summary({},(SHA+'  /dev/block/by-name/boot\n').encode(),SHA)
         self.assertEqual(x['outcome'],'CANDIDATE_WRITTEN_NO_ATTRIBUTABLE_LOG')
