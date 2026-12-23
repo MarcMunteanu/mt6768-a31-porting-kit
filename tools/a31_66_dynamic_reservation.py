@@ -14,6 +14,17 @@ def feasible_ranges(size, alignment, banks, fixed, alloc_ranges=None):
     for start, end in banks + fixed + allowed:
         if not 0 <= start < end <= 2**64:
             raise ValueError('invalid physical interval')
+    # Normalize overlapping/adjacent DRAM banks before testing contiguous heaps.
+    def merge(intervals):
+        merged = []
+        for lo, hi in sorted(intervals):
+            if merged and lo <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(hi, merged[-1][1]))
+            else:
+                merged.append((lo, hi))
+        return merged
+
+    banks, allowed, fixed = merge(banks), merge(allowed), merge(fixed)
     result = set()
     for lo, hi in banks:
         for a, b in allowed:
