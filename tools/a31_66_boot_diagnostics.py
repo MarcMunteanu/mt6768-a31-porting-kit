@@ -5,6 +5,8 @@ import hashlib
 PROFILE = 'v4.1-diagnostics'
 PROFILE_V42 = 'v4.2-luxury-logs'
 LOG_ID = 'LUXURY_A315F_V4_2_K167'
+PROFILE_V43 = 'v4.3.1-luxury-logs'
+LOG_ID_V43 = 'LUXURY_A315F_V4_3_1'
 V41_SHA256 = '264bda355fb73d57cecd64148ab36b9a976f891959a052da0697c5408c4ca05a'
 BASE_CMDLINE = b'bootopt=64S3,32N2,64N2 loop.max_part=7'
 PARAMETERS = (b'ignore_loglevel', b'initcall_debug', b'printk.time=1',
@@ -15,7 +17,7 @@ RANGES = ((64, 576), (608, 1632))
 def apply(data, profile):
     if profile == 'stock':
         return data, {'profile': 'stock', 'changed': False}
-    if profile not in (PROFILE, PROFILE_V42):
+    if profile not in (PROFILE, PROFILE_V42, PROFILE_V43):
         raise ValueError('unknown diagnostic profile')
     if len(data) != 33554432 or data[:8] != b'ANDROID!':
         raise ValueError('diagnostics require partition-sized A315F boot image')
@@ -36,6 +38,17 @@ def apply(data, profile):
         raise ValueError('unexpected command line or profile already applied')
     parameters = PARAMETERS if profile == PROFILE else PARAMETERS[:-1] + (
         b'a31_diag.version=v4.2', ('luxury.log_id='+LOG_ID).encode())
+    if profile == PROFILE_V43:
+        import gzip
+        size = struct.unpack_from('<I', data, 8)[0]
+        if not 0 < size <= len(data) - 2048:
+            raise ValueError('invalid kernel payload size')
+        image = gzip.decompress(data[2048:2048 + size])
+        for stage in (b'ARCH_SETUP_RETURNED', b'CONSOLE_INIT_RETURNED', b'BASIC_SETUP_RETURNED'):
+            if b'LUXURY_V43_STAGE: ' + stage not in image:
+                raise ValueError('v4.3.1 requires newly instrumented Image')
+        parameters = PARAMETERS[:-1] + (
+            b'a31_diag.version=v4.3.1', ('luxury.log_id='+LOG_ID_V43).encode())
     command = original + b' ' + b' '.join(parameters)
     # Keep each field NUL terminated, including the unused extended field.
     if len(command) >= RANGES[0][1] - RANGES[0][0]:
