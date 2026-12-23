@@ -124,6 +124,14 @@ def compare_fdt(report, dt, reference):
     result["candidate_only_fixed"] = sorted(required[k] for k in required.keys() - seen)
     result["candidate_dt_sha256"] = sha(dt)
     result["reference_dynamic_count"] = len(old_dynamic)
+    # Report dynamic heaps absent from the candidate as separate blockers.
+    # A successful replay of candidate requests cannot certify omitted heaps.
+    candidate_dynamic = set(report["dynamic_layout"]["requests"])
+    result["reference_only_dynamic"] = sorted(set(old_dynamic) - candidate_dynamic)
+    result["candidate_only_dynamic"] = sorted(candidate_dynamic - set(old_dynamic))
+    result["dynamic_inventory_matches"] = not (
+        result["reference_only_dynamic"] or result["candidate_only_dynamic"])
+    result["reference_dynamic_ownership_verified"] = False
     return result
 
 
