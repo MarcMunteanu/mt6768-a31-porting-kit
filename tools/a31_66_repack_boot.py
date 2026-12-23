@@ -146,6 +146,10 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
             from a31_66_ramdisk_modules import insert
         ramdisk = insert(ramdisk, module_payload)
         ramdisk_change["module_archive_inserted"] = True
+    # The bootloader uses physical addresses, not packed file offsets.
+    ramdisk_addr = struct.unpack_from("<I", stock, 20)[0]
+    if ramdisk_addr >= info["dtb_addr"] or ramdisk_addr + len(ramdisk) > info["dtb_addr"]:
+        raise ValueError("compressed ramdisk overlaps DTB load address")
     second = b""
     recovery_dtbo = b""
     dt_table = build_dt_table(dtb, page)
