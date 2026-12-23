@@ -283,6 +283,33 @@ def matched_inputs(root, commit, required_config=()):
         exports[fields[1]] = crc
     if not exports:
         raise ValueError("empty kernel symbol export table")
+    # Compare imported kernel symbols in the classic ARM64 __versions table.
+    # External-provider symbols are left to the existing dependency audit.
+    for name in names:
+        module = checked("modules/" + name)
+        shoff = struct.unpack_from("<Q", module, 40)[0]
+        entsize, count, strings = struct.unpack_from("<HHH", module, 58)
+        if entsize != 64 or not 0 < count or strings >= count or shoff + count * entsize > len(module):
+            raise ValueError("invalid module section table: " + name)
+        sections = [struct.unpack_from("<IIQQQQIIQQ", module, shoff + i * entsize) for i in range(count)]
+        def section_bytes(section):
+            offset, size = section[4:6]
+            if offset + size > len(module):
+                raise ValueError("truncated module section: " + name)
+            return module[offset:offset + size]
+        table = section_bytes(sections[strings])
+        for section in sections:
+            label = table[section[0]:].split(b"\0", 1)[0]
+            if label != b"__versions":
+                continue
+            records = section_bytes(section)
+            if len(records) % 64:
+                raise ValueError("invalid classic modversion table: " + name)
+            for offset in range(0, len(records), 64):
+                crc = struct.unpack_from("<Q", records, offset)[0]
+                symbol = records[offset + 8:offset + 64].split(b"\0", 1)[0].decode("ascii")
+                if symbol in exports and crc != exports[symbol]:
+                    raise ValueError("kernel symbol CRC mismatch: " + name + ":" + symbol)
     image = checked("Image")
     dt = checked("dt/mt6768-a315f-reserved.dtb")
     # Verify that the release advertised by the module bundle is also in Image.
