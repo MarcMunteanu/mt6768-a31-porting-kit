@@ -120,7 +120,11 @@ def capture(adb, root, expected_hash):
         row.split()[1:3] == [b'/sys/fs/pstore', b'pstore'] for row in mounts)
     meta['recovery_bootmode_reported'] = b'recovery' in (root/'READER_bootmode.txt').read_bytes().lower()
     meta['reader_logs_are_not_previous_boot_evidence'] = True
-    meta.update(summary(meta['pstore'], (root/'BOOT_PARTITION_SHA256.txt').read_bytes(), expected_hash))
+    # Failed ADB reads can contain partial stdout or stderr with a digest.
+    # Never treat those bytes as proof of the currently written boot image.
+    boot_read = meta['commands']['BOOT_PARTITION_SHA256.txt']
+    boot_output = (root/'BOOT_PARTITION_SHA256.txt').read_bytes() if boot_read['exit_code'] == 0 else b''
+    meta.update(summary(meta['pstore'], boot_output, expected_hash))
     (root/'LUXURY_REPORT.json').write_text(json.dumps(meta, indent=2)+'\n')
     (root/'LUXURY_RESULT.txt').write_text(meta['outcome']+'\n'+meta['note']+'\n')
     return meta
