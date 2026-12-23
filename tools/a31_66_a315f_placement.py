@@ -181,6 +181,17 @@ def verify(image, dt, config):
     witness = joint_witness(candidates)
     require(witness is not None, "dynamic requests compete for the same space")
     # Distinguish a partial geometric witness from a complete boot-memory plan.
+    # Model both installed DRAM capacities for both board variants.
+    # These are hypothetical contiguous banks, never firmware handoff evidence.
+    layout["capacity_models"] = {}
+    for gib in (4, 6):
+        banks = [(0x40000000, 0x40000000 + (gib << 30))]
+        model = replay_ranges(layout, fixed, banks, [])
+        model["devices"] = ["SM-A315F", "SM-A315G"]
+        model["installed_ram_gib"] = gib
+        model["synthetic_contiguous_bank"] = True
+        model["physical_handoff_verified"] = False
+        layout["capacity_models"][str(gib)] = model
     layout["physical_test_blockers"] = [
         {"reservation": path, "reason": "no aligned allocation in static DT RAM",
          "size": layout["requests"][path]["size"],
