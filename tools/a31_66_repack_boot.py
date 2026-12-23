@@ -321,7 +321,7 @@ def main():
     )
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
-    parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics", "v4.2-luxury-logs"), default="stock")
+    parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics", "v4.2-luxury-logs", "v4.3.1-luxury-logs"), default="stock")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
     parser.add_argument("--dtb", type=Path)
