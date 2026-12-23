@@ -244,6 +244,19 @@ def matched_inputs(root, commit, required_config=()):
         raise ValueError("unexpected module set")
     for n in names + ["modules.dep", "modules.alias", "modules.softdep"]:
         checked("modules/" + n)
+    # Flat depmod index must agree with the exact module load order.
+    positions = {name: i for i, name in enumerate(names)}
+    indexed = set()
+    for line in checked("modules/modules.dep").decode("ascii").splitlines():
+        owner, sep, deps = line.partition(":")
+        if not sep or owner not in positions or owner in indexed:
+            raise ValueError("invalid module dependency owner: " + owner)
+        indexed.add(owner)
+        for dep in deps.split():
+            if dep not in positions or positions[dep] >= positions[owner]:
+                raise ValueError("missing or late module dependency: " + dep)
+    if indexed != set(names):
+        raise ValueError("incomplete module dependency index")
     release = checked("kernel.release").decode("ascii").strip()
     if not release.startswith("6.6.") or release != manifest["kernel_release"]:
         raise ValueError("kernel release mismatch")
