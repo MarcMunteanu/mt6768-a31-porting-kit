@@ -116,3 +116,17 @@ class LuxuryLogs(unittest.TestCase):
             r=capture(FakeAdb(files),Path(td)/'logs',SHA)
             self.assertEqual(len(r['pstore']),79)
             self.assertNotIn('pstore_listing_error',r)
+
+    def test_failed_boot_checksum_read_cannot_prove_written_image(self):
+        fake = FakeAdb()
+        original = fake.read
+        def read(cmd):
+            if cmd == READS['BOOT_PARTITION_SHA256.txt']:
+                return 1, (SHA + '  /dev/block/by-name/boot\n').encode()
+            return original(cmd)
+        fake.read = read
+        with tempfile.TemporaryDirectory() as td:
+            r = capture(fake, Path(td)/'logs', SHA)
+            self.assertEqual(r['boot_partition'], 'unavailable')
+            self.assertEqual(r['outcome'], 'NO_ATTRIBUTABLE_LOG')
+            self.assertEqual(r['commands']['BOOT_PARTITION_SHA256.txt']['exit_code'], 1)
