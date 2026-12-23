@@ -46,7 +46,8 @@ def classify(data, release=RELEASE, log_id=LOG_ID):
     identity = ('Linux version '+release+' (ML@LUXURY-KERNEL)').encode() in data
     token = re.search(rb'(?:^|[\s\x00])luxury\.log_id='+log_id.encode()+rb'(?=$|[\s\x00])', data) is not None
     other_tokens = set(re.findall(rb'(?:^|[\s\x00])luxury\.log_id=([A-Za-z0-9_]+)', data))
-    mixed = bool(other_tokens - {log_id.encode()})
+    mixed = bool((other_tokens & {LOG_ID.encode(), b'LUXURY_A315F_V4_3_K175',
+                                  b'LUXURY_A315F_V4_3_1'}) - {log_id.encode()})
     old = digest == OLD_CONSOLE or re.search(rb'4\.14\.[0-9]+', data) is not None
     if (old or mixed) and (identity or token): status = 'MIXED_OR_AMBIGUOUS'
     elif old: status = 'OLD_4_14'
