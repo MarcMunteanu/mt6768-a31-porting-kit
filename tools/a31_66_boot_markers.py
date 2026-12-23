@@ -24,6 +24,14 @@ def instrument(source):
     before = '\tpr_notice("LUXURY_V43_STAGE: ARCH_SETUP_ENTERED\\n");\n'
     if before not in source:
         source = source.replace(anchor, before + anchor)
+    # setup_arch has completed memblock discovery; report actual usable RAM.
+    include = "#include <linux/memblock.h>\n"
+    if include not in source:
+        source = include + source
+    marker = '\tpr_notice("LUXURY_DRAM: memblock_bytes=%llu\\n", (unsigned long long)memblock_phys_mem_size());\n'
+    anchor = '\tpr_notice("LUXURY_V43_STAGE: ARCH_SETUP_RETURNED\\n");\n'
+    if marker not in source:
+        source = source.replace(anchor, anchor + marker)
     return source
 
 if __name__ == "__main__":
