@@ -269,6 +269,20 @@ def matched_inputs(root, commit, required_config=()):
         if (len(module) < 64 or module[:6] != b"\x7fELF\x02\x01"
                 or struct.unpack_from("<HH", module, 16) != (1, 183)):
             raise ValueError("module is not an ARM64 relocatable ELF: " + name)
+    # The exact kernel export table must be present in the matched bundle.
+    exports = {}
+    for line in checked("Module.symvers").decode("ascii").splitlines():
+        fields = line.split()
+        if len(fields) < 4 or not fields[0].startswith("0x"):
+            raise ValueError("invalid kernel symbol version record")
+        crc = int(fields[0], 16)
+        if not 0 <= crc <= 0xffffffff:
+            raise ValueError("invalid kernel symbol CRC")
+        if fields[1] in exports and exports[fields[1]] != crc:
+            raise ValueError("conflicting kernel symbol CRC: " + fields[1])
+        exports[fields[1]] = crc
+    if not exports:
+        raise ValueError("empty kernel symbol export table")
     image = checked("Image")
     dt = checked("dt/mt6768-a315f-reserved.dtb")
     # Verify that the release advertised by the module bundle is also in Image.
