@@ -271,6 +271,10 @@ def matched_inputs(root, commit, required_config=()):
             raise ValueError("module is not an ARM64 relocatable ELF: " + name)
     image = checked("Image")
     dt = checked("dt/mt6768-a315f-reserved.dtb")
+    # Verify that the release advertised by the module bundle is also in Image.
+    banner = b"Linux version " + release.encode("ascii") + b" "
+    if banner not in image:
+        raise ValueError("Image and external module release disagree")
     placement = json.loads(checked("a315f-placement.json"))
     if (placement["image_sha256"] != hashlib.sha256(image).hexdigest()
             or placement["dt_sha256"] != hashlib.sha256(dt).hexdigest()
