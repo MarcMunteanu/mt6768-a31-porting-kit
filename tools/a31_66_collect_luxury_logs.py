@@ -157,7 +157,12 @@ def main():
     args = cli.parse_args()
     expected = json.loads(args.expected.read_text())
     sha = expected.get('boot_sha256', '')
-    if expected.get('log_id') != LOG_ID or expected.get('kernel_release') != RELEASE or not re.fullmatch('[a-f0-9]{64}',sha):
+    log_id = expected.get('log_id', '')
+    release = expected.get('kernel_release', '')
+    valid_identity = ((log_id == LOG_ID and release == RELEASE) or
+        (log_id == 'LUXURY_A315F_V4_3_1' and
+         isinstance(release, str) and re.fullmatch(r'6\.6\.[0-9]+-4k-LUXURY-KERNEL-made-by-ML-[A-Za-z0-9._+-]+', release)))
+    if not valid_identity or not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}',sha):
         cli.error('expected.json identity is not valid for this collector')
     # ADB itself rejects multiple devices unless an explicit --serial is supplied.
     try:
@@ -167,8 +172,9 @@ def main():
     if code or state.strip() != b'LUXURY_ADB_READY':
         cli.error('ADB unavailable/unauthorized/multiple devices; use --serial if needed')
     tag = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_'+uuid.uuid4().hex[:12]
-    root = args.out/('LUXURY_LOGS_v4.2_'+tag)
-    report = capture(Adb(args.adb,args.serial),root,sha)
+    version = 'v4.2' if log_id == LOG_ID else 'v4.3.1'
+    root = args.out/('LUXURY_LOGS_'+version+'_'+tag)
+    report = capture(Adb(args.adb,args.serial),root,sha,release,log_id)
     archive = Path(str(root)+'.zip')
     with zipfile.ZipFile(archive,'x',zipfile.ZIP_DEFLATED) as z:
         for p in sorted(root.iterdir()):z.write(p,root.name+'/'+p.name)
