@@ -153,6 +153,8 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
     second = b""
     recovery_dtbo = b""
     dt_table = build_dt_table(dtb, page)
+    if info["dtb_addr"] == 0x4bc80000 and len(dt_table) > 0x80000:
+        raise ValueError("DT table exceeds audited A31 bootloader slot")
 
     header = bytearray(stock[:page])
     struct.pack_into("<I", header, 8, len(kernel))
