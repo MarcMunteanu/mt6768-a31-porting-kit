@@ -77,7 +77,26 @@ def patch_source(text):
     return text
 
 
+def verify_recovery_reference():
+    """Reject drift between the compiled legacy geometry and both measured readers."""
+    evidence = Path(__file__).resolve().parents[1] / "sources/a31-6.6-ramoops-layout-evidence.json"
+    data = json.loads(evidence.read_text())
+    expected = {"mem_address": 0x4d010000, "mem_size": 0xe0000,
+                "record_size": VALUES["record-size"], "console_size": VALUES["console-size"],
+                "ftrace_size": VALUES["ftrace-size"], "pmsg_size": VALUES["pmsg-size"],
+                "mem_type": VALUES["mem-type"], "ecc": VALUES["ecc-size"]}
+    for reference in (data["effective_parameters"],
+                      data["recovery_crosscheck"]["effective_parameters"]):
+        check(all(reference.get(k) == v for k, v in expected.items()),
+              "measured recovery ramoops geometry drift")
+    check(data["recovery_crosscheck"]["effective_parameters"]["dump_oops"] == 1,
+          "unexpected recovery dump policy")
+    check(data["source"]["order"] == ["dump", "console", "bconsole", "ftrace", "pmsg"],
+          "unexpected legacy allocation order")
+
+
 def transform_dtb(data):
+    verify_recovery_reference()
     h, nodes, _, names = parse(data)
     validate(nodes, True)
     expected = copy.deepcopy(nodes)
