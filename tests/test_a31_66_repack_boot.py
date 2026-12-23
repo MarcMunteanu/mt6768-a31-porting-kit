@@ -32,6 +32,8 @@ class A31BootRepackTest(unittest.TestCase):
         header[:8] = b"ANDROID!"
         struct.pack_into("<I", header, 8, len(kernel))
         struct.pack_into("<I", header, 16, len(ramdisk))
+        struct.pack_into("<I", header, 20, 0x47c80000)
+        struct.pack_into("<Q", header, 1652, 0x4bc80000)
         struct.pack_into("<I", header, 36, page)
         struct.pack_into("<I", header, 40, 2)
         header[48:59] = b"SRPSL24A005"
@@ -39,6 +41,15 @@ class A31BootRepackTest(unittest.TestCase):
         stock = header + kernel + b"\0" * (page - len(kernel))
         stock += ramdisk + b"\0" * (page - len(ramdisk))
         return bytes(stock).ljust(33554432, b"\0"), ramdisk
+
+    def test_rejects_ramdisk_physical_overlap(self):
+        stock, _ = self.fixture()
+        stock = bytearray(stock)
+        struct.pack_into("<Q", stock, 1652, 0x47c80001)
+        image = bytearray(4096)
+        image[56:60] = b"ARMd"
+        with self.assertRaisesRegex(ValueError, "compressed ramdisk overlaps"):
+            build(bytes(stock), bytes(image), b"\xd0\x0d\xfe\xed" + bytes(124))
 
     def test_repack_is_deterministic_and_preserves_ramdisk(self):
         stock, ramdisk = self.fixture()
