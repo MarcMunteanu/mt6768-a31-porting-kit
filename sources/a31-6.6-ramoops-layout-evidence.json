@@ -5,7 +5,13 @@
     "revision": "7094c6dc05cfe30576d0f01bf0109bcc1c369ed5",
     "path": "fs/pstore/ram.c",
     "license": "GPL-2.0",
-    "order": ["dump", "console", "bconsole", "ftrace", "pmsg"]
+    "order": [
+      "dump",
+      "console",
+      "bconsole",
+      "ftrace",
+      "pmsg"
+    ]
   },
   "effective_parameters": {
     "origin": "Owner-supplied read-only sysfs capture; private raw file retained outside repository",
@@ -20,8 +26,33 @@
     "ecc": 0
   },
   "bootloader_console_policy": "Reserve the second 256 KiB console without mapping, wiping or writing it",
-  "reader_compatibility_scope": ["console", "pmsg", "dump region geometry"],
+  "reader_compatibility_scope": [
+    "console",
+    "pmsg",
+    "dump region geometry"
+  ],
   "ftrace_reader_compatibility_verified": false,
   "physical_logging_verified": false,
-  "reset_root_cause_proven": false
+  "reset_root_cause_proven": false,
+  "recovery_crosscheck": {
+    "device": "SM-A315G",
+    "bootloader": "A315GDXU5DXJ1",
+    "environment": "TWRP recovery",
+    "date": "2026-12-23",
+    "effective_parameters": {
+      "mem_address": 1291911168,
+      "mem_size": 917504,
+      "record_size": 4096,
+      "console_size": 262144,
+      "ftrace_size": 4096,
+      "pmsg_size": 65536,
+      "mem_type": 0,
+      "ecc": 0,
+      "dump_oops": 1
+    },
+    "pstore_mounted": true,
+    "pstore_empty": true,
+    "physical_6_6_execution_verified": false,
+    "notes": "Independent recovery sysfs measurement matches the A315F reference. Preserve bootloader console; do not infer runtime compatibility or change DRAM geometry from recovery alone."
+  }
 }
