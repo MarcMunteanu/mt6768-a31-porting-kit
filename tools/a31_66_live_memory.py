@@ -50,6 +50,12 @@ def ownership_geometry(candidate, reference, dtb_bytes):
         n = int.from_bytes(raw, "big")
         require(n and n & (n - 1) == 0, "ramoops size is not a power of two")
         sizes.append(n)
+    if "samsung,a315f-legacy-layout" in ramoops:
+        require(sizes == [0x1000, 0x40000, 0x10000],
+                "legacy logger geometry differs")
+        require(ramoops.get("ftrace-size") == struct.pack(">I", 0x1000),
+                "legacy ftrace geometry differs")
+        sizes.extend([0x40000, 0x1000])  # untouched bootloader console and ftrace
     require(sum(sizes) <= q[1] - q[0], "ramoops buffers exceed reservation")
     return {
         "pstore_and_ramoops_same_interval": True,
