@@ -247,6 +247,12 @@ def matched_inputs(root, commit, required_config=()):
     release = checked("kernel.release").decode("ascii").strip()
     if not release.startswith("6.6.") or release != manifest["kernel_release"]:
         raise ValueError("kernel release mismatch")
+    # Modules must carry the exact same release, not merely a 6.6 prefix.
+    for name in names:
+        module = checked("modules/" + name)
+        tags = [part for part in module.split(b"\0") if part.startswith(b"vermagic=")]
+        if len(tags) != 1 or tags[0][len(b"vermagic="):].split(b" ", 1)[0] != release.encode("ascii"):
+            raise ValueError("module vermagic release mismatch: " + name)
     image = checked("Image")
     dt = checked("dt/mt6768-a315f-reserved.dtb")
     placement = json.loads(checked("a315f-placement.json"))
