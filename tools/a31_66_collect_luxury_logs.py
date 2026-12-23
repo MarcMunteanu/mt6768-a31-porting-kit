@@ -27,6 +27,11 @@ READS = {
     'READER_model.txt': 'getprop ro.product.model; getprop ro.product.device',
     'READER_bootmode.txt': 'getprop ro.bootmode; getprop ro.twrp.version',
     'READER_dmesg.txt': 'dmesg',
+    'READER_iomem.txt': 'cat /proc/iomem',
+    'READER_meminfo.txt': 'cat /proc/meminfo',
+    'READER_bootreason.txt': 'getprop ro.boot.bootreason; getprop sys.boot.reason',
+    'READER_pstore_parameters.txt': 'for f in /sys/module/pstore/parameters/*; do if [ -f "$f" ]; then printf "%s=" "${f##*/}"; cat "$f"; fi; done',
+
     'READER_ramoops_parameters.txt': 'for f in /sys/module/ramoops/parameters/*; do if [ -f "$f" ]; then printf "%s=" "${f##*/}"; cat "$f"; fi; done',
     'BOOT_PARTITION_SHA256.txt': 'for p in /dev/block/by-name/boot /dev/block/platform/bootdevice/by-name/boot /dev/block/platform/mtk-msdc.0/11230000.msdc0/by-name/boot; do if [ -b "$p" ]; then sha256sum "$p"; break; fi; done',
 }
