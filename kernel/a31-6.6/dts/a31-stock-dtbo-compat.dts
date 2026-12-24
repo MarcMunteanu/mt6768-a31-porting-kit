@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Fixup anchors for the stock A31 DTBO.
+ *
+ * The bootloader merges the dtbo partition into the DTB from boot.img. libfdt
+ * rejects the whole merge when one external label is absent, and five labels
+ * used by the stock overlay do not exist in the 6.6 tree. Keep these nodes
+ * inert: no compatible, reg or status, so no driver can bind to them. Real
+ * msdc1/MT6358/S2MU106 support stays on the reviewed 6.6 nodes.
+ */
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			a31-dtbo-compat {
+				mt6358_snd: mt6358-snd { };
+				mt6370_pmu: mt6370-pmu { };
+				msdc1: msdc1 { };
+				mt_pmic_vsim1_ldo_reg: ldo-vsim1 { };
+				mt_pmic_vsim2_ldo_reg: ldo-vsim2 { };
+			};
+		};
+	};
+};

@@ -1,0 +1,36 @@
+name: A31 Claude-Turbo stock DTBO contract
+on:
+  workflow_dispatch:
+  push:
+    branches: [a31-6.6-claude-turbo]
+    paths:
+      - 'tools/a31_66_stock_dtbo*'
+      - 'tests/test_a31_66_stock_dtbo.py'
+      - 'sources/a31-6.6-stock-dtbo-contract.json'
+      - 'kernel/a31-6.6/dts/a31-stock-dtbo-compat.dts'
+      - '.github/workflows/a31-claude-turbo-dtbo.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s tests -p test_a31_66_stock_dtbo.py -v
+      - name: Fetch pinned Samsung device tree sources
+        run: |
+          read -r url rev < <(jq -r '.sources[] | select(.name == "a31-stock") | "\(.url) \(.revision)"' sources/a31-6.6.lock.json)
+          git init -q stock
+          git -C stock sparse-checkout set --no-cone /arch/arm64/boot/dts/ /include/dt-bindings/
+          git -C stock fetch -q --depth 1 --filter=blob:none "$url" "$rev"
+          git -C stock checkout -q FETCH_HEAD
+      - name: Build both stock overlays and check their external labels
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install --yes -q device-tree-compiler
+          bash tools/a31_66_stock_dtbo.sh stock reports
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a31-stock-dtbo-contract
+          path: reports/

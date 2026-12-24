@@ -1,7 +1,7 @@
 name: A31 B-Turbo parallel gates
 on:
   push:
-    branches: [a31-6.6-b-turbo]
+    branches: [a31-6.6-b-turbo, a31-6.6-claude-turbo]
   workflow_dispatch:
 permissions:
   contents: read

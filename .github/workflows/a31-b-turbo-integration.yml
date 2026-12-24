@@ -3,7 +3,7 @@ name: A31 B-Turbo integration build
 on:
   workflow_dispatch:
   push:
-    branches: [a31-6.6-b-turbo]
+    branches: [a31-6.6-b-turbo, a31-6.6-claude-turbo]
     paths:
       - 'tools/**'
       - 'tests/**'
@@ -317,6 +317,16 @@ jobs:
           python3 tools/a31_66_reserved_memory.py \
             --dtb "$output" \
             --out reports/a31-early-log-memory-overlaps.json
+
+      - name: Add inert anchors for the stock A31 DTBO
+        run: |
+          dtc -@ -I dts -O dtb -o reports/a31-stock-dtbo-compat.dtbo \
+            kernel/a31-6.6/dts/a31-stock-dtbo-compat.dts
+          base=reports/mt6768-a31-boot-composed.dtb
+          mv "$base" reports/mt6768-a31-before-dtbo-compat.dtb
+          fdtoverlay -v -i reports/mt6768-a31-before-dtbo-compat.dtb -o "$base" \
+            reports/a31-stock-dtbo-compat.dtbo
+          python3 tools/a31_66_stock_dtbo.py --base "$base" --report reports/a31-stock-dtbo-base.json
 
       - name: Inventory boot-critical provider driver bindings
         run: |
@@ -688,6 +698,9 @@ jobs:
             reports/mt6768-a315f-first-stage-legacy.dtb reports/a31-ramoops-layout.json
           mv reports/mt6768-a315f-first-stage-legacy.dtb "$first"
           python3 tools/a31_66_a315f_reserved.py
+          # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
+          bash tools/a31_66_stock_dtbo.sh source-bundle/a31-stock reports/stock-dtbo \
+            reports/mt6768-a315f-reserved.dtb reports/mt6768-a31-before-dtbo-compat.dtb
           bash tools/a31_66_vcore.sh
           wmt="$GITHUB_WORKSPACE/source-bundle/mt6768-connectivity-6.6/common"
           test -f "$wmt/Kbuild"
@@ -958,6 +971,8 @@ jobs:
           cp reports/a31-minimal-identity.dtbo "$bundle/dt/"
           cp reports/a31-s2mu106-mfd.dtbo "$bundle/dt/"
           cp reports/a31-storage.dtbo "$bundle/dt/"
+          cp reports/a31-stock-dtbo-compat.dtbo "$bundle/dt/"
+          cp reports/stock-dtbo/*.json "$bundle/"
           cp reports/mt6768-a31-storage-composed.dtb "$bundle/dt/"
           cp reports/a31-early-log-memory.dtbo "$bundle/dt/"
           cp reports/mt6768-a31-boot-composed.dtb "$bundle/dt/"

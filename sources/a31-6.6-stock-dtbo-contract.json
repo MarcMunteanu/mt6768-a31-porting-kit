@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "device_evidence": {
+    "model": "SM-A315G",
+    "bootloader": "A315GXXU5DXJ1",
+    "ram_mib": 4096,
+    "partition": "dtbo",
+    "entries": [
+      {
+        "hw_rev": [
+          0,
+          2
+        ],
+        "size": 96977,
+        "sha256": "feb87ffcc071ac4bf17219dc26477a6e367209d8d77e7de3d58256106615b441"
+      },
+      {
+        "hw_rev": [
+          3,
+          32
+        ],
+        "size": 96977,
+        "sha256": "cf52b3e12c45b3463d72f8d97b82cf536caecc2df11cd2db0e68cb5b3045ddbe"
+      }
+    ]
+  },
+  "stock_sources": [
+    "arch/arm64/boot/dts/mediatek/a31/a31_cis_ser_w00_r00.dts",
+    "arch/arm64/boot/dts/mediatek/a31/a31_cis_ser_w00_r03.dts"
+  ],
+  "external_labels": [
+    "accdet",
+    "aud_gpio_i2s1_off",
+    "aud_gpio_i2s1_on",
+    "aud_gpio_i2s2_off",
+    "aud_gpio_i2s2_on",
+    "auxadc",
+    "camera_af_hw_node",
+    "chosen",
+    "consys",
+    "dsi_te",
+    "gpio",
+    "gpio_usage_mapping",
+    "i2c0",
+    "i2c1",
+    "i2c2",
+    "i2c3",
+    "i2c4",
+    "i2c5",
+    "i2c6",
+    "i2c7",
+    "i2c8",
+    "infracfg_ao",
+    "irtx_pwm",
+    "kd_camera_hw1",
+    "keypad",
+    "main_pmic",
+    "md1_sim1_hot_plug_eint",
+    "md_auxadc",
+    "msdc1",
+    "mt6358_snd",
+    "mt6370_pmu",
+    "mt6370_typec",
+    "mt_pmic_vcama1_ldo_reg",
+    "mt_pmic_vcama2_ldo_reg",
+    "mt_pmic_vcamd_ldo_reg",
+    "mt_pmic_vcamio_ldo_reg",
+    "mt_pmic_vldo28_ldo_reg",
+    "mt_pmic_vsim1_ldo_reg",
+    "mt_pmic_vsim2_ldo_reg",
+    "mtkfb",
+    "odm",
+    "pio",
+    "pmic_clock_buffer_ctrl",
+    "reserved_memory",
+    "sound",
+    "spi1",
+    "tboard_thermistor1",
+    "tboard_thermistor2",
+    "topckgen",
+    "touch"
+  ],
+  "inert_labels": {
+    "msdc1": "msdc1",
+    "mt6358_snd": "mt6358-snd",
+    "mt6370_pmu": "mt6370-pmu",
+    "mt_pmic_vsim1_ldo_reg": "ldo-vsim1",
+    "mt_pmic_vsim2_ldo_reg": "ldo-vsim2"
+  },
+  "physical_boot_verified": false
+}
