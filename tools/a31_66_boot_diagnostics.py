@@ -49,6 +49,10 @@ def apply(data, profile):
                 raise ValueError('v4.3.1 requires newly instrumented Image')
         parameters = PARAMETERS[:-1] + (
             b'a31_diag.version=v4.3.1', ('luxury.log_id='+LOG_ID_V43).encode())
+    # Historical A31 tests report a bootloop even on the working 4.14
+    # kernel when ramoops geometry is forced through the command line.
+    if any(p.startswith(b'ramoops.') for p in parameters):
+        raise ValueError('A31 diagnostics must not override ramoops geometry')
     command = original + b' ' + b' '.join(parameters)
     # Keep each field NUL terminated, including the unused extended field.
     if len(command) >= RANGES[0][1] - RANGES[0][0]:
