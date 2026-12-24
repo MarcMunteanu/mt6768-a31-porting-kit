@@ -5,7 +5,10 @@ import hashlib
 import struct
 import json
 from pathlib import Path
-from a31_66_rtc_dedup import parse, check
+if __package__:
+    from .a31_66_rtc_dedup import parse, check
+else:
+    from a31_66_rtc_dedup import parse, check
 
 NODE = "/reserved-memory/ramoops@4d010000"
 
