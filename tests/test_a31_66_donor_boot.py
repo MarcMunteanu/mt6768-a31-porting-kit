@@ -5,6 +5,7 @@ from unittest.mock import patch
 from tools import a31_66_donor_boot as tool
 from tools import a31_66_repack_boot as repack
 
+RECOVERY = b"070701" + b"0" * 104 + b"system/bin/recovery\0"
 DTB = b"\xd0\x0d\xfe\xed" + bytes(60)
 
 
@@ -31,7 +32,7 @@ def donor(ramdisk):
 @patch.object(tool, "check_base")
 class DonorBootTests(unittest.TestCase):
     def test_round_trip_and_cmdline(self, checked):
-        source = donor(b"system/bin/recovery\0")
+        source = donor(RECOVERY)
         output, report = tool.build(source, image(0x200000), DTB, "recovery")
         self.assertEqual(len(output), tool.SIZE)
         self.assertEqual(report["cmdline"], "base " + tool.DIAGNOSTICS.decode())
@@ -43,7 +44,11 @@ class DonorBootTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "not a recovery ramdisk"):
             tool.build(donor(b"init\0"), image(), DTB, "recovery")
         with self.assertRaisesRegex(ValueError, "not a boot ramdisk"):
-            tool.build(donor(b"system/bin/recovery\0"), image(), DTB, "boot")
+            tool.build(donor(RECOVERY), image(), DTB, "boot")
+
+    def test_init_string_is_not_a_recovery_entry(self, _):
+        source = donor(b"init\0system/bin/recovery\0")
+        self.assertEqual(tool.build(source, image(), DTB, "boot")[1]["kind"], "boot")
 
     def test_kernel_cannot_reach_log_regions(self, _):
         with self.assertRaisesRegex(ValueError, "overlaps"):

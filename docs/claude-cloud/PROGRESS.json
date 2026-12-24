@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "branch": "a31-6.6-claude-turbo",
+  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
+  "last_verified_build": {"commit": "ffa31c1b670f243159700398bc818742d8c4bf85", "run_id": 51682329676},
+  "completed": ["CT-001"],
+  "waiting_for": "physical test on SM-A315G",
+  "physical_boot_verified": false
+}

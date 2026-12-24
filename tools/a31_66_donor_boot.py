@@ -8,6 +8,7 @@ import argparse
 import gzip
 import hashlib
 import json
+import re
 import struct
 from pathlib import Path
 if __package__:
@@ -23,6 +24,8 @@ KERNEL, RAMDISK, TAGS = 0x40080000, 0x47c80000, 0x4bc80000
 KERNEL_LIMIT = 0x46c00000
 DTB_SLOT = 0x80000
 CMDLINE = (64, 576)
+# newc entry header plus name; Android init also embeds this path as a string.
+RECOVERY_ENTRY = re.compile(rb"070701[0-9A-Fa-f]{104}system/bin/recovery\0")
 DIAGNOSTICS = b"ignore_loglevel printk.time=1 log_buf_len=1M"
 
 
@@ -33,7 +36,7 @@ def build(donor, image, dtb, kind, diagnostics=True):
             or struct.unpack_from("<I", donor, 20)[0] != RAMDISK or info["dtb_addr"] != TAGS:
         raise ValueError("donor is not a full A31 boot-v2 partition image")
     ramdisk = donor[info["ramdisk_offset"]:info["ramdisk_offset"] + info["ramdisk_size"]]
-    is_recovery = b"system/bin/recovery\0" in gzip.decompress(ramdisk)
+    is_recovery = bool(RECOVERY_ENTRY.search(gzip.decompress(ramdisk)))
     if is_recovery != (kind == "recovery"):
         raise ValueError("donor ramdisk is not a " + kind + " ramdisk")
     check_base(dtb)
