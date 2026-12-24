@@ -21,6 +21,9 @@ def transform(data):
     check(props.get("compatible") == b"ramoops\0", "unexpected binding")
     # Same length, no changes to offsets, node status or reservation map.
     replacement = b"a31test\0"
+    # Avoid platform bus name fallback matching the ramoops driver.
+    old_name = b"ramoops@4d010000"
+    new_name = b"a31test@4d010000"
     pos = h[2]
     stack = []
     result = bytearray(data)
@@ -31,6 +34,9 @@ def transform(data):
         if token == 1:
             end = data.index(b"\0", pos)
             stack.append(data[pos:end].decode())
+            if "/".join(stack) == NODE:
+                check(data[pos:end] == old_name, "unexpected node name")
+                result[pos:end] = new_name
             pos = (end + 4) & ~3
         elif token == 2:
             stack.pop()
@@ -49,6 +55,7 @@ def transform(data):
     check(changed == 1, "expected one binding change")
     props["compatible"] = replacement
     result = bytes(result)
+    nodes[NODE.replace("ramoops@", "a31test@")] = nodes.pop(NODE)
     check(parse(result)[1] == nodes, "unexpected DT change")
     check(result[h[4]:h[2]] == data[h[4]:h[2]], "reservation map changed")
     return result, {"profile": "pstore-binding-isolation", "input_sha256": hashlib.sha256(data).hexdigest(),
