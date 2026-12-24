@@ -42,6 +42,16 @@ class A31BootRepackTest(unittest.TestCase):
         stock += ramdisk + b"\0" * (page - len(ramdisk))
         return bytes(stock).ljust(33554432, b"\0"), ramdisk
 
+    def test_rejects_kernel_reserved_tail_overlap(self):
+        stock, _ = self.fixture()
+        stock = bytearray(stock)
+        struct.pack_into("<I", stock, 12, 0x40080000)
+        image = bytearray(4096)
+        image[56:60] = b"ARMd"
+        struct.pack_into("<Q", image, 16, 0x47c80000 - 0x40080000 + 1)
+        with self.assertRaisesRegex(ValueError, "ARM64 Image footprint overlaps"):
+            build(bytes(stock), bytes(image), b"\xd0\x0d\xfe\xed" + bytes(124))
+
     def test_rejects_oversized_dt_table(self):
         stock, _ = self.fixture()
         image = bytearray(4096)
