@@ -29,13 +29,13 @@ jobs:
         run: |
           python - <<'PY'
           import os, pathlib, subprocess, sys
-          files = sorted(pathlib.Path('tests').glob('test_a31_66*.py'))
+          files = sorted(p for directory in ('tests', 'tools') for p in pathlib.Path(directory).glob('test_a31_66*.py'))
           if not files:
               raise SystemExit('No A31 tests discovered')
           selected = files[int(os.environ['SHARD'])::15]
           print('Selected:', *selected)
           for path in selected:
-              subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', path.name], check=True)
+              subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', str(path.parent), '-p', path.name], check=True)
           PY
   gate-summary:
     runs-on: ubuntu-latest
