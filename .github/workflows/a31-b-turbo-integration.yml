@@ -720,8 +720,10 @@ jobs:
           # supply the Module.symvers needed by the external Samsung module.
           export CCACHE_DIR="$RUNNER_TEMP/a31-ccache"
           ccache --set-config=compiler_check=content
-          ccache --max-size=1G
-          make -C "$kernel" ARCH=arm64 LLVM=1 CC="ccache clang" -j2 Image vmlinux modules
+          ccache --max-size=3G
+          jobs="$(nproc)"
+          echo "B-Turbo build parallelism: $jobs"
+          make -C "$kernel" ARCH=arm64 LLVM=1 CC="ccache clang" -j"$jobs" Image vmlinux modules
           ccache --show-stats
           python3 tools/a31_66_kernel_identity.py "$kernel" > reports/a31-kernel-identity.json
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
