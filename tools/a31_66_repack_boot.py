@@ -354,13 +354,22 @@ def matched_inputs(root, commit, required_config=()):
                            unresolved_ranges=placement["dynamic_layout"]["no_fit"])
 
 
-def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=False):
+def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=False,
+                 experiment="baseline"):
     evidence = Path(__file__).resolve().parents[1] / "sources/a31-6.6-first-stage-ramdisk-evidence.json"
     expected = json.loads(evidence.read_text())["stock"]
     if hashlib.sha256(stock).hexdigest() != expected["boot_sha256"]:
         raise ValueError("matched packaging requires the pinned A315F stock boot")
     image, dt, provenance = matched_inputs(
         root, commit, required_config=("EROFS_FS",) if ramdisk_profile == "system-erofs" else ())
+    if experiment == "legacy-entry":
+        from a31_66_legacy_entry import transform
+        image, provenance["experiment"] = transform(image)
+    elif experiment == "pstore-isolation":
+        from a31_66_pstore_isolation import transform
+        dt, provenance["experiment"] = transform(dt)
+    elif experiment != "baseline":
+        raise ValueError("unknown experiment")
     payload = None
     if install_modules:
         manifest = json.loads((root / "manifest.json").read_text())
@@ -415,6 +424,7 @@ def main():
     parser.add_argument("--bundle", type=Path)
     parser.add_argument("--ramdisk-profile", choices=("stock", "system-erofs"), default="stock")
     parser.add_argument("--diagnostic-profile", choices=("stock", "v4.1-diagnostics", "v4.2-luxury-logs", "v4.3.1-luxury-logs"), default="stock")
+    parser.add_argument("--experiment", choices=("baseline", "legacy-entry", "pstore-isolation"), default="baseline")
     parser.add_argument("--install-modules", action="store_true")
     parser.add_argument("--commit")
     parser.add_argument("--image", type=Path)
@@ -426,8 +436,11 @@ def main():
         if not args.bundle or not args.commit or args.image or args.dtb or args.layout_profile != "stock-partition":
             parser.error("use --bundle with --commit and stock-partition only")
         output, report = matched_boot(args.stock_boot.read_bytes(), args.bundle, args.commit,
-                                      ramdisk_profile=args.ramdisk_profile, install_modules=args.install_modules)
+                                      ramdisk_profile=args.ramdisk_profile, install_modules=args.install_modules,
+                                      experiment=args.experiment)
     else:
+        if args.experiment != "baseline":
+            parser.error("experiments require a matched bundle")
         if args.install_modules:
             parser.error("--install-modules requires a matched bundle")
         if args.ramdisk_profile != "stock":
