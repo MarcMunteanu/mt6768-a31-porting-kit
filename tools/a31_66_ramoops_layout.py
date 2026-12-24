@@ -107,6 +107,20 @@ def transform_dtb(data):
     verify_recovery_reference()
     h, nodes, _, names = parse(data)
     validate(nodes, True)
+    # Detect an already-present firmware pstore alias before producing a
+    # second Linux owner of the same physical persistent memory.
+    for path, props in nodes.items():
+        if path == RAMOOPS or not path.startswith("/reserved-memory/"):
+            continue
+        if props.get("status") == b"disabled\\0":
+            continue
+        reg = props.get("reg", b"")
+        if len(reg) % 16:
+            continue
+        for offset in range(0, len(reg), 16):
+            base, size = struct.unpack_from(">QQ", reg, offset)
+            check(not (size and base < 0x4d0f0000 and base + size > 0x4d010000),
+                  "overlapping persistent RAM reservation: " + path)
     expected = copy.deepcopy(nodes)
     expected[RAMOOPS].update({k: cell(v) for k, v in VALUES.items()})
     expected[RAMOOPS][PROPERTY] = b""
