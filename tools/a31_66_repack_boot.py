@@ -363,10 +363,16 @@ def matched_boot(stock, root, commit, ramdisk_profile="stock", install_modules=F
     image, dt, provenance = matched_inputs(
         root, commit, required_config=("EROFS_FS",) if ramdisk_profile == "system-erofs" else ())
     if experiment == "legacy-entry":
-        from a31_66_legacy_entry import transform
+        if __package__:
+            from .a31_66_legacy_entry import transform
+        else:
+            from a31_66_legacy_entry import transform
         image, provenance["experiment"] = transform(image)
     elif experiment == "pstore-isolation":
-        from a31_66_pstore_isolation import transform
+        if __package__:
+            from .a31_66_pstore_isolation import transform
+        else:
+            from a31_66_pstore_isolation import transform
         dt, provenance["experiment"] = transform(dt)
     elif experiment != "baseline":
         raise ValueError("unknown experiment")
