@@ -53,7 +53,7 @@ def transform(data):
     check(result[h[4]:h[2]] == data[h[4]:h[2]], "reservation map changed")
     return result, {"profile": "pstore-binding-isolation", "input_sha256": hashlib.sha256(data).hexdigest(),
                     "output_sha256": hashlib.sha256(result).hexdigest(),
-                    "physical_boot_verified": False, "pstore_logging_expected": False}
+                    "physical_boot_verified": False, "pstore_logging_expected": False, "driver_isolation_verified": False}
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
