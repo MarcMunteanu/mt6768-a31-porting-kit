@@ -119,6 +119,15 @@ def build(stock, image, dtb, partition_size=None, layout_profile="stock-partitio
         raise ValueError("expected the A31 32 MiB boot partition image")
 
     kernel = gzip_image(image)
+    # ARM64 Image reserves image_size bytes, including its zero-filled tail.
+    # Check the physical footprint rather than only the compressed payload.
+    kernel_addr = struct.unpack_from("<I", stock, 12)[0]
+    image_size = struct.unpack_from("<Q", image, 16)[0]
+    kernel_end = kernel_addr + max(len(image), image_size)
+    ramdisk_load = struct.unpack_from("<I", stock, 20)[0]
+    if kernel_addr and ramdisk_load and (
+            kernel_addr >= ramdisk_load or kernel_end > ramdisk_load):
+        raise ValueError("ARM64 Image footprint overlaps ramdisk load address")
     ro = info["ramdisk_offset"]
     ramdisk = stock[ro:ro + info["ramdisk_size"]]
     if not ramdisk.startswith(b"\x1f\x8b"):
