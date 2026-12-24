@@ -1,0 +1,58 @@
+import gzip
+import struct
+import unittest
+from unittest.mock import patch
+from tools import a31_66_donor_boot as tool
+from tools import a31_66_repack_boot as repack
+
+DTB = b"\xd0\x0d\xfe\xed" + bytes(60)
+
+
+def image(size=0x100000):
+    data = bytearray(4096)
+    struct.pack_into("<Q", data, 16, size)
+    data[56:60] = b"ARMd"
+    return bytes(data)
+
+
+def donor(ramdisk):
+    parts = [repack.gzip_image(image()), gzip.compress(ramdisk), repack.build_dt_table(DTB)]
+    header = bytearray(2048)
+    header[:8] = b"ANDROID!"
+    for offset, value in ((8, len(parts[0])), (12, tool.KERNEL), (16, len(parts[1])), (20, tool.RAMDISK),
+                          (36, 2048), (40, 2), (1644, 1660), (1648, len(parts[2]))):
+        struct.pack_into("<I", header, offset, value)
+    struct.pack_into("<Q", header, 1652, tool.TAGS)
+    header[64:68] = b"base"
+    out = b"".join(p + bytes(-len(p) % 2048) for p in [bytes(header)] + parts)
+    return out.ljust(tool.SIZE, b"\0")
+
+
+@patch.object(tool, "check_base")
+class DonorBootTests(unittest.TestCase):
+    def test_round_trip_and_cmdline(self, checked):
+        source = donor(b"system/bin/recovery\0")
+        output, report = tool.build(source, image(0x200000), DTB, "recovery")
+        self.assertEqual(len(output), tool.SIZE)
+        self.assertEqual(report["cmdline"], "base " + tool.DIAGNOSTICS.decode())
+        self.assertNotIn("ramoops", report["cmdline"])
+        self.assertFalse(report["physical_boot_verified"])
+        checked.assert_called_once_with(DTB)
+
+    def test_ramdisk_kind_must_match(self, _):
+        with self.assertRaisesRegex(ValueError, "not a recovery ramdisk"):
+            tool.build(donor(b"init\0"), image(), DTB, "recovery")
+        with self.assertRaisesRegex(ValueError, "not a boot ramdisk"):
+            tool.build(donor(b"system/bin/recovery\0"), image(), DTB, "boot")
+
+    def test_kernel_cannot_reach_log_regions(self, _):
+        with self.assertRaisesRegex(ValueError, "overlaps"):
+            tool.build(donor(b"init\0"), image(0x7000000), DTB, "boot")
+
+    def test_partial_donor_is_rejected(self, _):
+        with self.assertRaisesRegex(ValueError, "full A31"):
+            tool.build(donor(b"init\0")[:-2048], image(), DTB, "boot")
+
+
+if __name__ == "__main__":
+    unittest.main()

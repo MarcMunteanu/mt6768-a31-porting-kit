@@ -1,0 +1,42 @@
+# Publish an already built and verified integration bundle without rebuilding it.
+name: A31 Claude-Turbo experimental release
+on:
+  push:
+    branches: [a31-6.6-claude-turbo]
+    paths: ['run-requests/a31-claude-turbo-release.json']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: request
+        run: |
+          jq -e '(.run_id | type == "number") and (.commit | test("^[0-9a-f]{40}$")) and (.tag | test("^claude-turbo-[0-9a-z.-]+$"))' run-requests/a31-claude-turbo-release.json
+          jq -r '"run=\(.run_id)\ncommit=\(.commit)\ntag=\(.tag)"' run-requests/a31-claude-turbo-release.json >> "$GITHUB_OUTPUT"
+      - name: Require a successful source run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ steps.request.outputs.run }}" \
+            --jq '"\(.conclusion) \(.head_sha)"' | grep -Fx "success ${{ steps.request.outputs.commit }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: a31-6.6-integration-bundle-${{ steps.request.outputs.commit }}
+          path: bundle
+          run-id: ${{ steps.request.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify and publish as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd bundle && sha256sum --quiet --check SHA256SUMS && zip -qr ../a31-6.6-bundle.zip .)
+          sha256sum a31-6.6-bundle.zip > a31-6.6-bundle.zip.sha256
+          gh release create "${{ steps.request.outputs.tag }}" --prerelease \
+            --target "${{ steps.request.outputs.commit }}" \
+            --title "LUXURY KERNEL 6.6.144 ${{ steps.request.outputs.tag }} (experimental)" \
+            --notes "Integration bundle, not a boot image. Offline checks only; physical boot is unverified." \
+            a31-6.6-bundle.zip a31-6.6-bundle.zip.sha256

@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Put a matched 6.6 Image and DTB into an owner-supplied A31 boot or recovery image.
+
+A recovery donor gives the data-safe variant: its ramdisk stops in recovery and
+never runs Android's first-stage mount or fs_mgr formatting. Unsigned output.
+"""
+import argparse
+import gzip
+import hashlib
+import json
+import struct
+from pathlib import Path
+if __package__:
+    from . import a31_66_repack_boot as repack
+    from .a31_66_stock_dtbo import check_base
+else:
+    import a31_66_repack_boot as repack
+    from a31_66_stock_dtbo import check_base
+
+SIZE = 33554432
+KERNEL, RAMDISK, TAGS = 0x40080000, 0x47c80000, 0x4bc80000
+# First region LK keeps for Samsung logs; the kernel must end below it.
+KERNEL_LIMIT = 0x46c00000
+DTB_SLOT = 0x80000
+CMDLINE = (64, 576)
+DIAGNOSTICS = b"ignore_loglevel printk.time=1 log_buf_len=1M"
+
+
+def build(donor, image, dtb, kind, diagnostics=True):
+    info = repack.parse_boot_v2(donor)
+    page = info["page_size"]
+    if len(donor) != SIZE or struct.unpack_from("<I", donor, 12)[0] != KERNEL \
+            or struct.unpack_from("<I", donor, 20)[0] != RAMDISK or info["dtb_addr"] != TAGS:
+        raise ValueError("donor is not a full A31 boot-v2 partition image")
+    ramdisk = donor[info["ramdisk_offset"]:info["ramdisk_offset"] + info["ramdisk_size"]]
+    is_recovery = b"system/bin/recovery\0" in gzip.decompress(ramdisk)
+    if is_recovery != (kind == "recovery"):
+        raise ValueError("donor ramdisk is not a " + kind + " ramdisk")
+    check_base(dtb)
+    kernel, table = repack.gzip_image(image), repack.build_dt_table(dtb, page)
+    end = KERNEL + max(len(image), struct.unpack_from("<Q", image, 16)[0])
+    if end > KERNEL_LIMIT or RAMDISK + len(ramdisk) > TAGS or len(table) > DTB_SLOT:
+        raise ValueError("payload overlaps an A31 bootloader region")
+    header = bytearray(donor[:page])
+    for offset, value in ((8, len(kernel)), (16, len(ramdisk)), (24, 0), (1632, 0), (1648, len(table))):
+        struct.pack_into("<I", header, offset, value)
+    struct.pack_into("<Q", header, 1636, 0)
+    if diagnostics:
+        start, stop = CMDLINE
+        command = donor[start:stop].split(b"\0", 1)[0] + b" " + DIAGNOSTICS
+        if len(command) >= stop - start:
+            raise ValueError("command line too long")
+        header[start:stop] = command.ljust(stop - start, b"\0")
+    header[576:608] = repack.boot_id(kernel, ramdisk, b"", b"", table)
+    output = bytearray()
+    for part in (bytes(header), kernel, ramdisk, table):
+        output += part + bytes(-len(part) % page)
+    output += repack.SAMSUNG_MARKER
+    if len(output) > SIZE - 64:
+        raise ValueError("payload does not fit the 32 MiB partition")
+    output = bytes(output) + bytes(SIZE - len(output))
+    new = repack.parse_boot_v2(output)
+    parts = [output[new[k + "_offset"]:new[k + "_offset"] + new[k + "_size"]]
+             for k in ("kernel", "ramdisk", "dtb")]
+    if gzip.decompress(parts[0]) != image or parts[1] != ramdisk or parts[2] != table:
+        raise ValueError("payload round trip failed")
+    digest = {k: hashlib.sha256(v).hexdigest() for k, v in
+              dict(donor=donor, image=image, dtb=dtb, ramdisk=ramdisk, output=output).items()}
+    return output, {"schema": 1, "kind": kind, "sha256": digest, "kernel_end": hex(end),
+                    "cmdline": bytes(header[64:576]).rstrip(b"\0").decode(),
+                    "payload_round_trip": True, "signed": False, "physical_boot_verified": False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kind", choices=("boot", "recovery"), required=True)
+    for name in ("donor", "bundle", "out", "report"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--commit", required=True)
+    args = parser.parse_args()
+    image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
+    output, report = build(args.donor.read_bytes(), image, dtb, args.kind)
+    args.out.write_bytes(output)
+    args.report.write_text(json.dumps({**provenance, **report}, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
