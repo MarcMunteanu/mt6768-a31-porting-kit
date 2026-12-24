@@ -18,11 +18,12 @@ def fixture(base=0x4d010000):
                        56+len(body), 40, 17, 16, 0, len(names), len(body)) + bytes(16) + body + names
 
 class IsolationTests(unittest.TestCase):
-    def test_only_binding_changes(self):
+    def test_binding_and_name_change(self):
         before = fixture()
         after, report = transform(before)
         expected = parse(before)[1]
         expected["/reserved-memory/ramoops@4d010000"]["compatible"] = b"a31test\0"
+        expected["/reserved-memory/a31test@4d010000"] = expected.pop("/reserved-memory/ramoops@4d010000")
         self.assertEqual(parse(after)[1], expected)
         self.assertEqual(before[:56], after[:56])
         self.assertFalse(report["physical_boot_verified"])
