@@ -62,7 +62,15 @@ def patch_source(text):
           block.index('"pmsg"') < block.index('"ftrace"'), "unexpected native allocation order")
     text = replace_once(text, DECL, "\tphys_addr_t paddr;\n\tbool a31_legacy;\n\tint err = -EINVAL;")
     text = replace_once(text, GUARD_ANCHOR, GUARD + GUARD_ANCHOR)
-    text = replace_once(text, DUMP, DUMP[:-1] + " - (a31_legacy ? cxt->console_size : 0);")
+    # Validate subtraction before allocating persistent zones; malformed
+    # geometry must not wrap an unsigned size into a huge dump region.
+    text = replace_once(text, DUMP, '''\tif (a31_legacy &&
+\t    cxt->size <= 2 * cxt->console_size + cxt->ftrace_size +
+\t                 cxt->pmsg_size) {
+\t\terr = -EINVAL;
+\t\tgoto fail_init;
+\t}
+''' + DUMP[:-1] + " - (a31_legacy ? cxt->console_size : 0);")
     text = replace_once(text, PMSG, '''	/* Keep Samsung's bootloader console reserved and completely untouched. */
 	if (a31_legacy)
 		paddr += cxt->console_size;
