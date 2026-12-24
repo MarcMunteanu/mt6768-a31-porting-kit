@@ -1,0 +1,44 @@
+name: A31 B-Turbo parallel gates
+on:
+  push:
+    branches: [a31-6.6-b-turbo]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: a31-b-turbo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fast-gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 15
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run deterministic test shard
+        env:
+          SHARD: ${{ matrix.shard }}
+          PYTHONPATH: ${{ github.workspace }}:${{ github.workspace }}/tools
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, sys
+          files = sorted(pathlib.Path('tests').glob('test_a31_66*.py'))
+          if not files:
+              raise SystemExit('No A31 tests discovered')
+          selected = files[int(os.environ['SHARD'])::15]
+          print('Selected:', *selected)
+          for path in selected:
+              subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'tests', '-p', path.name], check=True)
+          PY
+  gate-summary:
+    runs-on: ubuntu-latest
+    needs: fast-gates
+    steps:
+      - run: echo 'All A31 B-Turbo test shards passed; physical boot is not verified.'
