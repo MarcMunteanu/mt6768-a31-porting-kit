@@ -20,6 +20,8 @@ def transform(image):
     target = 4 + imm * 4
     if not 64 <= target < len(image) or target % 4:
         raise ValueError("entry target outside executable Image")
+    if target >= (1 << 27):
+        raise ValueError("entry target exceeds signed ARM64 branch range")
     replacement = 0x14000000 | (target // 4)
     output = struct.pack("<I", replacement) + image[4:]
     return output, {"profile": "legacy-raw-entry-experimental",
