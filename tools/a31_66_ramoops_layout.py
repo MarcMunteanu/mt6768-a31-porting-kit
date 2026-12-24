@@ -112,7 +112,7 @@ def transform_dtb(data):
     for path, props in nodes.items():
         if path == RAMOOPS or not path.startswith("/reserved-memory/"):
             continue
-        if props.get("status") == b"disabled\\0":
+        if props.get("status") == b"disabled\0":
             continue
         reg = props.get("reg", b"")
         if len(reg) % 16:
