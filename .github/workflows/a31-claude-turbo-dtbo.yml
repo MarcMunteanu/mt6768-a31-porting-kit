@@ -6,6 +6,11 @@ on:
     paths:
       - 'tools/a31_66_stock_dtbo*'
       - 'tests/test_a31_66_stock_dtbo.py'
+      - 'tools/a31_66_lk_handoff.py'
+      - 'tools/a31_66_donor_boot.py'
+      - 'tests/test_a31_66_lk_handoff.py'
+      - 'tests/test_a31_66_donor_boot.py'
+      - 'sources/a31-lk-reservations.json'
       - 'sources/a31-6.6-stock-dtbo-contract.json'
       - 'kernel/a31-6.6/dts/a31-stock-dtbo-compat.dts'
       - '.github/workflows/a31-claude-turbo-dtbo.yml'
@@ -18,6 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -p test_a31_66_stock_dtbo.py -v
+      - run: python3 -m unittest discover -s tests -p test_a31_66_lk_handoff.py -v
+      - run: python3 -m unittest discover -s tests -p test_a31_66_donor_boot.py -v
       - name: Fetch pinned Samsung device tree sources
         run: |
           read -r url rev < <(jq -r '.sources[] | select(.name == "a31-stock") | "\(.url) \(.revision)"' sources/a31-6.6.lock.json)
@@ -30,6 +37,30 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install --yes -q device-tree-compiler
           bash tools/a31_66_stock_dtbo.sh stock reports
+      # Reuses the released kernel bundle: only the packaged DTB changes.
+      - name: Move ramoops, merge the stock overlays and repeat the LK check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(jq -r .tag run-requests/a31-claude-turbo-release.json)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'a31-6.6-bundle.zip*'
+          sha256sum --check a31-6.6-bundle.zip.sha256
+          unzip -q a31-6.6-bundle.zip -d bundle
+          (cd bundle && sha256sum --quiet --check SHA256SUMS)
+          source=bundle/dt/mt6768-a315f-reserved.dtb
+          # Negative control: the tested DTB must fail the LK check.
+          if python3 tools/a31_66_lk_handoff.py "$source" --report reports/unexpected.json 2> reports/lk-before.txt; then
+            echo 'the DTB that hung LK passed the check; review the root cause' >&2
+            exit 1
+          fi
+          grep -F 'overlaps mblock-15-pstore' reports/lk-before.txt
+          python3 tools/a31_66_lk_handoff.py "$source" --out reports/mt6768-a315f-handoff.dtb --report reports/lk-handoff.json
+          for rev in r00 r03; do
+            fdtoverlay -i reports/mt6768-a315f-handoff.dtb -o "reports/handoff-$rev.dtb" "reports/a31-stock-$rev.dtbo"
+            python3 tools/a31_66_stock_dtbo.py --base reports/mt6768-a315f-handoff.dtb \
+              --overlay "reports/a31-stock-$rev.dtbo" --merged "reports/handoff-$rev.dtb" --report "reports/handoff-$rev.json"
+            python3 tools/a31_66_lk_handoff.py "reports/handoff-$rev.dtb" --report "reports/handoff-$rev-lk.json"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: a31-stock-dtbo-contract

@@ -18,7 +18,9 @@ CONTAINER = "/a31-dtbo-compat"
 BINDING = {"compatible", "reg", "device_type"}
 # Boot-critical nodes that the stock 4.14 overlay must leave untouched.
 PROTECTED = ("/memory", "/cpus", "/psci", "/timer", "/interrupt-controller",
-             "/mmc@11230000", "/mmc@11240000", "/reserved-memory/ramoops@4d010000")
+             "/mmc@11230000", "/mmc@11240000")
+# The packaged DTB carries ramoops at the root; see a31_66_lk_handoff.py.
+RAMOOPS = ("/reserved-memory/ramoops@4d010000", "/ramoops@4d010000")
 
 
 def contract():
@@ -58,7 +60,9 @@ def check_overlay(data):
 def check_merged(base, merged):
     """Compare boot-critical nodes and anchors across the merge."""
     before, after = check_base(base), parse(merged)[1]
-    for root in PROTECTED:
+    ramoops = [p for p in RAMOOPS if p in before]
+    check(len(ramoops) == 1 and [p for p in RAMOOPS if p in after] == ramoops, "unexpected ramoops owner")
+    for root in PROTECTED + tuple(ramoops):
         def subtree(nodes):
             return {p: v for p, v in nodes.items() if p == root or p.startswith(root + "/")}
         check(bool(subtree(before)), "protected node absent: " + root)

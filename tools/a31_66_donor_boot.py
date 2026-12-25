@@ -14,9 +14,11 @@ from pathlib import Path
 if __package__:
     from . import a31_66_repack_boot as repack
     from .a31_66_stock_dtbo import check_base
+    from .a31_66_lk_handoff import transform
 else:
     import a31_66_repack_boot as repack
     from a31_66_stock_dtbo import check_base
+    from a31_66_lk_handoff import transform
 
 SIZE = 33554432
 KERNEL, RAMDISK, TAGS = 0x40080000, 0x47c80000, 0x4bc80000
@@ -39,6 +41,7 @@ def build(donor, image, dtb, kind, diagnostics=True):
     is_recovery = bool(RECOVERY_ENTRY.search(gzip.decompress(ramdisk)))
     if is_recovery != (kind == "recovery"):
         raise ValueError("donor ramdisk is not a " + kind + " ramdisk")
+    source_dtb, dtb = dtb, transform(dtb)
     check_base(dtb)
     kernel, table = repack.gzip_image(image), repack.build_dt_table(dtb, page)
     end = KERNEL + max(len(image), struct.unpack_from("<Q", image, 16)[0])
@@ -68,7 +71,7 @@ def build(donor, image, dtb, kind, diagnostics=True):
     if gzip.decompress(parts[0]) != image or parts[1] != ramdisk or parts[2] != table:
         raise ValueError("payload round trip failed")
     digest = {k: hashlib.sha256(v).hexdigest() for k, v in
-              dict(donor=donor, image=image, dtb=dtb, ramdisk=ramdisk, output=output).items()}
+              dict(donor=donor, image=image, source_dtb=source_dtb, dtb=dtb, ramdisk=ramdisk, output=output).items()}
     return output, {"schema": 1, "kind": kind, "sha256": digest, "kernel_end": hex(end),
                     "cmdline": bytes(header[64:576]).rstrip(b"\0").decode(),
                     "payload_round_trip": True, "signed": False, "physical_boot_verified": False}

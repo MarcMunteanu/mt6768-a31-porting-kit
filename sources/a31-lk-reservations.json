@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "device": "SM-A315G",
+  "bootloader": "A315GXXU5DXJ1",
+  "ram_gib": 4,
+  "boot": "recovery, Linux 4.14.186",
+  "note": "Memory ranges LK added to /reserved-memory on one boot. Sizes and high addresses can differ on 6 GB units or other firmware.",
+  "blocks": [
+    {
+      "name": "mblock-19-dtb_addr_mrdump",
+      "start": "0x4bc80000",
+      "end": "0x4bd00000"
+    },
+    {
+      "name": "mblock-13-pl-bootarg",
+      "start": "0x4c080000",
+      "end": "0x4c280000"
+    },
+    {
+      "name": "mblock-18-lk_addr_mrdump",
+      "start": "0x4c400000",
+      "end": "0x4c900000"
+    },
+    {
+      "name": "mblock-8-atf-reserved",
+      "start": "0x4ce00000",
+      "end": "0x4cf60000"
+    },
+    {
+      "name": "mblock-14-ram_console",
+      "start": "0x4d000000",
+      "end": "0x4d010000"
+    },
+    {
+      "name": "mblock-15-pstore",
+      "start": "0x4d010000",
+      "end": "0x4d0f0000"
+    },
+    {
+      "name": "mblock-16-minirdump",
+      "start": "0x4d0f0000",
+      "end": "0x4d100000"
+    },
+    {
+      "name": "mblock-17-framebuffer",
+      "start": "0x77720000",
+      "end": "0x79a00000"
+    },
+    {
+      "name": "mblock-12-tee-reserved",
+      "start": "0x79a00000",
+      "end": "0x7eb00000"
+    },
+    {
+      "name": "mblock-10-tee-secmem",
+      "start": "0x7ec00000",
+      "end": "0x7ee00000"
+    },
+    {
+      "name": "mblock-6-gz-log",
+      "start": "0x7ee00000",
+      "end": "0x7ee41000"
+    },
+    {
+      "name": "mblock-11-SSPM-reserved",
+      "start": "0x7ef00000",
+      "end": "0x7efc0000"
+    },
+    {
+      "name": "mblock-7-log_store",
+      "start": "0x7efc0000",
+      "end": "0x7f000000"
+    },
+    {
+      "name": "mblock-5-gz",
+      "start": "0x7f000000",
+      "end": "0x80000000"
+    },
+    {
+      "name": "mblock-9-atf-log-reserved",
+      "start": "0xbff80000",
+      "end": "0xbffc0000"
+    },
+    {
+      "name": "mblock-1-dramc-rk0",
+      "start": "0xbffff000",
+      "end": "0xc0000000"
+    },
+    {
+      "name": "mblock-4-RKP",
+      "start": "0xd0000000",
+      "end": "0xd0100000"
+    },
+    {
+      "name": "mblock-3-RKP_NS",
+      "start": "0xd0100000",
+      "end": "0xd1400000"
+    },
+    {
+      "name": "mblock-2-dramc-rk1",
+      "start": "0x13ffff000",
+      "end": "0x140000000"
+    }
+  ]
+}

@@ -29,6 +29,7 @@ def donor(ramdisk):
     return out.ljust(tool.SIZE, b"\0")
 
 
+@patch.object(tool, "transform", lambda dtb: dtb)
 @patch.object(tool, "check_base")
 class DonorBootTests(unittest.TestCase):
     def test_round_trip_and_cmdline(self, checked):
@@ -57,6 +58,14 @@ class DonorBootTests(unittest.TestCase):
     def test_partial_donor_is_rejected(self, _):
         with self.assertRaisesRegex(ValueError, "full A31"):
             tool.build(donor(b"init\0")[:-2048], image(), DTB, "boot")
+
+    def test_packages_the_moved_dtb(self, checked):
+        moved = DTB[:-1] + b"m"
+        with patch.object(tool, "transform", return_value=moved):
+            output, report = tool.build(donor(RECOVERY), image(), DTB, "recovery")
+        self.assertIn(moved, output)
+        self.assertNotEqual(report["sha256"]["dtb"], report["sha256"]["source_dtb"])
+        checked.assert_called_once_with(moved)
 
 
 if __name__ == "__main__":

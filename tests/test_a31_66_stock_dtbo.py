@@ -1,7 +1,7 @@
 import struct
 import unittest
 from tools.a31_66_rtc_dedup import cell
-from tools.a31_66_stock_dtbo import (CONTAINER, PROTECTED, check_base, check_merged,
+from tools.a31_66_stock_dtbo import (CONTAINER, PROTECTED, RAMOOPS, check_base, check_merged,
                                      check_overlay, contract)
 
 
@@ -35,7 +35,7 @@ def fdt(nodes):
 
 def base():
     labels, inert = contract()
-    nodes = {path: {"marker": path.encode()} for path in PROTECTED}
+    nodes = {path: {"marker": path.encode()} for path in PROTECTED + RAMOOPS[:1]}
     nodes[CONTAINER] = {}
     symbols = {}
     for label in sorted(labels):
@@ -92,6 +92,19 @@ class StockDtboTests(unittest.TestCase):
         after["/mmc@11230000"]["status"] = b"disabled\0"
         with self.assertRaisesRegex(ValueError, "changed /mmc@11230000"):
             check_merged(fdt(before), fdt(after))
+
+    def test_merge_needs_one_unchanged_ramoops_owner(self):
+        for path in RAMOOPS:
+            nodes = base()
+            del nodes[RAMOOPS[0]]
+            nodes[path] = {"reg": b"1234"}
+            check_merged(fdt(nodes), fdt(nodes))
+            changed = {**nodes, path: {"reg": b"5678"}}
+            with self.subTest(path), self.assertRaisesRegex(ValueError, "changed " + path):
+                check_merged(fdt(nodes), fdt(changed))
+        both = {**base(), RAMOOPS[1]: {}}
+        with self.assertRaisesRegex(ValueError, "ramoops owner"):
+            check_merged(fdt(base()), fdt(both))
 
 
 if __name__ == "__main__":
