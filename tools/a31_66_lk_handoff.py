@@ -76,7 +76,10 @@ def transform(data):
     check(OLD in nodes and NEW not in nodes, "ramoops is not in /reserved-memory")
     props = nodes[OLD]
     check(props.get("compatible") == b"ramoops\0" and
-          props.get("reg") == struct.pack(">QQ", *REGION), "unexpected ramoops node")
+          props.get("reg") == struct.pack(">QQ", *REGION) and
+          props.get("no-map") == b"" and
+          props.get("status", b"okay\0") in (b"okay\0", b"ok\0"),
+          "unexpected ramoops node")
     check(not any(p.startswith(OLD + "/") for p in nodes), "unexpected ramoops child")
     for path in ("/", PARENT):
         check(nodes[path].get("#address-cells") == nodes[path].get("#size-cells") == cell(2),
