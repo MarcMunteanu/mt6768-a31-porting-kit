@@ -68,4 +68,9 @@ CT-013  USB data path (Claude)
   Built in the MediaTek I2C driver and corrected the interrupt route of all nine I2C buses.
   Added a boot step that connects the USB data lines through the S2MU106 switch. Not tested on hardware.
   Built 6b696a5 in fork run 51846522871 and packaged the image.
-  Image SHA-256 77fc750aa4acb31cf66e7e364240a091cbe4ada42127d94981d1536bed0165a5. Not flashed yet.
+  Image SHA-256 77fc750aa4acb31cf66e7e364240a091cbe4ada42127d94981d1536bed0165a5. Tested in CT-014.
+
+CT-014  USB device session (Claude)
+  Hardware: I2C works, but the USB switch was already correct, so the CT-013 cause was wrong. The PC still sees nothing.
+  The USB PHY now forces the cable signals like Samsung's 4.14 driver (register 0x6c = 0x3f2f).
+  Replaced the switch write with a read-only USB state log at 13 s. Not tested on hardware.

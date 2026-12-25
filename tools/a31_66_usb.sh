@@ -20,7 +20,7 @@ case "$1" in
     i2c=drivers/i2c/busses/i2c-mt65xx.c
     test "$(sha256sum "$3/$i2c" | cut -d' ' -f1)" = cf1bd69565914ed80fe3fab6e847dc1c7709c55e4a2921f68d69971e0111cb10
     cp "$3/$i2c" "$2/$i2c"
-    python3 "$here/a31_66_usb_path.py" configure "$2"
+    python3 "$here/a31_66_usb_session.py" configure "$2"
     args=()
     for option in "${options[@]}"; do args+=(-e "$option"); done
     "$2/scripts/config" --file "$2/.config" "${args[@]}"
@@ -58,7 +58,7 @@ case "$1" in
     for symbol in mtk_musb_probe musb_gadget_setup mtk_tphy_probe mtk_i2c_probe; do
       grep -E "[[:space:]][tT][[:space:]]$symbol$" "$2/System.map"
     done
-    python3 "$here/a31_66_usb_path.py" verify "$2"
+    python3 "$here/a31_66_usb_session.py" verify "$2"
     grep -aFq 'mediatek,mt6768-i2c' "$2/arch/arm64/boot/Image"
     grep -aFq 'mediatek,mtk-musb' "$2/arch/arm64/boot/Image"
     grep -aFq 'mediatek,generic-tphy-v1' "$2/arch/arm64/boot/Image"

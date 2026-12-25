@@ -19,9 +19,10 @@
     "CT-009",
     "CT-010",
     "CT-011",
-    "CT-012"
+    "CT-012",
+    "CT-013"
   ],
-  "waiting_for": "owner approval to flash the CT-013 image",
+  "waiting_for": "CT-014 integration build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -65,11 +66,22 @@
       "usb": "controller only, not seen by PC",
       "display": false,
       "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-013",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "controller only, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
     }
   ],
   "continuation": {
-    "stage": "CT-013",
+    "stage": "CT-014",
     "author": "Claude",
-    "journal": "steps/20261225T205133Z-CT-013-usb-data-path.md"
+    "journal": "steps/20261225T211434Z-CT-014-usb-device-session.md"
   }
 }

@@ -14,6 +14,6 @@
 	interrupts = <0 97 8>;
 	clock-names = "main", "mcu", "univpll";
 	dr_mode = "peripheral";
-	/* The S2MU106 MUIC on this bus switches the D+/D- lines. */
+	/* The S2MU106 MUIC on this bus switches D+/D-; the state log reads it. */
 	samsung,muic-i2c = <&i2c3>;
 };
