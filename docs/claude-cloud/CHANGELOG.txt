@@ -74,3 +74,5 @@ CT-014  USB device session (Claude)
   Hardware: I2C works, but the USB switch was already correct, so the CT-013 cause was wrong. The PC still sees nothing.
   The USB PHY now forces the cable signals like Samsung's 4.14 driver (register 0x6c = 0x3f2f).
   Replaced the switch write with a read-only USB state log at 13 s. Not tested on hardware.
+  Built 284669d in fork run 51849238557 and packaged the image.
+  Image SHA-256 e9e25dbdf9a2acedadbe6d86ac95783597afcc16f71a7081b13136e5161cccbf. Not flashed yet.
