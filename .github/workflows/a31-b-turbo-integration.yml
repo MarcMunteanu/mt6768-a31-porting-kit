@@ -694,8 +694,11 @@ jobs:
           mv reports/mt6768-a315f-first-stage-legacy.dtb "$first"
           python3 tools/a31_66_a315f_reserved.py
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
+          python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
+            --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json
           bash tools/a31_66_stock_dtbo.sh source-bundle/a31-stock reports/stock-dtbo \
-            reports/mt6768-a315f-reserved.dtb reports/mt6768-a31-before-dtbo-compat.dtb
+            reports/mt6768-a315f-reserved.dtb reports/mt6768-a31-before-dtbo-compat.dtb \
+            reports/mt6768-a315f-lk-ready.dtb
           bash tools/a31_66_vcore.sh
           wmt="$GITHUB_WORKSPACE/source-bundle/mt6768-connectivity-6.6/common"
           test -f "$wmt/Kbuild"
