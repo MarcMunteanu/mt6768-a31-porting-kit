@@ -3,6 +3,7 @@
 # them into a 6.6 DTB: a31_66_stock_dtbo.sh STOCK OUT [BASE_DTB PRE_COMPAT_DTB]
 set -euo pipefail
 stock=$1 out=$2 base=${3:-} before=${4:-}
+ready=${5:-}
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$out"
 for rev in r00 r03; do
@@ -23,5 +24,11 @@ for rev in r00 r03; do
     fdtoverlay -i "$base" -o "$out/a31-stock-$rev-merged.dtb" "$overlay"
     python3 "$here/a31_66_stock_dtbo.py" --base "$base" --overlay "$overlay" \
       --merged "$out/a31-stock-$rev-merged.dtb" --report "$out/a31-stock-$rev-merge.json"
+    if [ -n "$ready" ]; then
+      merged="$out/a31-stock-$rev-lk-ready-merged.dtb"
+      fdtoverlay -i "$ready" -o "$merged" "$overlay"
+      python3 "$here/a31_66_stock_dtbo.py" --base "$ready" --overlay "$overlay" --merged "$merged" --report "$out/a31-stock-$rev-lk-ready-merge.json"
+      python3 "$here/a31_66_lk_handoff.py" "$merged" --report "$out/a31-stock-$rev-lk-ready-memory.json"
+    fi
   fi
 done
