@@ -30,3 +30,9 @@ This commit  CT-004  Log-preserving restart
   Added an opt-in timed restart to the kernel (tools/a31_66_diag_restart.py), its packaging option and tests.
 
 Kept out of the repository: raw device logs and partition backups, because they can contain the serial number.
+
+CT-005  ChatGPT continuation (not Claude-authored)
+  773d6ba / 8895424: bound diagnostic restart to 17 seconds in kernel and guard PID1 lookup with RCU.
+  90fe9e3: source-level regression checks for bounds and RCU.
+  a463d9e / 40e0f90: require enabled no-map ramoops before LK relocation, with negative tests.
+  CI and hardware validation pending; no boot image emitted. Next: inspect integration CI, restore artifact availability, verify CT-004 on hardware, then address duplicate S2MU106 and bundle relocation.
