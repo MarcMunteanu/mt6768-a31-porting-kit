@@ -36,3 +36,5 @@ CT-005  ChatGPT continuation (not Claude-authored)
   90fe9e3: source-level regression checks for bounds and RCU.
   a463d9e / 40e0f90: require enabled no-map ramoops before LK relocation, with negative tests.
   CI and hardware validation pending; no boot image emitted. Next: inspect integration CI, restore artifact availability, verify CT-004 on hardware, then address duplicate S2MU106 and bundle relocation.
+
+CT-006 ChatGPT: a5724d5 c254cd5 b655fea — hash-pinned boot reference copies remove HTTP 503 dependency; see steps/20261225-CT-006-pinned-boot-reference.md.
