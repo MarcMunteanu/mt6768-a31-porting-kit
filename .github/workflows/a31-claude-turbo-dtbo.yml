@@ -1,3 +1,4 @@
+# Offline checks of the DTB that LK receives, against the stock overlays.
 name: A31 Claude-Turbo stock DTBO contract
 on:
   workflow_dispatch:
