@@ -49,6 +49,17 @@ class LkHandoffTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "bad overlaps mblock-18"):
             tool.transform(fdt(nodes))
 
+    def test_disabled_or_unmapped_logger_is_rejected(self):
+        for change in ({'status': b'disabled\0'}, {'no-map': b'bad'}):
+            nodes = tree()
+            nodes[tool.OLD].update(change)
+            with self.assertRaisesRegex(ValueError, 'unexpected ramoops node'):
+                tool.transform(fdt(nodes))
+        nodes = tree()
+        del nodes[tool.OLD]['no-map']
+        with self.assertRaisesRegex(ValueError, 'unexpected ramoops node'):
+            tool.transform(fdt(nodes))
+
     def test_unexpected_inputs_are_rejected(self):
         for change, message in (
                 ({tool.OLD: {"compatible": b"ramoops\0", "reg": reg(0x4d010000, 1)}}, "unexpected ramoops node"),
