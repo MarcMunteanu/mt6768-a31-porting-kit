@@ -18,6 +18,8 @@
 | b8921a0 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51840839353) | superseded by the CT-012 push | not finished |
 | b912060 | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51841648927) | success | not recorded |
 | b912060 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51841649036) | success, bundle kept | 14 min 56 s |
+| 6b696a5 | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51846522803) | success | not recorded |
+| 6b696a5 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51846522871) | success, bundle kept | 15 min 46 s |
 
 The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
 

@@ -67,3 +67,5 @@ CT-013  USB data path (Claude)
   Hardware: the USB controller and PHY start and adb binds, but the PC sees no device.
   Built in the MediaTek I2C driver and corrected the interrupt route of all nine I2C buses.
   Added a boot step that connects the USB data lines through the S2MU106 switch. Not tested on hardware.
+  Built 6b696a5 in fork run 51846522871 and packaged the image.
+  Image SHA-256 77fc750aa4acb31cf66e7e364240a091cbe4ada42127d94981d1536bed0165a5. Not flashed yet.
