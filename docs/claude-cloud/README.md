@@ -7,3 +7,5 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-004 Log-preserving restart](steps/20261225T112047Z-CT-004-log-preserving-restart.md): software restart keeps ramoops; proven on 4.14, 6.6 test pending.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
+
+- [CT-006 pinned boot reference availability](steps/20261225-CT-006-pinned-boot-reference.md): CT-005 CI failure analysis and download fix; new CI pending.
