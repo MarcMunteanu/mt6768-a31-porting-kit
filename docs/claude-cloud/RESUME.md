@@ -17,3 +17,6 @@ CT-005  ChatGPT continuation (not Claude-authored)
   CI and hardware validation pending; no boot image emitted. Next: inspect integration CI, restore artifact availability, verify CT-004 on hardware, then address duplicate S2MU106 and bundle relocation.
 
 Do not assume new CI success. Preserve root ramoops relocation; do not blindly merge Freebuff's reserved-memory-only assumptions.
+
+## CT-006
+Read steps/20261225-CT-006-pinned-boot-reference.md. CT-005 integration failed before compilation (HTTP 503); artifact quota remains. Pinned reference fix b655fea. Verify latest CI before claiming success.
