@@ -68,8 +68,15 @@ class LkHandoffTests(unittest.TestCase):
                 ({"/__symbols__": {"log": tool.OLD.encode() + b"\0"}}, "path is referenced")):
             with self.subTest(message), self.assertRaisesRegex(ValueError, message):
                 tool.transform(fdt(tree(**change)))
-        with self.assertRaisesRegex(ValueError, "not in /reserved-memory"):
-            tool.transform(tool.transform(fdt(tree())))
+        moved = tool.transform(fdt(tree()))
+        self.assertEqual(tool.transform(moved), moved)
+
+    def test_relocated_memory_contract_is_rechecked(self):
+        nodes = parse(tool.transform(fdt(tree())))[1]
+        for change in ({"reg": reg(0x4d010000, 1)}, {"status": b"disabled\0"}, {"no-map": b"bad"}):
+            bad = {**nodes, tool.NEW: {**nodes[tool.NEW], **change}}
+            with self.assertRaisesRegex(ValueError, "unexpected ramoops node"):
+                tool.transform(fdt(bad))
 
 
 if __name__ == "__main__":
