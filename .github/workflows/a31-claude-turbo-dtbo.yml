@@ -60,7 +60,7 @@ jobs:
           for rev in r00 r03; do
             fdtoverlay -i reports/mt6768-a315f-handoff.dtb -o "reports/handoff-$rev.dtb" "reports/a31-stock-$rev.dtbo"
             python3 tools/a31_66_stock_dtbo.py --base reports/mt6768-a315f-handoff.dtb \
-              --overlay "reports/a31-stock-$rev.dtbo" --merged "reports/handoff-$rev.dtb" --report "reports/handoff-$rev.json"
+              --overlay "reports/a31-stock-$rev.dtbo" --merged "reports/handoff-$rev.dtb" --known-i2c-duplicate --report "reports/handoff-$rev.json"
             python3 tools/a31_66_lk_handoff.py "reports/handoff-$rev.dtb" --report "reports/handoff-$rev-lk.json"
           done
       - uses: actions/upload-artifact@v4

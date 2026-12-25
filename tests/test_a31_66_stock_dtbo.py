@@ -106,6 +106,21 @@ class StockDtboTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ramoops owner"):
             check_merged(fdt(base()), fdt(both))
 
+    def test_duplicate_i2c_devices_are_rejected(self):
+        bus = "/i2c@1100f000"
+        chip = {"compatible": b"samsung,s2mu106mfd\0", "reg": cell(0x3d)}
+        merged = {**base(), bus: {}, bus + "/s2mu106@3D": chip}
+        check_merged(fdt(base()), fdt(merged))
+        off = {**merged, bus + "/s2mu106@3d": {**chip, "status": b"disabled\0"}}
+        check_merged(fdt(base()), fdt(off))
+        other = {**merged, "/i2c@11008000": {}, "/i2c@11008000/s2mu106@3d": chip}
+        check_merged(fdt(base()), fdt(other))
+        with self.assertRaisesRegex(ValueError, "duplicate I2C device"):
+            check_merged(fdt(base()), fdt({**merged, bus + "/s2mu106@3d": chip}))
+        check_merged(fdt(base()), fdt({**merged, bus + "/s2mu106@3d": chip}), True)
+        with self.assertRaisesRegex(ValueError, "is gone"):
+            check_merged(fdt(base()), fdt(merged), True)
+
 
 if __name__ == "__main__":
     unittest.main()

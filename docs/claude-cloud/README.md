@@ -5,6 +5,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-002 LK reservation halt](steps/20261225T110047Z-CT-002-lk-reservation-halt.md): first physical result; ramoops moved out of LK's way, retest reached Linux, see CT-003.
 - [CT-003 First Linux 6.6 entry](steps/20261225T111121Z-CT-003-first-linux-entry.md): all 8 CPUs came up on hardware; later boot stages unknown.
 - [CT-004 Log-preserving restart](steps/20261225T112047Z-CT-004-log-preserving-restart.md): software restart keeps ramoops; proven on 4.14, 6.6 test pending.
+- [CT-010 S2MU106 duplicate](steps/20261225T195820Z-CT-010-s2mu106-duplicate.md): stock overlay now updates our nodes; CT-004 image written, log pending.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

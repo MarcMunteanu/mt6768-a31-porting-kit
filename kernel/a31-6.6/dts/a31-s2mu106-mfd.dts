@@ -30,7 +30,11 @@
 	clock-frequency = <400000>;
 	mediatek,use-open-drain;
 
-	s2mu106: s2mu106@3d {
+	/*
+	 * Unit addresses use the spelling of the stock DTBO. libfdt compares names
+	 * exactly, so 3d and 3D would give two devices at the same I2C address.
+	 */
+	s2mu106: s2mu106@3D {
 		compatible = "samsung,s2mu106mfd";
 		reg = <0x3d>;
 		pinctrl-names = "default";
@@ -39,7 +43,7 @@
 		s2mu106,wakeup;
 		status = "okay";
 	};
-	s2mu106_fuelgauge: s2mu106-fuelgauge@3b {
+	s2mu106_fuelgauge: s2mu106-fuelgauge@3B {
 		compatible = "samsung,s2mu106-fuelgauge";
 		reg = <0x3b>;
 		pinctrl-names = "default";

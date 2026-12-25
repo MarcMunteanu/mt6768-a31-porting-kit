@@ -25,7 +25,7 @@ d6dfd44  CT-002  Added a workflow comment that started CI again.
   Added log excerpts, the two analysis scripts and this file.
   Workflows name the repository that holds the released bundle, so they work in both repositories.
 
-This commit  CT-004  Log-preserving restart
+95d1783  CT-004  Log-preserving restart
   Found that watchdog resets end in a power reset that clears the Linux log; a software restart keeps it.
   Added an opt-in timed restart to the kernel (tools/a31_66_diag_restart.py), its packaging option and tests.
 
@@ -38,3 +38,13 @@ CT-005  ChatGPT continuation (not Claude-authored)
   CI and hardware validation pending; no boot image emitted. Next: inspect integration CI, restore artifact availability, verify CT-004 on hardware, then address duplicate S2MU106 and bundle relocation.
 
 CT-006 ChatGPT: a5724d5 c254cd5 b655fea — hash-pinned boot reference copies remove HTTP 503 dependency; see steps/20261225-CT-006-pinned-boot-reference.md.
+
+CT-007 to CT-009  ChatGPT continuation
+  641d4b5 to 50a1451: stricter ramoops validation, repeatable relocation, LK-ready DTB in the bundle.
+  ac72450 to 7c57f9c: both stock overlays are merged with the relocated DTB and checked before the kernel build.
+  7da6b78, 0e3835b: a restart option can no longer be ignored; repeated command-line options are replaced.
+
+CT-010  S2MU106 duplicate (Claude)
+  Renamed two device-tree nodes to the stock spelling so the Samsung overlay no longer adds duplicates.
+  The merge check rejects two enabled I2C devices with one address on one bus.
+  Wrote the CT-004 diagnostic image to an SM-A315G; the Linux log has not been read yet.
