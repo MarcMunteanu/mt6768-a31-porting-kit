@@ -11,7 +11,7 @@
     "CT-002",
     "CT-003"
   ],
-  "waiting_for": "a Linux log from the CT-002 image",
+  "waiting_for": "CT-006 CI, artifact quota recovery, CT-004/005 hardware diagnostics",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -28,5 +28,16 @@
       "cpus_online": 8,
       "userspace_reached": null
     }
-  ]
+  ],
+  "continuation": {
+    "stage": "CT-006",
+    "author": "ChatGPT",
+    "code_commit": "b655fea0cbb5147d0ac25d505cf66f1b468fca7c",
+    "ci": "pending verification",
+    "previous_integration": {
+      "id": 51799930161,
+      "result": "failure before kernel compilation: HTTP 503 and artifact quota"
+    },
+    "journal": "steps/20261225-CT-006-pinned-boot-reference.md"
+  }
 }
