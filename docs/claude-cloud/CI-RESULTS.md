@@ -7,5 +7,7 @@
 | 5024cce | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51685839645) | success | not recorded |
 | 5024cce | [Release](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51685839955) | success | not recorded |
 | 34c7527 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51686129415) | success | not recorded |
+| d6dfd44 | [DTBO contract and LK check](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51775230374) | success | 22 s |
+| d6dfd44 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51775230477) | success | 1 min 29 s |
 
-Commit 00a896a produced no workflow runs on push; the next commit retriggers them.
+The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
