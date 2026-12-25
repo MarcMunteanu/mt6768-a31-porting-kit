@@ -7,3 +7,13 @@
 - Also open: duplicate S2MU106 I2C node after the stock merge; move ramoops in the integration bundle itself.
 - A complete boot, display, USB and Android are not verified.
 - Update CHANGELOG.txt with every change.
+
+## CT-005 continuation by ChatGPT
+
+CT-005  ChatGPT continuation (not Claude-authored)
+  773d6ba / 8895424: bound diagnostic restart to 17 seconds in kernel and guard PID1 lookup with RCU.
+  90fe9e3: source-level regression checks for bounds and RCU.
+  a463d9e / 40e0f90: require enabled no-map ramoops before LK relocation, with negative tests.
+  CI and hardware validation pending; no boot image emitted. Next: inspect integration CI, restore artifact availability, verify CT-004 on hardware, then address duplicate S2MU106 and bundle relocation.
+
+Do not assume new CI success. Preserve root ramoops relocation; do not blindly merge Freebuff's reserved-memory-only assumptions.
