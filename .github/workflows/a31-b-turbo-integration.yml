@@ -976,6 +976,9 @@ jobs:
           cp reports/a315f-placement.{json,patch} "$bundle/"
           cp reports/a31-ramoops-{source.json,layout.json,layout.patch,linked.txt} "$bundle/"
           cp reports/mt6768-a315f-reserved.dtb "$bundle/dt/"
+          python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
+            --out "$bundle/dt/mt6768-a315f-lk-ready.dtb" \
+            --report "$bundle/a31-lk-handoff.json"
           cp reports/mt6768-a315f-first-stage.dtb "$bundle/dt/"
           # Preserve the exact MFD/MUIC set already linked and load-order tested.
           # The earlier standalone core probe has different IRQ compile flags.
