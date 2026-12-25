@@ -29,9 +29,20 @@ CMDLINE = (64, 576)
 # newc entry header plus name; Android init also embeds this path as a string.
 RECOVERY_ENTRY = re.compile(rb"070701[0-9A-Fa-f]{104}system/bin/recovery\0")
 DIAGNOSTICS = b"ignore_loglevel printk.time=1 log_buf_len=1M"
+RESTART = b"a31_diag_restart.restart_after"
+# LK's watchdog expires about 19 s after kernel entry and would clear the log.
+MAX_RESTART = 17
 
 
-def build(donor, image, dtb, kind, diagnostics=True):
+def restart_options(image, seconds):
+    if not 1 <= seconds <= MAX_RESTART:
+        raise ValueError("restart must be between 1 and %d s" % MAX_RESTART)
+    if RESTART not in image:
+        raise ValueError("Image lacks the diagnostic restart")
+    return b" initcall_debug panic=3 %s=%d" % (RESTART, seconds)
+
+
+def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
     info = repack.parse_boot_v2(donor)
     page = info["page_size"]
     if len(donor) != SIZE or struct.unpack_from("<I", donor, 12)[0] != KERNEL \
@@ -54,6 +65,8 @@ def build(donor, image, dtb, kind, diagnostics=True):
     if diagnostics:
         start, stop = CMDLINE
         command = donor[start:stop].split(b"\0", 1)[0] + b" " + DIAGNOSTICS
+        if restart_after is not None:
+            command += restart_options(image, restart_after)
         if len(command) >= stop - start:
             raise ValueError("command line too long")
         header[start:stop] = command.ljust(stop - start, b"\0")
@@ -83,9 +96,11 @@ def main():
     for name in ("donor", "bundle", "out", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--restart-after", type=int, help="restart from Linux after N seconds to keep ramoops")
     args = parser.parse_args()
     image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
-    output, report = build(args.donor.read_bytes(), image, dtb, args.kind)
+    output, report = build(args.donor.read_bytes(), image, dtb, args.kind,
+                           restart_after=args.restart_after)
     args.out.write_bytes(output)
     args.report.write_text(json.dumps({**provenance, **report}, indent=2) + "\n")
     print(json.dumps(report, indent=2))

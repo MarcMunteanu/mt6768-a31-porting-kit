@@ -20,9 +20,13 @@ ffa31c1  CT-001  Stock DTBO merge
 d6dfd44  CT-002  Added a workflow comment that started CI again.
 995c451  CT-002  Recorded the CI results.
 
-This commit  CT-003  First Linux entry
+11dd140  CT-003  First Linux entry
   Recorded that Linux 6.6 started on SM-A315G and brought up 8 CPUs. Later boot stages are unknown.
   Added log excerpts, the two analysis scripts and this file.
   Workflows name the repository that holds the released bundle, so they work in both repositories.
+
+This commit  CT-004  Log-preserving restart
+  Found that watchdog resets end in a power reset that clears the Linux log; a software restart keeps it.
+  Added an opt-in timed restart to the kernel (tools/a31_66_diag_restart.py), its packaging option and tests.
 
 Kept out of the repository: raw device logs and partition backups, because they can contain the serial number.

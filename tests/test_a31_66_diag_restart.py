@@ -1,0 +1,49 @@
+import tempfile
+import unittest
+from pathlib import Path
+from tools import a31_66_diag_restart as tool
+
+
+class DiagRestartTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.kernel = Path(temp.name)
+        (self.kernel / "kernel").mkdir()
+        self.makefile = self.kernel / "kernel/Makefile"
+        self.makefile.write_text("obj-y = fork.o reboot.o\n")
+
+    def test_adds_one_source_and_one_rule(self):
+        tool.patch(self.kernel)
+        self.assertEqual(self.makefile.read_text(), "obj-y = fork.o reboot.o\n" + tool.RULE)
+        self.assertEqual((self.kernel / "kernel/a31_diag_restart.c").read_text(), tool.SOURCE)
+        with self.assertRaisesRegex(ValueError, "already added"):
+            tool.patch(self.kernel)
+
+    def test_unknown_makefile_is_rejected_unchanged(self):
+        self.makefile.write_text("obj-y = fork.o\n")
+        with self.assertRaisesRegex(ValueError, "unexpected kernel/Makefile"):
+            tool.patch(self.kernel)
+        self.assertFalse((self.kernel / "kernel/a31_diag_restart.c").exists())
+
+    def test_is_off_by_default_and_limited_to_the_a31(self):
+        self.assertIn('if (!restart_after || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
+
+    def test_verify_needs_code_parameter_and_symbol(self):
+        boot = self.kernel / "arch/arm64/boot"
+        boot.mkdir(parents=True)
+        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0"
+        (boot / "Image").write_bytes(good)
+        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\n")
+        tool.verify(self.kernel)
+        (boot / "Image").write_bytes(good.replace(b"restart_after", b"x"))
+        with self.assertRaisesRegex(ValueError, "parameter absent"):
+            tool.verify(self.kernel)
+        (boot / "Image").write_bytes(good)
+        (self.kernel / "System.map").write_text("ffff t other\n")
+        with self.assertRaisesRegex(ValueError, "not linked"):
+            tool.verify(self.kernel)
+
+
+if __name__ == "__main__":
+    unittest.main()

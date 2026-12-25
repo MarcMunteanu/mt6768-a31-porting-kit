@@ -67,6 +67,16 @@ class DonorBootTests(unittest.TestCase):
         self.assertNotEqual(report["sha256"]["dtb"], report["sha256"]["source_dtb"])
         checked.assert_called_once_with(moved)
 
+    def test_timed_restart_needs_support_and_a_safe_delay(self, _):
+        ready = image() + tool.RESTART
+        command = tool.build(donor(RECOVERY), ready, DTB, "recovery", restart_after=15)[1]["cmdline"]
+        self.assertTrue(command.endswith("initcall_debug panic=3 a31_diag_restart.restart_after=15"))
+        with self.assertRaisesRegex(ValueError, "lacks the diagnostic"):
+            tool.build(donor(RECOVERY), image(), DTB, "recovery", restart_after=15)
+        for seconds in (0, 18):
+            with self.assertRaisesRegex(ValueError, "between 1 and 17"):
+                tool.build(donor(RECOVERY), ready, DTB, "recovery", restart_after=seconds)
+
 
 if __name__ == "__main__":
     unittest.main()
