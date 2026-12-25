@@ -29,6 +29,11 @@ class DiagRestartTests(unittest.TestCase):
     def test_is_off_by_default_and_limited_to_the_a31(self):
         self.assertIn('if (!restart_after || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
 
+    def test_kernel_enforces_watchdog_window(self):
+        self.assertIn('if (restart_after > 17)', tool.SOURCE)
+        self.assertIn('rcu_read_lock();', tool.SOURCE)
+        self.assertIn('rcu_read_unlock();', tool.SOURCE)
+
     def test_verify_needs_code_parameter_and_symbol(self):
         boot = self.kernel / "arch/arm64/boot"
         boot.mkdir(parents=True)
