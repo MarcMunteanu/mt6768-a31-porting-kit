@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Put a matched 6.6 Image and DTB into an owner-supplied A31 boot or recovery image.
 
-A recovery donor gives the data-safe variant: its ramdisk stops in recovery and
-never runs Android's first-stage mount or fs_mgr formatting. Unsigned output.
+A recovery donor avoids the normal Android ramdisk path; recovery behavior
+and data safety still require hardware validation. Unsigned output.
 """
 import argparse
 import gzip
@@ -43,6 +43,10 @@ def restart_options(image, seconds):
 
 
 def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
+    if restart_after is not None and not diagnostics:
+        raise ValueError("timed restart requires diagnostics")
+    if restart_after is not None and kind != "recovery":
+        raise ValueError("timed restart requires a recovery donor")
     info = repack.parse_boot_v2(donor)
     page = info["page_size"]
     if len(donor) != SIZE or struct.unpack_from("<I", donor, 12)[0] != KERNEL \
@@ -64,9 +68,12 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
     struct.pack_into("<Q", header, 1636, 0)
     if diagnostics:
         start, stop = CMDLINE
-        command = donor[start:stop].split(b"\0", 1)[0] + b" " + DIAGNOSTICS
+        original = donor[start:stop].split(b"\0", 1)[0]
+        options = DIAGNOSTICS.split()
         if restart_after is not None:
-            command += restart_options(image, restart_after)
+            options += restart_options(image, restart_after).split()
+        keys = {opt.split(b"=", 1)[0] for opt in options}
+        command = b" ".join([opt for opt in original.split() if opt.split(b"=", 1)[0] not in keys] + options)
         if len(command) >= stop - start:
             raise ValueError("command line too long")
         header[start:stop] = command.ljust(stop - start, b"\0")
