@@ -81,3 +81,5 @@ CT-015  USB switch and session together (Claude)
   Hardware: the session fix works and the controller asks to connect, but the USB switch was open.
   Correction: the CT-013 switch fix was needed after all. Samsung's kernel opens the switch when it reboots.
   Restored the switch write next to the session fix. Not tested on hardware.
+  Built 3e739d7 in fork run 51852802079 and packaged the image.
+  Image SHA-256 b79b8a032272c182526eefd159528695e59304a159f87560b417e57db1fe03bd. Not flashed yet.

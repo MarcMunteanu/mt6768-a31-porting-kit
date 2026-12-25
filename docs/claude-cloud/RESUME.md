@@ -3,7 +3,8 @@
 - Best hardware result: CT-012 runs eMMC, second-stage recovery init and the USB controller on SM-A315G (CT-013).
 - Blockers: the PC sees no USB device, there is no display, and the recovery program crashes with signal 11.
 - USB needs two fixes at once: the forced PHY session (works, CT-014) and the MUIC switch on USB (CT-015).
-- Next: build CT-015 in the fork, package it, flash it once the owner approves, watch USB on the PC, and look for
+- Next: flash the CT-015 image (b79b8a032272, release claude-turbo-20261225-ct015-usb-switch-session) once the owner
+  approves, watch USB on the PC, and look for
   "A31 usb state" in the log. The switch must read 0x24 at 13 s and faddr must not be 0.
 - Then port the display (MediaTek DRM and the ea8076g command-mode panel).
 - Do not enable DVFSRC without a voltage review.
