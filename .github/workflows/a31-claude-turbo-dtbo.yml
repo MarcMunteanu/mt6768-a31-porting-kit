@@ -44,7 +44,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=$(jq -r .tag run-requests/a31-claude-turbo-release.json)
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'a31-6.6-bundle.zip*'
+          repo=$(jq -r .repository run-requests/a31-claude-turbo-release.json)
+          gh release download "$tag" --repo "$repo" --pattern 'a31-6.6-bundle.zip*'
           sha256sum --check a31-6.6-bundle.zip.sha256
           unzip -q a31-6.6-bundle.zip -d bundle
           (cd bundle && sha256sum --quiet --check SHA256SUMS)

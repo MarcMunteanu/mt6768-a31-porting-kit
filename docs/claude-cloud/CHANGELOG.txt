@@ -1,0 +1,28 @@
+LUXURY KERNEL 6.6.144 - Claude-Turbo change log
+Branch: a31-6.6-claude-turbo, based on a31-6.6-b-turbo cbb42aa965fbaacd5c309b900fffab56fdfd7fda
+Update this file with every change. Newest entry last.
+
+ffa31c1  CT-001  Stock DTBO merge
+  Added inert device-tree anchors for five labels the Samsung DTBO needs.
+  Added the DTBO contract, checker, tests and workflow; the integration build repeats the merge.
+
+5024cce  CT-001  Test images and release
+  Added tools/a31_66_donor_boot.py to package an image from the owner's boot or recovery partition.
+  Added the release workflow for already verified bundles.
+
+34c7527  CT-001  Fix and journal
+  Recovery ramdisks are detected by their archive entry. Added docs/claude-cloud.
+
+00a896a  CT-002  LK reservation halt
+  Hardware logs showed LK looping because ramoops overlapped its own pstore block.
+  tools/a31_66_lk_handoff.py moves ramoops to the DTB root when packaging. Added tests and a replay of LK's check.
+
+d6dfd44  CT-002  Added a workflow comment that started CI again.
+995c451  CT-002  Recorded the CI results.
+
+This commit  CT-003  First Linux entry
+  Recorded that Linux 6.6 started on SM-A315G and brought up 8 CPUs. Later boot stages are unknown.
+  Added log excerpts, the two analysis scripts and this file.
+  Workflows name the repository that holds the released bundle, so they work in both repositories.
+
+Kept out of the repository: raw device logs and partition backups, because they can contain the serial number.

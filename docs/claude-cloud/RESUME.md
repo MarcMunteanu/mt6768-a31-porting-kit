@@ -1,8 +1,9 @@
 # Resume checkpoint
-- Last verified build: 34c7527 (integration run 51686129415, success). Images are packaged from the ffa31c1 release bundle.
-- Tested on SM-A315G: v3 and CT-001. Both stopped inside LK, before Linux.
-- Waiting for: physical result of the CT-002 recovery-ramdisk image.
-- If it stops again: read expdb first. The ATF line `cpu(0) pc:<...>` gives the LK address; pstore stays empty before kernel entry.
-- If it reaches recovery or adb: test the Android ramdisk image after a data backup.
+- Last verified build: 34c7527 (integration run 51686129415 in the MarcMunteanu fork, success).
+- Hardware result: the CT-002 image passed LK, entered Linux 6.6 and brought up all 8 CPUs on SM-A315G (CT-003).
+- Next: recover a Linux log. pstore was empty after the reset, probably because DRAM was not preserved.
+- Read expdb first after every test; it survives resets and records LK and ATF.
+- Do not test the Android ramdisk image yet: it can format /data.
 - Also open: duplicate S2MU106 I2C node after the stock merge; move ramoops in the integration bundle itself.
-- Physical boot of 6.6 has not been verified.
+- A complete boot, display, USB and Android are not verified.
+- Update CHANGELOG.txt with every change.

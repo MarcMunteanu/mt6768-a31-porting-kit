@@ -1,0 +1,72 @@
+Excerpts from the expdb partition of one SM-A315G. Identifiers and unrelated lines are omitted.
+
+[v3] 18 watchdog resets, all at this address
+INFO:    [ATF](0)[34.214937]cpu(0) pc:<4c40288e> lr:<4c40288f> sp:<4c64ce18> pstate=200001f3 (MODE32_svc)
+
+[CT-001 image] 18 watchdog resets, all at this address
+INFO:    [ATF](0)[34.467468]cpu(0) pc:<4c45c54a> lr:<4c45c54b> sp:<4c64bb68> pstate=40000173 (MODE32_svc)
+
+[CT-002 image] kernel entry and CPU bring-up
+INFO:    [ATF](0)[14.485467]save kernel info
+INFO:    [ATF](0)[14.485496]bl31_prepare_kernel_entry: return to GZ!
+INFO:    [ATF](0)[14.485537]el3_exit
+WARNING: [ATF](0)[14.608148]Unimplemented Standard Service Call: 0x84000050 
+INFO:    [ATF](0)[14.709143]plat_affinst_on: mpidr=0x100, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.709206]spmc: power on cluster 0
+INFO:    [ATF](0)[14.709239]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.709292]plat_affinst_on: mpidr=0x100, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.709354]spmc: power on core 0.1
+INFO:    [ATF](0)[14.709393]spmc: power on core 0.1 successfully
+INFO:    [ATF](1)[14.709430]psci: core 1:0 ON
+NOTICE:  [ATF](1)[14.709462]tbase_init_secure_context
+INFO:    [ATF](0)[14.710744]plat_affinst_on: mpidr=0x200, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.710805]spmc: power on cluster 0
+INFO:    [ATF](0)[14.710837]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.710891]plat_affinst_on: mpidr=0x200, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.710952]spmc: power on core 0.2
+INFO:    [ATF](0)[14.710991]spmc: power on core 0.2 successfully
+INFO:    [ATF](2)[14.711028]psci: core 2:0 ON
+NOTICE:  [ATF](2)[14.711060]tbase_init_secure_context
+INFO:    [ATF](0)[14.712238]plat_affinst_on: mpidr=0x300, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.712300]spmc: power on cluster 0
+INFO:    [ATF](0)[14.712332]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.712385]plat_affinst_on: mpidr=0x300, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.712445]spmc: power on core 0.3
+INFO:    [ATF](0)[14.712484]spmc: power on core 0.3 successfully
+INFO:    [ATF](3)[14.712522]psci: core 3:0 ON
+NOTICE:  [ATF](3)[14.712553]tbase_init_secure_context
+INFO:    [ATF](0)[14.713705]plat_affinst_on: mpidr=0x400, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.713768]spmc: power on cluster 0
+INFO:    [ATF](0)[14.713800]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.713853]plat_affinst_on: mpidr=0x400, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.713913]spmc: power on core 0.4
+INFO:    [ATF](0)[14.713952]spmc: power on core 0.4 successfully
+INFO:    [ATF](4)[14.713989]psci: core 4:0 ON
+NOTICE:  [ATF](4)[14.714020]tbase_init_secure_context
+INFO:    [ATF](0)[14.715154]plat_affinst_on: mpidr=0x500, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.715215]spmc: power on cluster 0
+INFO:    [ATF](0)[14.715248]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.715301]plat_affinst_on: mpidr=0x500, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.715361]spmc: power on core 0.5
+INFO:    [ATF](0)[14.715399]spmc: power on core 0.5 successfully
+INFO:    [ATF](5)[14.715437]psci: core 5:0 ON
+NOTICE:  [ATF](5)[14.715467]tbase_init_secure_context
+INFO:    [ATF](0)[14.716627]plat_affinst_on: mpidr=0x600, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.716688]spmc: power on cluster 0
+INFO:    [ATF](0)[14.716721]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.716773]plat_affinst_on: mpidr=0x600, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.716834]spmc: power on core 0.6
+INFO:    [ATF](0)[14.716875]spmc: power on core 0.6 successfully
+INFO:    [ATF](6)[14.716912]psci: core 6:0 ON
+INFO:    [ATF](6)[14.716941]BL31: cortex_a75: CPU workaround for cve_2018_3639 was applied
+NOTICE:  [ATF](6)[14.716992]tbase_init_secure_context
+INFO:    [ATF](0)[14.718061]plat_affinst_on: mpidr=0x700, sec_entrypoint=0x4ce010e8, afflvl=1, state=1
+INFO:    [ATF](0)[14.718122]spmc: power on cluster 0
+INFO:    [ATF](0)[14.718154]spmc: power on cluster 0 successfully
+INFO:    [ATF](0)[14.718206]plat_affinst_on: mpidr=0x700, sec_entrypoint=0x4ce010e8, afflvl=0, state=1
+INFO:    [ATF](0)[14.718266]spmc: power on core 0.7
+INFO:    [ATF](0)[14.718308]spmc: power on core 0.7 successfully
+INFO:    [ATF](7)[14.718345]psci: core 7:0 ON
+
+[next preloader start, 47 s after the CT-002 image was started]
+RAM_CONSOLE wdt status (0x400)=0x400

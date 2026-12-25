@@ -8,9 +8,10 @@
   },
   "completed": [
     "CT-001",
-    "CT-002"
+    "CT-002",
+    "CT-003"
   ],
-  "waiting_for": "physical test of the CT-002 image on SM-A315G",
+  "waiting_for": "a Linux log from the CT-002 image",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -20,6 +21,12 @@
     {
       "image": "CT-001",
       "linux_reached": false
+    },
+    {
+      "image": "CT-002",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "userspace_reached": null
     }
   ]
 }

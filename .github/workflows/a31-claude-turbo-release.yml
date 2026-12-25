@@ -9,6 +9,8 @@ permissions:
   contents: write
 jobs:
   release:
+    # The source run exists only in this repository.
+    if: github.repository == 'MarcMunteanu/mt6768-a31-porting-kit'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -35,6 +37,7 @@ jobs:
         run: |
           (cd bundle && sha256sum --quiet --check SHA256SUMS && zip -qr ../a31-6.6-bundle.zip .)
           sha256sum a31-6.6-bundle.zip > a31-6.6-bundle.zip.sha256
+          if gh release view "${{ steps.request.outputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "already published"; exit 0; fi
           gh release create "${{ steps.request.outputs.tag }}" --prerelease \
             --target "${{ steps.request.outputs.commit }}" \
             --title "LUXURY KERNEL 6.6.144 ${{ steps.request.outputs.tag }} (experimental)" \
