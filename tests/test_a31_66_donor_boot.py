@@ -78,5 +78,23 @@ class DonorBootTests(unittest.TestCase):
                 tool.build(donor(RECOVERY), ready, DTB, "recovery", restart_after=seconds)
 
 
+    def test_restart_cannot_be_silently_ignored(self, _):
+        ready = image() + tool.RESTART
+        with self.assertRaisesRegex(ValueError, "requires diagnostics"):
+            tool.build(donor(RECOVERY), ready, DTB, "recovery", diagnostics=False, restart_after=15)
+        with self.assertRaisesRegex(ValueError, "requires a recovery donor"):
+            tool.build(donor(b"init"), ready, DTB, "boot", restart_after=15)
+
+    def test_diagnostic_options_replace_old_values(self, _):
+        source = bytearray(donor(RECOVERY))
+        cmd = b"base panic=99 log_buf_len=64K a31_diag_restart.restart_after=5"
+        source[64:576] = cmd.ljust(512, b"\0")
+        report = tool.build(bytes(source), image() + tool.RESTART, DTB, "recovery", restart_after=15)[1]
+        self.assertEqual(report["cmdline"].count("panic="), 1)
+        self.assertEqual(report["cmdline"].count("log_buf_len="), 1)
+        self.assertEqual(report["cmdline"].count("a31_diag_restart.restart_after="), 1)
+        self.assertNotIn("panic=99", report["cmdline"])
+
+
 if __name__ == "__main__":
     unittest.main()
