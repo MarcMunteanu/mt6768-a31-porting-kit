@@ -4,8 +4,8 @@
   "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
   "last_verified_build": {
     "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-    "commit": "95d178328404327c79c5dd26360580296235a5b8",
-    "run_id": 51777218406
+    "commit": "b912060ee58e7134140f1012535c6ae8cbb245ff",
+    "run_id": 51841649036
   },
   "completed": [
     "CT-001",
@@ -20,7 +20,7 @@
     "CT-010",
     "CT-011"
   ],
-  "waiting_for": "CT-012 integration build, then owner approval to flash",
+  "waiting_for": "owner approval to flash the CT-012 image",
   "physical_boot_verified": false,
   "physical_results": [
     {

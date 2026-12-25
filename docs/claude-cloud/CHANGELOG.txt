@@ -60,3 +60,5 @@ CT-012  eMMC works on Linux 6.6; USB device mode added (Claude)
   Still missing: USB and display. The recovery program crashes.
   Enabled the upstream MUSB controller and T-PHY drivers for USB device mode.
   Corrected the USB interrupt route in the device tree. Not tested on hardware.
+  Built b912060 in fork run 51841649036 and packaged the USB image.
+  Image SHA-256 27ebbcc7c9cc74e9ea24d4bbf9559f1eff77e9cbf8a9c1e4cbdd587a59f01935. Not flashed yet.
