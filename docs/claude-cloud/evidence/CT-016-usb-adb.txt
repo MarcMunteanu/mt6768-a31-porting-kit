@@ -1,0 +1,33 @@
+CT-015 image on SM-A315G. The raw logs are kept offline because they hold device identifiers.
+Raw console-ramoops SHA-256: 2951fee644b250baae25391d538ee3a56f34378a99485cb9a2dd74315dfcb8aa
+
+== PC, seconds after adb reboot
+28.3 s  USB VID_18D1 PID_D001 "Android ADB Recovery Interface" [OK]
+29.0 s  adb state: recovery
+32.5 s  device gone (15 s timed restart)
+60.4 s  USB device back
+61.1 s  adb state: recovery
+64.5 s  device gone (15 s timed restart)
+"adb shell uname -r", run twice: 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty
+
+== Selected dmesg lines read live over adb from 6.6 (earlier boot of the loop)
+[    0.000000] Linux version 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty (ML@LUXURY-KERNEL) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #1 SMP PREEMPT Fri Dec 25
+[    0.522159] A31 usb state: muic reg 0x70: 0x0 -> 0x24, ret 0, now 0x24
+[    0.522515] A31 usb state: muic reg 0x6d: 0x13 -> 0x13, ret 0, now 0x13
+
+== Selected console-ramoops lines (last boot of the loop)
+[    0.000000][    T0] Linux version 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty (ML@LUXURY-KERNEL) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #1 SMP PREEMPT Fri
+[    0.024603][    T1] A31 diag: restart armed for 15 s
+[    0.407709][    T1] mtk-tphy 11cc0000.usb-phy: A31 forced device session 0x3f2f
+[    0.408080][    T1] probe of musb-hdrc returned 0 after 749 usecs
+[    0.418195][    T1] mtk-wdt 10007000.toprgu: Watchdog enabled (timeout=31 sec, nowayout=0)
+[    0.522580][    T1] A31 usb state: muic reg 0x70: 0x24 -> 0x24, ret 0, now 0x24
+[    0.522935][    T1] A31 usb state: muic reg 0x6d: 0x13 -> 0x13, ret 0, now 0x13
+[    0.744455][    T7] mmc0: new HS400 MMC card at address 0001
+[    7.387802][    T1] init: Service 'recovery' (pid 128) received signal 11
+[   10.470883][    T1] probe of gadget.0 returned 0 after 162 usecs
+[   12.381117][    T1] init: Service 'recovery' (pid 143) received signal 11
+[   13.538636][   T92] A31 usb state: faddr 0x1 power 0xf0 devctl 0x99 phy 18=0x100472 20=0x1a 68=0x2000000 6c=0x3f2f
+[   13.539316][   T92] A31 usb state: muic type 0x4 switch 0x24 control 0x13
+[   15.030309][    C0] A31 diag: timed restart, system_state=3, online=0-7
+[   15.030688][    C0] A31 diag: end of report

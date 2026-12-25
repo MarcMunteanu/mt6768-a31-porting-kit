@@ -82,4 +82,10 @@ CT-015  USB switch and session together (Claude)
   Correction: the CT-013 switch fix was needed after all. Samsung's kernel opens the switch when it reboots.
   Restored the switch write next to the session fix. Not tested on hardware.
   Built 3e739d7 in fork run 51852802079 and packaged the image.
-  Image SHA-256 b79b8a032272c182526eefd159528695e59304a159f87560b417e57db1fe03bd. Not flashed yet.
+  Image SHA-256 b79b8a032272c182526eefd159528695e59304a159f87560b417e57db1fe03bd. Tested in CT-016.
+
+CT-016  USB and adb work on 6.6 (Claude)
+  Hardware: the PC sees the phone and adb opens a shell on 6.6.144. Both USB fixes from CT-015 are needed.
+  Packaged the same kernel without the 15 s restart, to work over adb. No new kernel build.
+  Image SHA-256 2d0285a30decf215d938cb0e6937ac9a963a33d71db3a91e19a1e670e3fd65a0. Not flashed yet.
+  Still open: display, and the recovery program crashes with signal 11.

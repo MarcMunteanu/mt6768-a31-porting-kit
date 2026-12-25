@@ -21,9 +21,10 @@
     "CT-011",
     "CT-012",
     "CT-013",
-    "CT-014"
+    "CT-014",
+    "CT-015"
   ],
-  "waiting_for": "owner approval to flash the CT-015 image",
+  "waiting_for": "owner approval to flash the CT-016 image",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -89,11 +90,22 @@
       "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
       "display": false,
       "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-015",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes"
     }
   ],
   "continuation": {
-    "stage": "CT-015",
+    "stage": "CT-016",
     "author": "Claude",
-    "journal": "steps/20261225T214521Z-CT-015-usb-switch-and-session.md"
+    "journal": "steps/20261226T000000Z-CT-016-usb-adb-works.md"
   }
 }
