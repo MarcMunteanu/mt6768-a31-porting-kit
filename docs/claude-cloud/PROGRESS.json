@@ -16,9 +16,10 @@
     "CT-006",
     "CT-007",
     "CT-008",
-    "CT-009"
+    "CT-009",
+    "CT-010"
   ],
-  "waiting_for": "ramoops log from the CT-004 image",
+  "waiting_for": "owner approval to flash the CT-011 image",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -37,13 +38,16 @@
     },
     {
       "image": "CT-004",
-      "linux_reached": null,
-      "written": true
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": false,
+      "userspace_reached": "first stage only"
     }
   ],
   "continuation": {
-    "stage": "CT-010",
+    "stage": "CT-011",
     "author": "Claude",
-    "journal": "steps/20261225T195820Z-CT-010-s2mu106-duplicate.md"
+    "journal": "steps/20261225T200319Z-CT-011-first-linux-log.md"
   }
 }

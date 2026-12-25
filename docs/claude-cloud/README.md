@@ -6,6 +6,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-003 First Linux 6.6 entry](steps/20261225T111121Z-CT-003-first-linux-entry.md): all 8 CPUs came up on hardware; later boot stages unknown.
 - [CT-004 Log-preserving restart](steps/20261225T112047Z-CT-004-log-preserving-restart.md): software restart keeps ramoops; proven on 4.14, 6.6 test pending.
 - [CT-010 S2MU106 duplicate](steps/20261225T195820Z-CT-010-s2mu106-duplicate.md): stock overlay now updates our nodes; CT-004 image written, log pending.
+- [CT-011 First Linux 6.6 log](steps/20261225T200319Z-CT-011-first-linux-log.md): /init runs on hardware; eMMC waited for the disabled DVFSRC.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

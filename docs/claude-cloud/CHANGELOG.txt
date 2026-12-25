@@ -48,3 +48,9 @@ CT-010  S2MU106 duplicate (Claude)
   Renamed two device-tree nodes to the stock spelling so the Samsung overlay no longer adds duplicates.
   The merge check rejects two enabled I2C devices with one address on one bus.
   Wrote the CT-004 diagnostic image to an SM-A315G; the Linux log has not been read yet.
+
+CT-011  First Linux 6.6 console log and eMMC fix (Claude)
+  Hardware: Linux 6.6 finished its initcalls and started the recovery /init on SM-A315G.
+  Boot stopped because eMMC waited for DVFSRC, which is disabled on purpose.
+  Added a31_66_fixed_vcore.py: removes that dependency from the two storage hosts in the packaged DTB.
+  Built an image with only that change. It has not been tested.

@@ -30,6 +30,7 @@ def donor(ramdisk):
 
 
 @patch.object(tool, "transform", lambda dtb: dtb)
+@patch.object(tool, "fix_vcore", lambda dtb: dtb)
 @patch.object(tool, "check_base")
 class DonorBootTests(unittest.TestCase):
     def test_round_trip_and_cmdline(self, checked):

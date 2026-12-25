@@ -1,9 +1,9 @@
 # Resume checkpoint
 - Last kernel tested on hardware: 95d1783, built in fork run 51777218406.
-- Best hardware result: CT-002 entered Linux 6.6 and brought up all 8 CPUs on SM-A315G (CT-003).
-- In progress: the CT-004 diagnostic image is in the boot partition of the test phone. It restarts by software after 15 s.
-- Next: enter TWRP with Volume Up and Power only, save expdb, then read /sys/fs/pstore/console-ramoops.
-- Then fix the last stage shown by that log.
+- Best hardware result: CT-004 finished all initcalls and started the recovery /init on SM-A315G (CT-011).
+- Blocker found: eMMC waited for the disabled DVFSRC. The packaged DTB no longer has that dependency.
+- Next: flash the CT-011 image once the owner approves, then read console-ramoops and check that mmc0 appears.
+- Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.
 - Open: 4 GB and 6 GB memory validation, stock pinctrl nodes for S2MU106, Freebuff pstore work not reviewed.

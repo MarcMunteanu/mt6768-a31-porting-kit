@@ -29,6 +29,7 @@ for rev in r00 r03; do
       fdtoverlay -i "$ready" -o "$merged" "$overlay"
       python3 "$here/a31_66_stock_dtbo.py" --base "$ready" --overlay "$overlay" --merged "$merged" --report "$out/a31-stock-$rev-lk-ready-merge.json"
       python3 "$here/a31_66_lk_handoff.py" "$merged" --report "$out/a31-stock-$rev-lk-ready-memory.json"
+      python3 "$here/a31_66_fixed_vcore.py" "$merged" --report "$out/a31-stock-$rev-lk-ready-vcore.json"
     fi
   fi
 done

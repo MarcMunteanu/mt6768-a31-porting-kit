@@ -696,6 +696,8 @@ jobs:
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json
+          python3 tools/a31_66_fixed_vcore.py reports/mt6768-a315f-lk-ready.dtb \
+            --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-fixed-vcore.json
           bash tools/a31_66_stock_dtbo.sh source-bundle/a31-stock reports/stock-dtbo \
             reports/mt6768-a315f-reserved.dtb reports/mt6768-a31-before-dtbo-compat.dtb \
             reports/mt6768-a315f-lk-ready.dtb
@@ -982,6 +984,8 @@ jobs:
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out "$bundle/dt/mt6768-a315f-lk-ready.dtb" \
             --report "$bundle/a31-lk-handoff.json"
+          python3 tools/a31_66_fixed_vcore.py "$bundle/dt/mt6768-a315f-lk-ready.dtb" \
+            --out "$bundle/dt/mt6768-a315f-lk-ready.dtb" --report "$bundle/a31-fixed-vcore.json"
           cp reports/mt6768-a315f-first-stage.dtb "$bundle/dt/"
           # Preserve the exact MFD/MUIC set already linked and load-order tested.
           # The earlier standalone core probe has different IRQ compile flags.

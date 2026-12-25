@@ -1,0 +1,29 @@
+Selected lines of console-ramoops from the CT-004 image on SM-A315G.
+The raw log is kept offline because it holds device identifiers.
+Raw log SHA-256: ae8f40de39046256e5b566b13e66ad8e5799befc76b5e1828bfccb16d6951539
+
+[    0.000000][    T0] Linux version 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty (ML@LUXURY-KERNEL) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3) #1 SMP PREEMPT Fri Dec 25 11
+[    0.024776][    T1] A31 diag: restart armed for 15 s
+[    0.039942][    T1] smp: Brought up 1 node, 8 CPUs
+[    0.046897][    T1] devtmpfs: initialized
+[    0.087765][    T1] ramoops: A31 v4 ramoops: legacy console/pmsg layout
+[    0.089496][    T1] ramoops: using 0xe0000@0x4d010000, ecc: 0
+[    0.319046][    T1] mt-pmic-pwrap 1000d000.pwrap: [PWRAP] Write Test pass
+[    0.323750][    T1] probe of 10012000.dvfsrc returned 19 after 40 usecs
+[    0.416126][   T76] probe of bootdevice returned -517 after 34 usecs
+[    0.416154][   T77] probe of 11240000.mmc returned -517 after 44 usecs
+[    0.418543][   T10] probe of mt6358-regulator returned 0 after 19754 usecs
+[    0.512649][   T77] probe of bootdevice returned -517 after 19 usecs
+[    0.512893][   T76] probe of 11240000.mmc returned -517 after 20 usecs
+[    0.513093][   T77] probe of bootdevice returned -517 after 12 usecs
+[    0.516416][    T1] LUXURY_V43_STAGE: BASIC_SETUP_RETURNED
+[    0.798001][    T1] Run /init as init process
+[    0.828642][    T1] init: init first stage started!
+[    0.828966][    T1] init: First stage mount skipped (recovery mode)
+[   10.723171][   T78] probe of 11240000.mmc returned -517 after 20 usecs
+[   10.723205][   T92] platform 11240000.mmc: deferred probe pending
+[   10.723334][   T77] probe of bootdevice returned -517 after 14 usecs
+[   10.949404][    T1] init: Wait for partitions returned after 10010ms
+[   10.949460][    T1] init: Failed to init devices for INIT_AVB_VERSION
+[   15.030505][    C0] A31 diag: timed restart, system_state=3, online=0-7
+[   15.030707][    C0] A31 diag: end of report

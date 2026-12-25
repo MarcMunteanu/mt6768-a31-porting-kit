@@ -15,10 +15,12 @@ if __package__:
     from . import a31_66_repack_boot as repack
     from .a31_66_stock_dtbo import check_base
     from .a31_66_lk_handoff import transform
+    from .a31_66_fixed_vcore import transform as fix_vcore
 else:
     import a31_66_repack_boot as repack
     from a31_66_stock_dtbo import check_base
     from a31_66_lk_handoff import transform
+    from a31_66_fixed_vcore import transform as fix_vcore
 
 SIZE = 33554432
 KERNEL, RAMDISK, TAGS = 0x40080000, 0x47c80000, 0x4bc80000
@@ -56,7 +58,7 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
     is_recovery = bool(RECOVERY_ENTRY.search(gzip.decompress(ramdisk)))
     if is_recovery != (kind == "recovery"):
         raise ValueError("donor ramdisk is not a " + kind + " ramdisk")
-    source_dtb, dtb = dtb, transform(dtb)
+    source_dtb, dtb = dtb, fix_vcore(transform(dtb))
     check_base(dtb)
     kernel, table = repack.gzip_image(image), repack.build_dt_table(dtb, page)
     end = KERNEL + max(len(image), struct.unpack_from("<Q", image, 16)[0])
