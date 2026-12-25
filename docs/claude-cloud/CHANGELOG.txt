@@ -61,4 +61,9 @@ CT-012  eMMC works on Linux 6.6; USB device mode added (Claude)
   Enabled the upstream MUSB controller and T-PHY drivers for USB device mode.
   Corrected the USB interrupt route in the device tree. Not tested on hardware.
   Built b912060 in fork run 51841649036 and packaged the USB image.
-  Image SHA-256 27ebbcc7c9cc74e9ea24d4bbf9559f1eff77e9cbf8a9c1e4cbdd587a59f01935. Not flashed yet.
+  Image SHA-256 27ebbcc7c9cc74e9ea24d4bbf9559f1eff77e9cbf8a9c1e4cbdd587a59f01935. Tested in CT-013.
+
+CT-013  USB data path (Claude)
+  Hardware: the USB controller and PHY start and adb binds, but the PC sees no device.
+  Built in the MediaTek I2C driver and corrected the interrupt route of all nine I2C buses.
+  Added a boot step that connects the USB data lines through the S2MU106 switch. Not tested on hardware.

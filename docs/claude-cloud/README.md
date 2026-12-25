@@ -8,6 +8,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-010 S2MU106 duplicate](steps/20261225T195820Z-CT-010-s2mu106-duplicate.md): stock overlay now updates our nodes; CT-004 image written, log pending.
 - [CT-011 First Linux 6.6 log](steps/20261225T200319Z-CT-011-first-linux-log.md): /init runs on hardware; eMMC waited for the disabled DVFSRC.
 - [CT-012 eMMC works](steps/20261225T201005Z-CT-012-emmc-works-usb.md): storage and second-stage init run on hardware; USB device mode added, not tested.
+- [CT-013 USB data path](steps/20261225T205133Z-CT-013-usb-data-path.md): USB controller runs on hardware; I2C and the D+/D- switch added, not tested.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

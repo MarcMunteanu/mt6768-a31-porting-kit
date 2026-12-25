@@ -1,0 +1,16 @@
+Selected lines of console-ramoops from the CT-012 image on SM-A315G.
+The raw log is kept offline because it holds device identifiers.
+Raw log SHA-256: 9db499a4292b90100f7d6a5d7c6e7d630394967f5765cfe8b50c840f208f73fe
+
+[    0.000000][    T0] Linux version 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty (ML@LUXURY-KERNEL) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1.3
+[    0.024616][    T1] A31 diag: restart armed for 15 s
+[    0.312256][    T1] probe of 11cc0000.usb-phy returned 0 after 277 usecs
+[    0.409028][    T1] probe of usb_phy_generic.0.auto returned 0 after 65 usecs
+[    0.409875][    T1] probe of musb-hdrc returned 0 after 709 usecs
+[    0.409984][    T1] probe of 11200000.usb0 returned 0 after 1252 usecs
+[    0.611515][   T27] mmc0: new HS400 MMC card at address 0001
+[    7.388989][    T1] init: Service 'recovery' (pid 128) received signal 11
+[   10.476093][    T1] probe of gadget.0 returned 0 after 164 usecs
+[   12.385220][    T1] init: Service 'recovery' (pid 142) received signal 11
+[   15.029709][    C0] A31 diag: timed restart, system_state=3, online=0-7
+[   15.030093][    C0] A31 diag: end of report

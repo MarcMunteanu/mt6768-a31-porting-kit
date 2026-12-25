@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Route the A31 I2C interrupts through SYSIRQ as active-low, as in the working
+ * 4.14 tree. The base DT sends them straight to the GIC as active-high.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&i2c0 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 105 8>;
+};
+
+&i2c1 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 106 8>;
+};
+
+&i2c2 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 107 8>;
+};
+
+&i2c3 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 108 8>;
+};
+
+&i2c4 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 109 8>;
+};
+
+&i2c5 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 147 8>;
+};
+
+&i2c6 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 148 8>;
+};
+
+&i2c7 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 110 8>;
+};
+
+&i2c8 {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 111 8>;
+};

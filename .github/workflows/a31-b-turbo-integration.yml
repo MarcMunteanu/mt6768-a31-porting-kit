@@ -660,7 +660,7 @@ jobs:
           python3 tools/a31_66_bootdevice_name.py "$kernel/drivers/of/platform.c"
           git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
-          bash tools/a31_66_usb.sh configure "$kernel"
+          bash tools/a31_66_usb.sh configure "$kernel" "$PWD/source-bundle/kernel-modules-6.6"
           bash tools/a31_66_native_storage.sh configure
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json

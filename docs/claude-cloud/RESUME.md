@@ -1,9 +1,8 @@
 # Resume checkpoint
 - Last kernel tested on hardware: 95d1783, built in fork run 51777218406.
-- Best hardware result: CT-011 brought up HS400 eMMC and second-stage recovery init on SM-A315G (CT-012).
-- Blockers: no USB device controller and no display; the recovery program crashes with signal 11.
-- Next: flash the CT-012 image (27ebbcc7c9cc, release claude-turbo-20261225-ct012-usb) once the owner approves,
-  then check for USB on the PC. This image also has the S2MU106 fix.
+- Best hardware result: CT-012 runs eMMC, second-stage recovery init and the USB controller on SM-A315G (CT-013).
+- Blockers: the PC sees no USB device, there is no display, and the recovery program crashes with signal 11.
+- Next: build CT-013 in the fork, package it, flash it once the owner approves, and look for "A31 usb path" in the log.
 - Then port the display (MediaTek DRM and the ea8076g command-mode panel).
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.

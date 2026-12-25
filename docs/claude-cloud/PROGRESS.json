@@ -18,9 +18,10 @@
     "CT-008",
     "CT-009",
     "CT-010",
-    "CT-011"
+    "CT-011",
+    "CT-012"
   ],
-  "waiting_for": "owner approval to flash the CT-012 image",
+  "waiting_for": "CT-013 integration build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -54,11 +55,21 @@
       "usb": false,
       "display": false,
       "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-012",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "usb": "controller only, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
     }
   ],
   "continuation": {
-    "stage": "CT-012",
+    "stage": "CT-013",
     "author": "Claude",
-    "journal": "steps/20261225T201005Z-CT-012-emmc-works-usb.md"
+    "journal": "steps/20261225T205133Z-CT-013-usb-data-path.md"
   }
 }
