@@ -42,10 +42,24 @@ def conflicts(nodes, blocks=None):
     return found
 
 
+def validate_ramoops(nodes, path):
+    props = nodes[path]
+    check(props.get("compatible") == b"ramoops\0" and
+          props.get("reg") == struct.pack(">QQ", *REGION) and
+          props.get("no-map") == b"" and
+          props.get("status", b"okay\0") in (b"okay\0", b"ok\0"),
+          "unexpected ramoops node")
+    check(not any(p.startswith(path + "/") for p in nodes), "unexpected ramoops child")
+    for parent_path in ("/", PARENT):
+        check(nodes[parent_path].get("#address-cells") == nodes[parent_path].get("#size-cells") == cell(2),
+              "unexpected cells: " + parent_path)
+
+
 def verify(nodes):
     found = conflicts(nodes)
     check(not found, "LK would halt: " + ", ".join(p + " overlaps " + b for p, b in found))
     check(NEW in nodes and OLD not in nodes, "ramoops is not at the root")
+    validate_ramoops(nodes, NEW)
 
 
 def node_start(data, header, wanted):
@@ -73,17 +87,11 @@ def node_start(data, header, wanted):
 
 def transform(data):
     header, nodes, ends, _ = parse(data)
+    if NEW in nodes and OLD not in nodes:
+        verify(nodes)
+        return data
     check(OLD in nodes and NEW not in nodes, "ramoops is not in /reserved-memory")
-    props = nodes[OLD]
-    check(props.get("compatible") == b"ramoops\0" and
-          props.get("reg") == struct.pack(">QQ", *REGION) and
-          props.get("no-map") == b"" and
-          props.get("status", b"okay\0") in (b"okay\0", b"ok\0"),
-          "unexpected ramoops node")
-    check(not any(p.startswith(OLD + "/") for p in nodes), "unexpected ramoops child")
-    for path in ("/", PARENT):
-        check(nodes[path].get("#address-cells") == nodes[path].get("#size-cells") == cell(2),
-              "unexpected cells: " + path)
+    validate_ramoops(nodes, OLD)
     check(not any(OLD.encode() in value for p in nodes.values() for value in p.values()),
           "ramoops path is referenced")
     parent, start = node_start(data, header, PARENT), node_start(data, header, OLD)
