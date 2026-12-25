@@ -53,4 +53,10 @@ CT-011  First Linux 6.6 console log and eMMC fix (Claude)
   Hardware: Linux 6.6 finished its initcalls and started the recovery /init on SM-A315G.
   Boot stopped because eMMC waited for DVFSRC, which is disabled on purpose.
   Added a31_66_fixed_vcore.py: removes that dependency from the two storage hosts in the packaged DTB.
-  Built an image with only that change. It has not been tested.
+  Built an image with only that change. Tested in CT-012.
+
+CT-012  eMMC works on Linux 6.6; USB device mode added (Claude)
+  Hardware: HS400 eMMC, partitions and second-stage recovery init work on SM-A315G. No I/O error logged.
+  Still missing: USB and display. The recovery program crashes.
+  Enabled the upstream MUSB controller and T-PHY drivers for USB device mode.
+  Corrected the USB interrupt route in the device tree. Not tested on hardware.

@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Bind the A31 MUSB controller to the upstream MediaTek glue, device mode only.
+ * The clocks are the ones the base DT already lists, under the names the glue
+ * requests. The working 4.14 tree routes SPI 97 active-low through SYSIRQ.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&usb {
+	compatible = "mediatek,mt6768-musb", "mediatek,mtk-musb";
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 97 8>;
+	clock-names = "main", "mcu", "univpll";
+	dr_mode = "peripheral";
+};

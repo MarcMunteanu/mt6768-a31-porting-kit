@@ -1,8 +1,9 @@
 # Resume checkpoint
 - Last kernel tested on hardware: 95d1783, built in fork run 51777218406.
-- Best hardware result: CT-004 finished all initcalls and started the recovery /init on SM-A315G (CT-011).
-- Blocker found: eMMC waited for the disabled DVFSRC. The packaged DTB no longer has that dependency.
-- Next: flash the CT-011 image once the owner approves, then read console-ramoops and check that mmc0 appears.
+- Best hardware result: CT-011 brought up HS400 eMMC and second-stage recovery init on SM-A315G (CT-012).
+- Blockers: no USB device controller and no display; the recovery program crashes with signal 11.
+- Next: build CT-012 in the fork, package it, flash it once the owner approves, and check for USB on the PC.
+- Then port the display (MediaTek DRM and the ea8076g command-mode panel).
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.
