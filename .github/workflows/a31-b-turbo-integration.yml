@@ -58,14 +58,8 @@ jobs:
       - name: Validate pinned A31 boot packaging contract
         run: |
           reference=source-bundle/a31-boot-reference
-          revision=9e258903963e491e5668fb6a11ff47983fe023b6
           mkdir -p "$reference"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/Galaxy-MT6768/teamwin_device_samsung_a31/$revision/BoardConfig.mk" \
-            -o "$reference/BoardConfig.mk"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/Galaxy-MT6768/teamwin_device_samsung_a31/$revision/bootimg.mk" \
-            -o "$reference/bootimg.mk"
+          cp sources/a31-boot-reference/{BoardConfig.mk,bootimg.mk} "$reference/"
           test "$(git hash-object "$reference/BoardConfig.mk")" = \
             2f031919d021e1db7c632cc46a97077f5a7f47bd
           test "$(git hash-object "$reference/bootimg.mk")" = \
