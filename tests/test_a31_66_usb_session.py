@@ -36,9 +36,19 @@ class UsbSessionTests(unittest.TestCase):
             samsung = (before & ~0x10) | 0x2f | 0x3f << 8
             self.assertEqual((before & ~tool.SESSION_MASK) | tool.SESSION_DEVICE, samsung)
 
-    def test_state_log_never_writes(self):
-        for call in ("writeb", "writel", "I2C_SMBUS_WRITE"):
-            self.assertNotIn(call, tool.SOURCE)
+    def test_boot_selects_the_usb_path(self):
+        # Samsung: MANSW_USB (1) in the D- field (bit 5) and the D+ field (bit 2).
+        self.assertIn("PATH_USB\t%#x" % (1 << 5 | 1 << 2), tool.SOURCE)
+        self.assertIn("PATH_MASK\t%#x" % (7 << 5 | 7 << 2), tool.SOURCE)
+        init = tool.SOURCE.split("a31_usb_state_init(void)")[1]
+        self.assertIn("muic_update(bus, MANUAL_SW_CTRL, PATH_MASK, PATH_USB)", init)
+
+    def test_only_the_switch_registers_are_written(self):
+        log = tool.SOURCE.split("a31_usb_state_log(struct")[1].split("DECLARE_DELAYED_WORK")[0]
+        self.assertNotIn("muic_update", log)
+        self.assertNotIn("write", log)
+        self.assertEqual(tool.SOURCE.count("I2C_SMBUS_WRITE"), 1)
+        self.assertEqual(tool.SOURCE.count("muic_update(bus, "), 2)
 
     def test_verify_needs_code_and_symbol(self):
         boot = self.kernel / "arch/arm64/boot"

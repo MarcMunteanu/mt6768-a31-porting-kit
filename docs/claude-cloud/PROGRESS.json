@@ -20,9 +20,10 @@
     "CT-010",
     "CT-011",
     "CT-012",
-    "CT-013"
+    "CT-013",
+    "CT-014"
   ],
-  "waiting_for": "owner approval to flash the CT-014 image",
+  "waiting_for": "CT-015 integration build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -77,11 +78,22 @@
       "usb": "controller only, not seen by PC",
       "display": false,
       "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-014",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
     }
   ],
   "continuation": {
-    "stage": "CT-014",
+    "stage": "CT-015",
     "author": "Claude",
-    "journal": "steps/20261225T211434Z-CT-014-usb-device-session.md"
+    "journal": "steps/20261225T214521Z-CT-015-usb-switch-and-session.md"
   }
 }

@@ -75,4 +75,9 @@ CT-014  USB device session (Claude)
   The USB PHY now forces the cable signals like Samsung's 4.14 driver (register 0x6c = 0x3f2f).
   Replaced the switch write with a read-only USB state log at 13 s. Not tested on hardware.
   Built 284669d in fork run 51849238557 and packaged the image.
-  Image SHA-256 e9e25dbdf9a2acedadbe6d86ac95783597afcc16f71a7081b13136e5161cccbf. Not flashed yet.
+  Image SHA-256 e9e25dbdf9a2acedadbe6d86ac95783597afcc16f71a7081b13136e5161cccbf. Tested in CT-015.
+
+CT-015  USB switch and session together (Claude)
+  Hardware: the session fix works and the controller asks to connect, but the USB switch was open.
+  Correction: the CT-013 switch fix was needed after all. Samsung's kernel opens the switch when it reboots.
+  Restored the switch write next to the session fix. Not tested on hardware.

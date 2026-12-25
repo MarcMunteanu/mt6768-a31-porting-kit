@@ -10,6 +10,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-012 eMMC works](steps/20261225T201005Z-CT-012-emmc-works-usb.md): storage and second-stage init run on hardware; USB device mode added, not tested.
 - [CT-013 USB data path](steps/20261225T205133Z-CT-013-usb-data-path.md): USB controller runs on hardware; I2C and the D+/D- switch added, not tested.
 - [CT-014 USB device session](steps/20261225T211434Z-CT-014-usb-device-session.md): CT-013 cause disproved; the PHY now forces the session signals like 4.14, not tested.
+- [CT-015 USB switch and session](steps/20261225T214521Z-CT-015-usb-switch-and-session.md): both fixes are needed together; combined, not tested.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
