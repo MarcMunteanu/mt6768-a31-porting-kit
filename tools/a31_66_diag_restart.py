@@ -26,6 +26,7 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 #include <linux/of.h>
 #include <linux/pid_namespace.h>
 #include <linux/reboot.h>
+#include <linux/rcupdate.h>
 #include <linux/sched/debug.h>
 
 static unsigned int restart_after;
@@ -38,8 +39,14 @@ static enum hrtimer_restart a31_diag_expired(struct hrtimer *timer)
 	pr_emerg("timed restart, system_state=%d, online=%*pbl\n",
 		 system_state, cpumask_pr_args(cpu_online_mask));
 	/* Show where boot stopped: PID 1 first, then every blocked task. */
-	if (init_pid_ns.child_reaper)
-		sched_show_task(init_pid_ns.child_reaper);
+	rcu_read_lock();
+	if (READ_ONCE(init_pid_ns.child_reaper)) {
+		struct task_struct *reaper = READ_ONCE(init_pid_ns.child_reaper);
+
+		if (reaper)
+			sched_show_task(reaper);
+	}
+	rcu_read_unlock();
 	show_state_filter(TASK_UNINTERRUPTIBLE);
 	pr_emerg("end of report\n");
 	emergency_restart();
@@ -50,6 +57,10 @@ static int __init a31_diag_restart_init(void)
 {
 	if (!restart_after || !of_machine_is_compatible("samsung,a31"))
 		return 0;
+	if (restart_after > 17) {
+		pr_warn("restart delay exceeds diagnostic watchdog window\n");
+		return 0;
+	}
 	/* Hard interrupt context still runs while an initcall is stuck. */
 	hrtimer_init(&restart_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_HARD);
 	restart_timer.function = a31_diag_expired;
