@@ -10,13 +10,13 @@ case "$1" in
     # The panel must keep the power that LK gave it.
     python3 "$tools/a31_66_fixed_gpio.py" "$2/drivers/regulator/fixed.c"
     tiny="$2/drivers/gpu/drm/tiny"
-    cp "$source/display/a31_lk_display.c" "$tiny/"
+    cp "$source/display/a31_lk_display.c" "$source/display/a31_brightness.h" "$tiny/"
     printf '\nobj-$(CONFIG_DRM_A31_LK)\t+= a31_lk_display.o\n' >> "$tiny/Makefile"
     cat >> "$tiny/Kconfig" <<'K'
 
 config DRM_A31_LK
 	bool "Galaxy A31 display set up by the bootloader"
-	depends on DRM=y && OF && MMU
+	depends on DRM=y && OF && MMU && BACKLIGHT_CLASS_DEVICE=y
 	select DRM_KMS_HELPER
 	select DRM_GEM_SHMEM_HELPER
 K
@@ -43,6 +43,7 @@ K
     ;;
   verify)
     grep -E '[[:space:]][tT][[:space:]]a31_display_probe$' "$2/System.map"
+    grep -E '[[:space:]][tT][[:space:]]a31_backlight_update$' "$2/System.map"
     grep -aFq 'luxury,a31-lk-display' "$2/arch/arm64/boot/Image"
     grep -aFq 'skip-gpio-request' "$2/arch/arm64/boot/Image"
     ;;

@@ -160,3 +160,9 @@ CT-029  Keep charging alive within limits (Claude)
   Hardware result: works on SM-A315F. Charging continues past 80 seconds at about 270 to 370 mA.
   The image was written from the running 6.6 kernel and read back equal. This is the first large eMMC write on 6.6.
   Not tested: temperature stops, full charge, cable removal and a long charge.
+  Later on the same boot: still charging after 6166 seconds, from 74 % to 87 %, 337 mA. Full charge still not seen.
+
+CT-030  Screen brightness control (Claude)
+  The display driver now offers /sys/class/backlight/panel with levels 0 to 255, using Samsung's table and commands.
+  High brightness mode stays off. Nothing is sent at boot, so the bootloader level stays until the user changes it.
+  Frames and commands now share a lock. Not tested on hardware.

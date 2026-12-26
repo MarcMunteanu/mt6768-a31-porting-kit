@@ -7,14 +7,18 @@
  * so this driver only copies pixels into LK's framebuffer and starts a frame,
  * with the register sequence of ddp_dsi_trigger() in Samsung's 4.14 tree.
  *
- * It never powers, resets or configures the panel. If the hardware is not in
- * the expected state it only logs that state. No brightness, TE sync or sleep.
+ * The only panel settings that it changes are the brightness and the high
+ * brightness mode, which stays off. It never powers or resets the panel. If the
+ * hardware is not in the expected state it only logs that state. No TE sync or
+ * sleep.
  */
 #define pr_fmt(fmt) "A31 display: " fmt
 
+#include <linux/backlight.h>
 #include <linux/clk.h>
 #include <linux/iopoll.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/platform_device.h>
@@ -38,6 +42,8 @@
 #include <drm/drm_plane_helper.h>
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_rect.h>
+
+#include "a31_brightness.h"
 
 #define PWR_STATUS		0x180
 #define PWR_STATUS_2ND		0x184
@@ -84,6 +90,10 @@
 #define DSI_CMD_DONE		(1U << 1)
 #define DSI_CMDQ0		0x200
 #define DSI_CMDQ1		0x204
+#define DSI_LONG_WRITE_3	0x00033902	/* DCS long write of 3 bytes in DSI_CMDQ1 */
+#define EA8076_UNLOCK		0x5a5af0
+#define EA8076_LOCK		0xa5a5f0
+#define EA8076_HBM_OFF		0x28531500	/* DCS short write: 0x53 = 0x28 */
 #define DSI_WRITE_MEMORY	0x002c3909	/* DCS 0x2c with pixel data */
 
 #define FRAME_TIMEOUT_US	100000
@@ -111,6 +121,7 @@ struct a31_display {
 	struct drm_encoder encoder;
 	struct drm_connector connector;
 	struct drm_display_mode mode;
+	struct mutex dsi_lock;	/* one frame or command at a time */
 	void __iomem *regs[REG_COUNT];
 	struct iosys_map screen;
 	phys_addr_t base;
@@ -230,6 +241,79 @@ static int a31_read_power_mode(struct a31_display *a31)
 	return 0;
 }
 
+/* Send one packet, like DSI_set_cmdq_V3() in the 4.14 tree. */
+static int a31_send_command(struct a31_display *a31, u32 header, u32 payload)
+{
+	u32 status;
+
+	if (a31_wait_idle(a31))
+		return -ETIMEDOUT;
+	wr(a31, DSI0, DSI_INTSTA, ~DSI_CMD_DONE);
+	wr(a31, DSI0, DSI_CMDQ0, header);
+	if (payload)
+		wr(a31, DSI0, DSI_CMDQ1, payload);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, payload ? 2 : 1);
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_START, 1);
+	return readl_poll_timeout(a31->regs[DSI0] + DSI_INTSTA, status,
+				  status & DSI_CMD_DONE && !(status & DSI_BUSY),
+				  100, FRAME_TIMEOUT_US);
+}
+
+/*
+ * Between the levels 0 and 255 the stock driver changes only register 0x51: the
+ * ELVSS voltage, ACL and high brightness settings are the same for all of them.
+ * High brightness is kept off, because the bootloader setting is not known.
+ */
+static int a31_backlight_update(struct backlight_device *bd)
+{
+	struct a31_display *a31 = bl_get_data(bd);
+	unsigned int level = clamp(bd->props.brightness, 0, A31_BRIGHTNESS_MAX);
+	unsigned int value = a31_brightness[level];
+	int ret, lock;
+
+	mutex_lock(&a31->dsi_lock);
+	if (a31->stuck) {
+		mutex_unlock(&a31->dsi_lock);
+		return -EIO;
+	}
+	ret = a31_send_command(a31, DSI_LONG_WRITE_3, EA8076_UNLOCK);
+	if (!ret)
+		ret = a31_send_command(a31, EA8076_HBM_OFF, 0);
+	if (!ret)
+		ret = a31_send_command(a31, DSI_LONG_WRITE_3,
+				       (value & 0xff) << 16 | value >> 8 << 8 | 0x51);
+	/* Close the register lock also after an error. */
+	lock = a31_send_command(a31, DSI_LONG_WRITE_3, EA8076_LOCK);
+	mutex_unlock(&a31->dsi_lock);
+	ret = ret ?: lock;
+	if (ret)
+		pr_err_ratelimited("brightness %u failed: %d\n", level, ret);
+	else
+		pr_info_ratelimited("brightness %u (%u)\n", level, value);
+	return ret;
+}
+
+static const struct backlight_ops a31_backlight_ops = {
+	.update_status = a31_backlight_update,
+};
+
+/* The bootloader level stays until user space sets one. TWRP looks for "panel". */
+static void a31_register_backlight(struct device *dev, struct a31_display *a31)
+{
+	const struct backlight_properties props = {
+		.type = BACKLIGHT_RAW,
+		.scale = BACKLIGHT_SCALE_LINEAR,
+		.max_brightness = A31_BRIGHTNESS_MAX,
+		.brightness = A31_BRIGHTNESS_DEFAULT,
+	};
+	struct backlight_device *bd;
+
+	bd = devm_backlight_device_register(dev, "panel", dev, a31, &a31_backlight_ops, &props);
+	if (IS_ERR(bd))
+		pr_err("no brightness control: %ld\n", PTR_ERR(bd));
+}
+
 static u32 a31_layer_format(u32 fourcc)
 {
 	switch (fourcc) {
@@ -311,7 +395,7 @@ static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *s
 	struct iosys_map dst = a31->screen;
 	struct drm_rect damage;
 
-	if (!fb || !drm_atomic_helper_damage_merged(old, new, &damage) || !a31_ready(a31))
+	if (!fb || !drm_atomic_helper_damage_merged(old, new, &damage))
 		return;
 	if (damage.x1 < 0 || damage.y1 < 0 ||
 	    damage.x2 > a31->mode.hdisplay || damage.y2 > a31->mode.vdisplay ||
@@ -320,22 +404,27 @@ static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *s
 		pr_err_ratelimited("invalid scanout damage rectangle\n");
 		return;
 	}
-	if (drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE))
-		return;
+	mutex_lock(&a31->dsi_lock);
+	if (!a31_ready(a31) || drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE))
+		goto unlock;
 	iosys_map_incr(&dst, drm_fb_clip_offset(a31->pitch, fb->format, &damage));
 	drm_fb_memcpy(&dst, &a31->pitch, shadow->data, fb, &damage);
 	drm_gem_fb_end_cpu_access(fb, DMA_FROM_DEVICE);
 	a31_send_frame(a31, fb->format->format);
+unlock:
+	mutex_unlock(&a31->dsi_lock);
 }
 
 static void a31_plane_disable(struct drm_plane *plane, struct drm_atomic_state *state)
 {
 	struct a31_display *a31 = to_a31(plane->dev);
 
-	if (!a31_ready(a31))
-		return;
-	iosys_map_memset(&a31->screen, 0, 0, a31->pitch * a31->mode.vdisplay);
-	a31_send_frame(a31, DRM_FORMAT_XRGB8888);
+	mutex_lock(&a31->dsi_lock);
+	if (a31_ready(a31)) {
+		iosys_map_memset(&a31->screen, 0, 0, a31->pitch * a31->mode.vdisplay);
+		a31_send_frame(a31, DRM_FORMAT_XRGB8888);
+	}
+	mutex_unlock(&a31->dsi_lock);
 }
 
 /* The LK scanout has no scaler or destination offset support. */
@@ -610,6 +699,7 @@ static int a31_display_probe(struct platform_device *pdev)
 	a31 = devm_drm_dev_alloc(dev, &a31_drm_driver, struct a31_display, drm);
 	if (IS_ERR(a31))
 		return PTR_ERR(a31);
+	mutex_init(&a31->dsi_lock);
 	ret = a31_map(pdev, a31);
 	if (ret)
 		return ret;
@@ -641,9 +731,11 @@ static int a31_display_probe(struct platform_device *pdev)
 	if (ret)
 		return ret;
 	ret = drm_dev_register(&a31->drm, 0);
-	if (!ret)
-		pr_info("registered %ux%u\n", a31->mode.hdisplay, a31->mode.vdisplay);
-	return ret;
+	if (ret)
+		return ret;
+	pr_info("registered %ux%u\n", a31->mode.hdisplay, a31->mode.vdisplay);
+	a31_register_backlight(dev, a31);
+	return 0;
 }
 
 static const struct of_device_id a31_display_match[] = {
