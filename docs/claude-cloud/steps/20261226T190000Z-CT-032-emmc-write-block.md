@@ -37,5 +37,6 @@ Use a plain `adb reboot` while the block is on.
 - With the option on the command line, a new image cannot be written from 6.6. That needs the 4.14 TWRP and the buttons.
 
 ## Next
-Back up the IMEI and calibration partitions off the phone (needs the owner's permission), then prepare the first
-Android image with the block on. Unlocking /data still needs the Trustonic driver.
+The IMEI and calibration partitions were backed up to the owner's computer with permission: efs, sec_efs, nvram,
+nvdata, nvcfg, persist, protect1, protect2 and proinfo. Every copy equals the phone. They are private and not published.
+Next is the first Android image with the block on. Unlocking /data still needs the Trustonic driver.

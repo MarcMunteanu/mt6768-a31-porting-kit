@@ -33,7 +33,7 @@
   "CT-031",
   "CT-032"
  ],
- "waiting_for": "permission to back up the IMEI and calibration partitions",
+ "waiting_for": "nothing; next is the first Android image with writes blocked",
  "physical_boot_verified": false,
  "physical_results": [
   {

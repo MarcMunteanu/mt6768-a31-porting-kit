@@ -10,7 +10,8 @@
 - CT-028 tested: readings are correct, charging stops after 80 seconds because of the charger watchdog.
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
-- Next: back up the IMEI and calibration partitions with permission, then a first Android image with writes blocked. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- IMEI and calibration partitions are backed up on the owner's computer (nine partitions, verified). Never publish them.
+- Next: a first Android image with writes blocked. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".
