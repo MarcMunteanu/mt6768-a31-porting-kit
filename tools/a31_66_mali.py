@@ -191,7 +191,17 @@ EDITS = [
     (LINUX, "dma_buf_unmap_attachment(", "dma_buf_unmap_attachment_unlocked(", 1),
     (LINUX, "sgt = dma_buf_map_attachment(", "sgt = dma_buf_map_attachment_unlocked(", 1),
     (MEM, "dma_buf_unmap_attachment(", "dma_buf_unmap_attachment_unlocked(", 1),
+    # linux/minmax.h has these names now.
+    ("mali_malisw.h", "#define MIN(x, y)	((x) < (y) ? (x) : (y))\n", "#include <linux/minmax.h>\n", 1),
+    ("mali_malisw.h", "#define MAX(x, y)	((x) < (y) ? (y) : (x))\n", "", 1),
+    ("mali_kbase_dummy_job_wa.c", "in_range(", "blob_in_range(", 5),
+    ("mali_kbase_hwcnt_reader.h", "#include <stddef.h>", "#include <linux/stddef.h>", 1),
+    ("mali_kbase_sync.h", "ksys_close(fd)", "close_fd(fd)", 1),
+    ("mali_kbase_sync.h", "#include <linux/syscalls.h>\n", "#include <linux/fdtable.h>\n#include <linux/syscalls.h>\n", 1),
 ]
+
+
+FALLTHROUGH = re.compile(r"^([ \t]*)/\*[ *]*fall.?through[^/]*\*/[ \t]*(\n\s*(?:case\b|default:))", re.I | re.M)
 
 
 def port(name, text):
@@ -207,7 +217,8 @@ def port(name, text):
             if text.count(old) != count:
                 raise ValueError(f"{name}: expected {count} of {old!r}, found {text.count(old)}")
             text = text.replace(old, new)
-    return text
+    # Clang does not accept the comments.
+    return FALLTHROUGH.sub(r"\1fallthrough;\2", text)
 
 
 def copy_source(source, target):
