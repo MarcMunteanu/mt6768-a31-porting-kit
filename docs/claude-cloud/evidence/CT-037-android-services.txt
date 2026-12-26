@@ -1,0 +1,12 @@
+CT-037 Android 16 on 6.6.144 (33de3c8), SM-A315G, 2026-12-26
+boot = af04432d5f5c38d73eb294ce8c23540e4e7547f8158d3e3b5c9605f7de6c1fb0, 17 partitions unchanged
+
+adb state "device" from 44 s to 140 s after the reboot command, uname -r = 6.6.144-4k-LUXURY-KERNEL-made-by-ML
+init.svc.zygote / init.svc.surfaceflinger: restarting, sometimes running
+
+[  110.447008] E/gralloc4( 571): ion_open failed with No such file or directory
+[  114.110646] E/hwcomposer( 3823): [DEV] Failed to open display device: No such file or directory
+[  114.515918] F/DEBUG: #01 /vendor/lib64/hw/hwcomposer.mt6768.so (DispDevice::DispDevice()+872)
+[  114.526034] init: Service 'vendor.hwcomposer-2-1' (pid 3823) received SIGABRT
+[  114.545618] init: Service 'surfaceflinger' (pid 3846) received SIGKILL
+[  120.032608] A31 diag: timed restart, system_state=3, online=0-7

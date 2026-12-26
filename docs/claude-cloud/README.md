@@ -27,7 +27,8 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-033 first Android image](steps/20261226T210000Z-CT-033-android-first-image.md): 6.6 returns to TWRP without buttons (tested); data-safe Android image ready, not flashed.
 - [CT-034 Android second stage](steps/20261226T221000Z-CT-034-android-second-stage.md): Android 16 runs init up to late-fs on 6.6, data untouched; Trustonic is the blocker.
 - [CT-035 Trustonic driver](steps/20261226T224500Z-CT-035-trustonic-driver.md): the secure world answers on 6.6; the first test panicked and was fixed.
-- [CT-036 /data in RAM](steps/20261226T184400Z-CT-036-data-ram-disk.md): Trustonic daemon and keymaster work, Android reaches post-fs-data; the /data format is fixed and waits for a test.
+- [CT-036 /data in RAM](steps/20261226T184400Z-CT-036-data-ram-disk.md): Trustonic daemon and keymaster work, Android reaches post-fs-data; the /data format was fixed.
+- [CT-037 Android services](steps/20261226T185500Z-CT-037-android-services.md): zygote, surfaceflinger and adb start on 6.6; the display, ION and Mali interfaces are missing.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

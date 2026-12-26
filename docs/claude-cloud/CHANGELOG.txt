@@ -219,3 +219,10 @@ CT-036  Trustonic fix confirmed, /data RAM disk formatted by the test script (Cl
   17 partitions are unchanged. No kernel change.
   Tested image SHA-256 adf0b6a29a2ac13a5e615603a12ca39d570bef4fb92bc0528f52544b8520de79.
   New image ready and not flashed, SHA-256 af04432d5f5c38d73eb294ce8c23540e4e7547f8158d3e3b5c9605f7de6c1fb0.
+
+CT-037  Android 16 services and adb run on 6.6 (Claude)
+  Tested the CT-036 image on SM-A315G, no code change. zygote and surfaceflinger start and adb works from Android.
+  They restart in a loop because the vendor hwcomposer finds no display device.
+  Missing for the picture: /dev/mtk_disp_mgr, /dev/ion and the Mali r26p0 driver.
+  No panic, 17 partitions are unchanged, automatic return to TWRP.
+  Tested image SHA-256 af04432d5f5c38d73eb294ce8c23540e4e7547f8158d3e3b5c9605f7de6c1fb0.

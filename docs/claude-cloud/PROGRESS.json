@@ -35,9 +35,10 @@
   "CT-033",
   "CT-034",
   "CT-035",
-  "CT-036 test script"
+  "CT-036",
+  "CT-037"
  ],
- "waiting_for": "permission to write the CT-036 Android image",
+ "waiting_for": "ION, Mali and display manager port",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -240,11 +241,19 @@
    "storage": true,
    "userspace_reached": "Android second stage init, post-fs-data; Trustonic daemon and keymaster answer",
    "ends_with": "no /data; timed restart at 120 s into TWRP"
+  },
+  {
+   "image": "CT-036 Android",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "Android services, zygote and surfaceflinger start; adb works",
+   "ends_with": "hwcomposer has no display device, services restart; timed restart at 120 s into TWRP"
   }
  ],
  "continuation": {
-  "stage": "CT-036",
+  "stage": "CT-037",
   "author": "Claude",
-  "journal": "steps/20261226T184400Z-CT-036-data-ram-disk.md"
+  "journal": "steps/20261226T185500Z-CT-037-android-services.md"
  }
 }
