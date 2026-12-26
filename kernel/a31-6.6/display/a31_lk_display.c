@@ -278,9 +278,24 @@ static void a31_plane_disable(struct drm_plane *plane, struct drm_atomic_state *
 	a31_send_frame(a31, DRM_FORMAT_XRGB8888);
 }
 
+/* The LK scanout has no scaler or destination offset support. */
+static int a31_plane_check(struct drm_plane *plane, struct drm_atomic_state *state)
+{
+	struct drm_plane_state *new = drm_atomic_get_new_plane_state(state, plane);
+	struct drm_crtc_state *crtc;
+
+	if (!new->crtc)
+		return 0;
+	crtc = drm_atomic_get_new_crtc_state(state, new->crtc);
+	if (!crtc)
+		return -EINVAL;
+	return drm_atomic_helper_check_plane_state(new, crtc,
+			DRM_PLANE_NO_SCALING, DRM_PLANE_NO_SCALING, false, true);
+}
+
 static const struct drm_plane_helper_funcs a31_plane_helper_funcs = {
 	DRM_GEM_SHADOW_PLANE_HELPER_FUNCS,
-	.atomic_check = drm_plane_helper_atomic_check,
+	.atomic_check = a31_plane_check,
 	.atomic_update = a31_plane_update,
 	.atomic_disable = a31_plane_disable,
 };
@@ -477,9 +492,9 @@ static int a31_modeset_init(struct a31_display *a31)
 	if (ret)
 		return ret;
 	drm->mode_config.min_width = a31->mode.hdisplay;
-	drm->mode_config.max_width = DRM_SHADOW_PLANE_MAX_WIDTH;
+	drm->mode_config.max_width = a31->mode.hdisplay;
 	drm->mode_config.min_height = a31->mode.vdisplay;
-	drm->mode_config.max_height = DRM_SHADOW_PLANE_MAX_HEIGHT;
+	drm->mode_config.max_height = a31->mode.vdisplay;
 	drm->mode_config.preferred_depth = 24;
 	drm->mode_config.funcs = &a31_mode_config_funcs;
 
