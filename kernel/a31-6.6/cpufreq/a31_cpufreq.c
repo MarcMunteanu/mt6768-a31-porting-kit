@@ -50,7 +50,8 @@
 #define FH_DDS			0x08
 #define FH_DVFS			0x0c
 #define FH_MON			0x10
-#define FH_CFG_HOPPING		(BIT(0) | BIT(2))
+#define FH_CFG_ENABLE		BIT(0)
+#define FH_CFG_DVFS		BIT(2)
 #define DDS_MASK		GENMASK(21, 0)
 #define DDS_TRIGGER		BIT(31)
 #define POSDIV_MASK		GENMASK(26, 24)
@@ -58,7 +59,8 @@
 
 #define CKDIV_DIVIDER(v)	(((v) >> 17) & 0x1f)
 #define CKDIV_SOURCE(v)		(((v) >> 9) & 0x3)
-#define CKDIV_BY_ONE		8
+/* 4.14 writes 8 for "divide by 1". LK leaves 0, which means the same. */
+#define CKDIV_BY_ONE(v)		(CKDIV_DIVIDER(v) == 0 || CKDIV_DIVIDER(v) == 8)
 #define CKDIV_FROM_PLL		1
 
 /* PMIC: VSRAM follows VPROC with an offset, between two limits. */
@@ -204,7 +206,8 @@ static int hop(const struct a31_pll *pll, u32 dds)
 
 	local_irq_save(flags);
 	wr((rd(pll->con1) & DDS_MASK) | DDS_TRIGGER, pll->fh + FH_DDS);
-	wr(rd(pll->fh + FH_CFG) | FH_CFG_HOPPING, pll->fh + FH_CFG);
+	wr(rd(pll->fh + FH_CFG) | FH_CFG_DVFS, pll->fh + FH_CFG);
+	wr(rd(pll->fh + FH_CFG) | FH_CFG_ENABLE, pll->fh + FH_CFG);
 	wr(FHCTL_SLOPE0_VALUE, FHCTL_SLOPE0);
 	wr(rd(FHCTL_HP_EN) | pll->fh_bit, FHCTL_HP_EN);
 	mb(); /* FHCTL must own the PLL before the new value arrives. */
@@ -357,20 +360,25 @@ static unsigned int start_index(const struct a31_pll *pll)
 	return i;
 }
 
+/* Checks everything before it gives an error, so one start of the phone shows all values. */
 static int check_start(struct device *dev)
 {
 	unsigned int i;
+	bool good = true;
 
 	for (i = 0; i < PLLS; i++) {
 		u32 ckdiv = readl(a31.regs[REG_MCUCFG] + plls[i].ckdiv);
 
 		pr_info("%s from LK: %u kHz, con1 %08x, divider %08x\n", plls[i].name,
 			pll_khz(&plls[i]), rd(plls[i].con1), ckdiv);
-		if (CKDIV_DIVIDER(ckdiv) != CKDIV_BY_ONE || CKDIV_SOURCE(ckdiv) != CKDIV_FROM_PLL)
-			return dev_err_probe(dev, -EINVAL, "unknown clock source\n");
+		if (!CKDIV_BY_ONE(ckdiv) || CKDIV_SOURCE(ckdiv) != CKDIV_FROM_PLL)
+			good = false;
+		if (plls[i].cpu < nr_cpu_ids && check_speed(&plls[i]))
+			good = false;
 	}
+	pr_info("hopping from LK: %08x\n", rd(FHCTL_HP_EN));
 	if (rd(FHCTL_HP_EN) & (plls[PLL_LL].fh_bit | plls[PLL_L].fh_bit | plls[PLL_CCI].fh_bit))
-		return dev_err_probe(dev, -EBUSY, "something else moves the PLLs\n");
+		good = false;
 	for (i = 0; i < 2; i++) {
 		struct a31_supply *supply = &a31.supply[i];
 		struct regmap *pmic = regulator_get_regmap(supply->vproc);
@@ -385,9 +393,9 @@ static int check_start(struct device *dev)
 			supply->uv, regulator_get_voltage(supply->vsram), on, offset, limits);
 		if ((on & VSRAM_TRACK_ON) != VSRAM_TRACK_ON || offset != VSRAM_TRACK_OFFSET ||
 		    limits != VSRAM_TRACK_LIMITS || supply->uv < 600000)
-			return dev_err_probe(dev, -EINVAL, "unexpected PMIC setup\n");
+			good = false;
 	}
-	return 0;
+	return good ? 0 : dev_err_probe(dev, -EINVAL, "unexpected start values\n");
 }
 
 static void setup_fhctl(void)
@@ -591,19 +599,19 @@ static int a31_cpufreq_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct thermal_zone_device *zone;
-	int ret;
+	int ret, temp_ret;
 
 	mutex_init(&a31.lock);
 	ret = get_resources(pdev);
 	if (!ret)
 		ret = check_chip(dev);
-	if (!ret)
-		ret = check_start(dev);
-	if (!ret)
-		ret = a31_cpu_temp_init(dev, a31.regs[REG_THERM], a31.regs[REG_AUXADC],
-					a31.regs[REG_INFRA], a31.regs[REG_APMIXED]);
 	if (ret)
 		return ret;
+	ret = check_start(dev);
+	temp_ret = a31_cpu_temp_init(dev, a31.regs[REG_THERM], a31.regs[REG_AUXADC],
+				     a31.regs[REG_INFRA], a31.regs[REG_APMIXED]);
+	if (ret || temp_ret)
+		return ret ?: temp_ret;
 	setup_fhctl();
 	mutex_lock(&a31.lock);
 	ret = first_step();

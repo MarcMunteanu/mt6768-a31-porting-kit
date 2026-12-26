@@ -77,6 +77,13 @@ class CpufreqTests(unittest.TestCase):
                   "cpufreq_register_driver(")]
         self.assertEqual(order, sorted(order))
 
+    def test_the_speed_is_measured_before_anything_is_written(self):
+        body = DRIVER.split("static int check_start(")[1].split("\n}")[0]
+        self.assertIn("check_speed(&plls[i])", body)
+        self.assertNotRegex(body, r"\b(wr|writel|set_\w+|hop|regmap_write)\(")
+        # LK leaves 0 and 4.14 writes 8; both mean "divide by 1" there.
+        self.assertIn("CKDIV_DIVIDER(v) == 0 || CKDIV_DIVIDER(v) == 8", DRIVER)
+
     def test_the_calibration_never_reaches_the_log(self):
         for line in re.findall(r"(?:pr_|dev_)\w+\([^;]*;", TEMP):
             self.assertNotRegex(line, r"\bcal\.|offset\[|\bw[0-3]\b")
