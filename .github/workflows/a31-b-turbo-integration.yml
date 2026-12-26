@@ -665,6 +665,7 @@ jobs:
           bash tools/a31_66_touch.sh configure "$kernel"
           bash tools/a31_66_battery.sh configure "$kernel"
           bash tools/a31_66_keys.sh configure "$kernel"
+          bash tools/a31_66_cpufreq.sh configure "$kernel"
           python3 tools/a31_66_tee.py configure "$kernel" "$PWD/source-bundle/a31-stock"
           for part in mali ion disp; do
             python3 "tools/a31_66_$part.py" configure "$kernel" "$PWD/source-bundle/a31-stock"
@@ -707,6 +708,7 @@ jobs:
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_usb.sh dtb reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_keys.sh dtb reports/mt6768-a315f-reserved.dtb
+          bash tools/a31_66_cpufreq.sh dtb reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_always_on.sh reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_display.sh dtb reports/mt6768-a315f-reserved.dtb
           python3 tools/a31_66_mali.py dtb reports/mt6768-a315f-reserved.dtb
@@ -763,6 +765,7 @@ jobs:
           bash tools/a31_66_touch.sh verify "$kernel"
           bash tools/a31_66_battery.sh verify "$kernel"
           bash tools/a31_66_keys.sh verify "$kernel"
+          bash tools/a31_66_cpufreq.sh verify "$kernel"
           python3 tools/a31_66_bpf_label.py verify "$kernel"
           python3 tools/a31_66_storage_guard.py verify "$kernel"
           python3 tools/a31_66_tee.py verify "$kernel"

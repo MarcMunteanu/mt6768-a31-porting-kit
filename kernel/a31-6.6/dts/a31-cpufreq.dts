@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * CPU clock, voltage and temperature of the A31. The reg order matches the enum in
+ * a31_cpufreq.c. Clock 10 is the thermal sensor and clock 33 its converter.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	a31-cpufreq {
+		compatible = "luxury,a31-cpufreq";
+		reg = <0 0x1000c000 0 0x1000>,	/* apmixed and fhctl */
+		      <0 0x0c530000 0 0x10000>,	/* mcucfg */
+		      <0 0x1100b000 0 0x1000>,	/* therm_ctrl */
+		      <0 0x11001000 0 0x1000>,	/* auxadc */
+		      <0 0x10001000 0 0x1000>;	/* infracfg_ao */
+		clocks = <&infracfg_ao 10>, <&infracfg_ao 33>;
+		clock-names = "therm", "auxadc";
+		vproc12-supply = <&mt_pmic_vproc12_buck_reg>;
+		vproc11-supply = <&mt_pmic_vproc11_buck_reg>;
+		vsram12-supply = <&mt_pmic_vsram_proc12_ldo_reg>;
+		vsram11-supply = <&mt_pmic_vsram_proc11_ldo_reg>;
+	};
+};
