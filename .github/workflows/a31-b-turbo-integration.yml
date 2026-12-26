@@ -668,6 +668,7 @@ jobs:
           for part in mali ion disp; do
             python3 "tools/a31_66_$part.py" configure "$kernel" "$PWD/source-bundle/a31-stock"
           done
+          python3 tools/a31_66_bpf_label.py configure "$kernel"
           python3 tools/a31_66_storage_guard.py configure "$kernel"
           git -C "$kernel" diff -- drivers/mmc/core > reports/a31-storage-guard.patch
           bash tools/a31_66_native_storage.sh configure
@@ -759,6 +760,7 @@ jobs:
           bash tools/a31_66_display.sh verify "$kernel"
           bash tools/a31_66_touch.sh verify "$kernel"
           bash tools/a31_66_battery.sh verify "$kernel"
+          python3 tools/a31_66_bpf_label.py verify "$kernel"
           python3 tools/a31_66_storage_guard.py verify "$kernel"
           python3 tools/a31_66_tee.py verify "$kernel"
           for part in mali ion disp; do
