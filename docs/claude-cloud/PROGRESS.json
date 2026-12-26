@@ -4,8 +4,8 @@
  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
  "last_verified_build": {
   "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-  "commit": "c6e9f49e2de1067be860be242b8f3ac6256ceced",
-  "run_id": 52002068826
+  "commit": "b6f9cb65dbef9704e3f1810965bd9f9d85aa8959",
+  "run_id": 52021077562
  },
  "completed": [
   "CT-001",
@@ -41,9 +41,12 @@
   "CT-039",
   "CT-040",
   "CT-041",
-  "CT-042"
+  "CT-042",
+  "CT-043",
+  "CT-044",
+  "CT-045"
  ],
- "waiting_for": "choice of the next driver",
+ "waiting_for": "choice of the next step: memory in the Android test",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -310,11 +313,21 @@
    "touch_in_android": true,
    "userspace_reached": "setup wizard used by hand",
    "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+  },
+  {
+   "image": "CT-045 Android, CPU frequency",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "cpufreq": true,
+   "userspace_reached": "setup wizard in screenshots",
+   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
   }
  ],
  "continuation": {
-  "stage": "CT-042",
+  "stage": "CT-045",
   "author": "Claude",
-  "journal": "steps/20261226T220000Z-CT-042-buttons.md"
+  "journal": "steps/20261227T000000Z-CT-045-cpu-frequency.md"
  }
 }

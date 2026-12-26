@@ -34,6 +34,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-040 boot completed](steps/20261226T210500Z-CT-040-boot-completed.md): Android 16 reaches boot_completed on 6.6; battery path and zram fixed, not flashed.
 - [CT-041 desktop](steps/20261226T211600Z-CT-041-android-desktop.md): Android 16 desktop and Settings seen on 6.6; slow, no buttons, no wake up from sleep.
 - [CT-042 buttons](steps/20261226T220000Z-CT-042-buttons.md): power, volume and touch work in Android 16 on 6.6; the test image no longer suspends.
+- [CT-043 to CT-045 CPU frequency](steps/20261227T000000Z-CT-045-cpu-frequency.md): Android 16 changes the CPU speed up to 1.70 and 2.00 GHz, with a limit by temperature.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

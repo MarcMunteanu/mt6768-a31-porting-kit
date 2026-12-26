@@ -270,3 +270,15 @@ CT-042  Buttons, and no suspend in the Android test (Claude)
   New option a31_diag_restart.stay_awake=1, used by the Android test image.
   Build 1669aa9 failed (wrong include), 2d9afbd is good: fork run 52011662588, 16 min 33 s.
   Tested image 8f37f6fa on SM-A315G: all three buttons and touch work in Android 16.
+
+CT-043  CPU frequency, voltage and temperature (Claude)
+  0bf923d: new kernel/a31-6.6/cpufreq/, overlay a31-cpufreq.dts, tools/a31_66_cpufreq.sh and tests; three workflow lines.
+  Fork run 52017812108. Image 31 (4509a1ba) boots, but the driver refused the clock divider value 0 of the bootloader.
+
+CT-044  Accept that value (Claude)
+  ad78d2f: 0 means divide by 1, as in 4.14. The boot speed is measured first and all start values are logged.
+  Fork run 52019643297. Image 32 (79900fbe): 30 steps correct, stopped at 1.95 GHz by a voltage read during the ramp.
+
+CT-045  Wait for the voltage, slow down after an error (Claude)
+  b6f9cb6, fork run 52021077562. Image 33 (d69ee9a3): all 32 steps correct, 1.70 GHz and 2.00 GHz, limit by temperature works.
+  Android enables the screen after 265 s instead of 346 s. The setup wizard is still slow; memory is the next limit.
