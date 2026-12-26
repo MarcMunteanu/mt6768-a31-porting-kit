@@ -19,6 +19,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-021 panel power](steps/20261226T032000Z-CT-021-panel-power.md): Linux cut the panel supplies at boot; with the fix TWRP is visible on 6.6.
 - [CT-023 to CT-026 display hardening](steps/CT-023-display-integration-preparation.md) (ChatGPT): merged in 108335e; that build failed on a type error, fixed in CT-027.
 - [CT-027 touchscreen](steps/20261226T122000Z-CT-027-touch.md): new IST40XX driver; TWRP responds to touch on 6.6.
+- [CT-028 battery monitor](steps/20261226T124500Z-CT-028-battery-monitor.md): read-only level, voltage, current, temperature and charger state, not tested on hardware.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

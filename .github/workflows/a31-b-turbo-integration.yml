@@ -203,7 +203,7 @@ jobs:
           test "$(fdtget -t s "$image" "$fuel_gauge" compatible)" = samsung,s2mu106-fuelgauge
           test "$(fdtget -t x "$image" "$fuel_gauge" reg)" = 3b
           test "$(fdtget -t x "$image" "$fuel_gauge" fuelgauge,fuel_int)" = 'ffffffff 1a 0'
-          test "$(fdtget -t s "$image" "$fuel_gauge" status)" = disabled
+          test "$(fdtget -t s "$image" "$fuel_gauge" status)" = okay
 
       - name: Compose A31 identity and S2MU106 overlays on pinned MT6768 DTB
         run: |
@@ -224,7 +224,7 @@ jobs:
           fuel_gauge="$(fdtget -t s "$output" /__symbols__ s2mu106_fuelgauge)"
           test "$(fdtget -t s "$output" "$fuel_gauge" compatible)" = samsung,s2mu106-fuelgauge
           test "$(fdtget -t x "$output" "$fuel_gauge" reg)" = 3b
-          test "$(fdtget -t s "$output" "$fuel_gauge" status)" = disabled
+          test "$(fdtget -t s "$output" "$fuel_gauge" status)" = okay
           sha256sum "$base" "$overlay" "$output" \
             | tee reports/a31-pmic-composition.sha256
 
@@ -663,6 +663,7 @@ jobs:
           bash tools/a31_66_usb.sh configure "$kernel" "$PWD/source-bundle/kernel-modules-6.6"
           bash tools/a31_66_display.sh configure "$kernel"
           bash tools/a31_66_touch.sh configure "$kernel"
+          bash tools/a31_66_battery.sh configure "$kernel"
           bash tools/a31_66_native_storage.sh configure
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json
@@ -750,6 +751,7 @@ jobs:
           bash tools/a31_66_usb.sh verify "$kernel"
           bash tools/a31_66_display.sh verify "$kernel"
           bash tools/a31_66_touch.sh verify "$kernel"
+          bash tools/a31_66_battery.sh verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"

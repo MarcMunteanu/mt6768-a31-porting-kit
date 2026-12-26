@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-/* A31 S2MU106 MFD DTBO; charger, fuel-gauge, MUIC and USB-PD stay disabled. */
+/* A31 S2MU106 MFD DTBO; the fuel gauge is only read. Charger, MUIC and USB-PD stay disabled. */
 
 /dts-v1/;
 /plugin/;
@@ -59,7 +59,7 @@
 		fuelgauge,capacity_full = <4370>;
 		fuelgauge,type_str = "SDI";
 		fuelgauge,ttf_capacity = <4370>;
-		status = "disabled";
+		status = "okay";
 	};
 
 };

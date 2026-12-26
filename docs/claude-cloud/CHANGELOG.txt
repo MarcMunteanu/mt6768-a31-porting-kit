@@ -141,3 +141,8 @@ CT-027  Touchscreen driver (Claude)
   Image SHA-256 bad59b6c037a0460fedadbddfdf7f028da4859caefbda7691d1bd0b86bc3c803. Tested on 2026-12-26.
   Hardware: touch works. The owner confirms that TWRP responds while the phone runs Linux 6.6.144.
   Still missing: charging, battery level and brightness control.
+
+CT-028  Read-only battery monitor (Claude)
+  New driver that reads battery level, voltage, current, temperature and charger state. It never writes to the chip.
+  It corrects the converter units, which differ between 4.14 and 6.6 and would give a wrong temperature.
+  The fuel gauge node is now enabled in our device tree. Charging control is not included. Not tested on hardware.
