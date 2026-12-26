@@ -32,9 +32,10 @@
   "CT-030",
   "CT-031",
   "CT-032",
-  "CT-033"
+  "CT-033",
+  "CT-034"
  ],
- "waiting_for": "permission to write the first Android image",
+ "waiting_for": "nothing; next is the Trustonic driver",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -213,11 +214,19 @@
    "storage": true,
    "userspace_reached": "TWRP",
    "reboot_recovery": "starts the 4.14 TWRP, log preserved"
+  },
+  {
+   "image": "CT-033 Android",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "Android second stage init, late-fs",
+   "ends_with": "timed restart into TWRP at 120 s"
   }
  ],
  "continuation": {
-  "stage": "CT-033",
+  "stage": "CT-034",
   "author": "Claude",
-  "journal": "steps/20261226T210000Z-CT-033-android-first-image.md"
+  "journal": "steps/20261226T221000Z-CT-034-android-second-stage.md"
  }
 }

@@ -1,0 +1,20 @@
+CT-034 Android on 6.6.144, SM-A315G, 2026-12-26
+boot = 3da6fc4a89080e08d75dd06f469a5f6d8c80ad334e763a0e965971f206bb1dcb, 17 partitions unchanged
+
+[    0.616654] A31 storage: writes to mmc0 are blocked until reboot
+[    1.047372] init: [libfs_mgr]__mount return 0(source=md_udc,target=/metadata,type=ext4,flags=407,options=noload): Success
+[    5.135594] erofs: (device dm-0): mounted with root inode @ nid 74.
+[   10.436215] init: processing action (early-init) from (/system/etc/init/hw/init.rc:16)
+[   12.950743] init: starting service 'vold'...
+[   13.742376] init: starting service 'keystore2'...
+[   13.754441] init: starting service 'vendor.keymaster-4-0'...
+[   13.777939] init: Service 'mobicore' (pid 312) exited with status 1
+[   13.790077] init: [libfs_mgr] fs_mgr_mount_all(): /dev/block/ram0 is wiped and /data ext4 is formattable. Format it.
+[   13.820441] mke2fs: Permission denied while trying to determine filesystem size
+[   13.823647] init: fs_mgr_mount_all suggested recovery, so wiping data via recovery.: No such file or directory
+[   13.825220] init: Command 'mount_all /vendor/etc/fstab.mt6768 --late' failed: queue_fs_event() failed: Failed to set bootloader message
+[   13.871594] init: processing action (late-fs) from (/vendor/etc/init/pa_daemon_kinibi.rc:11)
+[  120.029641] A31 diag: timed restart, system_state=3, online=0-7
+[  120.030136] A31 diag: next boot is recovery (0x12345674)
+
+Next boot: 4.14.186 TWRP, console-ramoops 262132 bytes

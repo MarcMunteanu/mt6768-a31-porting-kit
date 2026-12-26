@@ -197,3 +197,9 @@ CT-033  First Android test image: safe ramdisk and automatic return to TWRP (Cla
   Tested on SM-A315G: "adb reboot recovery" on 6.6 starts the 4.14 TWRP without buttons, and the 6.6 log survives.
   TWRP image SHA-256 6f54feefb8b270228791f15bc353412cc19437dacb2d7161958b33140d277065.
   Android image ready and not flashed, SHA-256 3da6fc4a89080e08d75dd06f469a5f6d8c80ad334e763a0e965971f206bb1dcb.
+
+CT-034  First Android boot on 6.6: init second stage (Claude)
+  Test of the CT-033 Android image on SM-A315G, no kernel change. Android 16 started its services up to late-fs (13.9 s).
+  It stops waiting for the Trustonic daemon, which needs a kernel driver that 6.6 does not have yet.
+  After 120 s the phone went back to TWRP by itself with the log. 17 partitions are unchanged.
+  Android tried to ask for a data wipe and the write block stopped it.
