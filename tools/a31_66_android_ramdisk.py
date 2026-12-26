@@ -5,7 +5,8 @@ The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
 - /data becomes an empty ext4 file system on a compressed RAM disk; the real userdata partition is not mounted at all
 One Magisk overlay script is added. It formats the RAM disk, hides the checkpoint state of the real /data and
-copies the Android errors to the kernel log, the only log that survives the restart.
+copies the Android errors to the kernel log, the only log that survives the restart. 6.6 has no modem driver yet, so the
+script also hides the radio HAL from Android and stops the services that would retry for ever.
 The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
 further with that block on.
 """
@@ -32,7 +33,21 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # init turns "$$" into "$".
 # /metadata/vold can hold a pending checkpoint of the real /data. Android must remove it after the boot and
 # restarts when it cannot, so this test gets an empty directory in RAM.
-RC = b"""on early-fs
+#
+# No modem (remove this part when the ccci driver works):
+# - com.android.phone waits for ever for a declared radio HAL, and rild exits before it registers one. Android gets
+#   a copy of the vendor manifest without radio names. This must come before hwservicemanager reads the manifest.
+# - init restarts the modem services every 5 s; they stop after the first failure.
+# - The audio HAL tries to open the modem every 10 ms and writes two log lines each time; that tag is silent.
+# - The rescue party must not react if a persistent app fails without a radio.
+VINTF = "/vendor/etc/vintf/manifest.xml"
+MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
+RC = b"""on early-init
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "mkdir /dev/a31_vintf && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec,context=u:object_r:vendor_configs_file:s0 tmpfs /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && chmod 0644 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
+    setprop log.tag.SpeechMessengerNormal S
+    setprop persist.sys.disable_rescue true
+
+on early-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo lz4 > /sys/block/zram1/comp_algorithm; echo 2G > /sys/block/zram1/disksize"
     exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/zram1
     exec u:r:magisk:s0 root root -- /system/bin/mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,rootcontext=u:object_r:vold_metadata_file:s0 tmpfs /metadata/vold
@@ -42,7 +57,8 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     user root
     seclabel u:r:magisk:s0
     disabled
-"""
+""".replace(b"@VINTF@", VINTF.encode())
+RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"

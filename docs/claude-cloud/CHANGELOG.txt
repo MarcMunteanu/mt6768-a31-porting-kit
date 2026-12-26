@@ -289,3 +289,8 @@ CT-046  Compressed /data in the Android test (Claude)
   Android turns on its own swap (zram0) only after the boot. That already works on 6.6.
   Tested image 34 (1394d6be): 989 MB available instead of 576 MB, 5.1 s of memory stalls instead of 9.0 s. Still slow.
   Next limit: the audio HAL retries /dev/ccci_aud 190 times per second and com.android.phone restarts again and again.
+
+CT-047  Android test without endless retries for the missing modem (Claude)
+  com.android.phone waited for ever for a declared radio HAL. Android now gets a copy of the vendor manifest without it.
+  ril-daemon, ril-daemon1, cass and SMD-daemon stop after the first failure. The audio HAL retry message is silent.
+  Only the test script in the ramdisk changes: no new kernel, no partition changes. Not tested yet.

@@ -1,3 +1,5 @@
+import re
+import shlex
 import unittest
 from tools import a31_66_android_ramdisk as tool
 
@@ -59,9 +61,30 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertNotIn("${", script.replace("$$", ""))
         self.assertNotIn("by-name", script)
 
-    def test_checkpoint_of_the_real_data_is_hidden_in_ram(self):
-        mounts = [line.split() for line in tool.RC.decode().split("\n") if "bin/mount" in line]
-        self.assertEqual([(line[-6], line[-2:]) for line in mounts], [("-t", ["tmpfs", "/metadata/vold"])])
+    def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
+        mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
+        self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
+                         [("tmpfs", "/dev/a31_vintf"), ("bind", tool.VINTF), ("tmpfs", "/metadata/vold")])
+
+    def test_manifest_copy_declares_no_radio(self):
+        line = next(line for line in tool.RC.decode().split("\n") if "bin/sed" in line)
+        command = shlex.split(line)[-1]
+        old, new = re.search(r"sed s/([a-z.]+)/([a-z.]+)/ " + tool.VINTF + " > ", command).groups()
+        for name, changed in (("android.hardware.radio", True), ("vendor.samsung.hardware.radio.channel", True),
+                              ("android.hardware.audio", False), ("vendor.mediatek.hardware.radio_x", True)):
+            result = re.sub(old, new, name)
+            self.assertEqual(result != name, changed)
+            self.assertNotIn("hardware.radio", result)
+        # The bind mount happens only with a complete copy, and before hwservicemanager starts.
+        self.assertIn("&& [ -s /dev/a31_vintf/m ] &&", command)
+        self.assertLess(tool.RC.index(b"on early-init"), tool.RC.index(b"bin/sed"))
+        self.assertLess(tool.RC.index(b"bin/sed"), tool.RC.index(b"on early-fs"))
+
+    def test_modem_services_stop_after_the_first_failure(self):
+        script = tool.RC.decode()
+        for name in ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon"):
+            self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
+        self.assertEqual(script.count("    stop "), 4)
 
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
