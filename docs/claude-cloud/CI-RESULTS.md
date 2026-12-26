@@ -29,6 +29,9 @@
 | 4b89559 | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51871182229) | success | 47 s |
 | 4b89559 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51871182087) | success | 47 s |
 | 4b89559 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51871182170) | success, bundle kept | 7 min 45 s |
+| a27fa3d | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51874870362) | success | 32 s |
+| a27fa3d | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51874870330) | success | 1 min 50 s |
+| a27fa3d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51874870458) | success, bundle kept | 12 min 51 s |
 
 The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
 

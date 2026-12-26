@@ -112,3 +112,5 @@ CT-020  First display driver for 6.6 (Claude)
   New small DRM driver that reuses the display that the bootloader leaves on. It sends one frame per screen update.
   It checks power, clocks and mode first, and only logs if something does not match.
   Linux no longer turns off the panel supplies at 30 s. Not tested on hardware.
+  Built a27fa3d in fork run 51874870458 and packaged the image.
+  Image SHA-256 efd8a26e0a55a93319415da50bf03f48aae0168c563ee73d7b44a14772d67e5a. Not flashed yet.
