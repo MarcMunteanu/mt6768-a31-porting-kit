@@ -4,8 +4,8 @@
  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
  "last_verified_build": {
   "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-  "commit": "bde8587e913af4b56e5282c65df3f50582a20133",
-  "run_id": 51997928877
+  "commit": "c6e9f49e2de1067be860be242b8f3ac6256ceced",
+  "run_id": 52002068826
  },
  "completed": [
   "CT-001",
@@ -37,9 +37,10 @@
   "CT-035",
   "CT-036",
   "CT-037",
-  "CT-038"
+  "CT-038",
+  "CT-039"
  ],
- "waiting_for": "permission to write the CT-038 image with the 600 s timer",
+ "waiting_for": "permission to write the second CT-039 image",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -259,11 +260,29 @@
    "gpu": true,
    "userspace_reached": "Android draws with the GPU, system_server starts its services",
    "ends_with": "timed restart at 300 s into TWRP while apps were compiled"
+  },
+  {
+   "image": "CT-038 Android, 600 s timer",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "userspace_reached": "system_server restarts at NetworkStatsService",
+   "ends_with": "timed restart at 600 s into TWRP"
+  },
+  {
+   "image": "CT-039 Android",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "userspace_reached": "setup wizard displayed; boot pictures confirmed by eye",
+   "ends_with": "Android restarts: checkpoint commit failed (write block)"
   }
  ],
  "continuation": {
-  "stage": "CT-038",
+  "stage": "CT-039",
   "author": "Claude",
-  "journal": "steps/20261226T200000Z-CT-038-graphics-interfaces.md"
+  "journal": "steps/20261226T211500Z-CT-039-bpf-label.md"
  }
 }

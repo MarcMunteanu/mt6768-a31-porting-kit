@@ -1,0 +1,23 @@
+CT-039 Android 16 on 6.6.144 (bde8587), SM-A315G, 2026-12-26
+boot = b382842a9cdeed68d897357c3e843cb1446c238e65d2c89961db48344e97239d, 17 partitions unchanged on the chip
+
+SystemServerTiming: UpdatePackagesIfNeeded took to complete: 226387ms
+SystemServerTiming: StartNetworkStatsService
+jniClatCoordinator: context of '/sys/fs/bpf/net_shared' is 'u:object_r:fs_bpf_net_shared:s0' != 'u:object_r:fs_bpf:s0'
+libc: Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 1222 (system_server)
+#00 libc.so (abort+156)
+#01 libservice-connectivity.so (register_com_android_server_connectivity_ClatCoordinator+720)
+#02 libservice-connectivity.so (JNI_OnLoad+128)
+#13 service-connectivity.jar (com.android.server.NetworkStatsServiceInitializer.<init>+10)
+
+system_server_start at 43, 317, 354, 389, 423, 457, 491, 526, 560 and 595 s
+
+With the fix (c6e9f49), boot = 34bde8a4972ac6cec207e402d694054a33b68ec191cd76ab17b03a5cd8e36ed7, 17 partitions unchanged on the chip
+
+SystemServerTiming: StartNetworkStatsService took to complete: 125ms
+SystemServerTiming: StartServices took to complete: 270542ms
+ActivityTaskManager: Displayed com.sec.android.app.SecSetupWizard/.SetupWizardPreActionActivity for user 0: +7s841ms
+wm_boot_animation_done: 332506
+ActivityManager: About to commit checkpoint
+Checkpoint: Read-only file system: Read-only file system
+ShutdownThread: !@Rebooting, reason: Checkpoint commit failed

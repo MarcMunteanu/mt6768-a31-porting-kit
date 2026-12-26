@@ -54,6 +54,10 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertNotIn("${", script.replace("$$", ""))
         self.assertNotIn("by-name", script)
 
+    def test_checkpoint_of_the_real_data_is_hidden_in_ram(self):
+        mounts = [line.split() for line in tool.RC.decode().split("\n") if "bin/mount" in line]
+        self.assertEqual([(line[-6], line[-2:]) for line in mounts], [("-t", ["tmpfs", "/metadata/vold"])])
+
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
 

@@ -239,3 +239,14 @@ CT-038  Graphics interfaces for Android: Mali, ION, GED and display manager (Cla
   surfaceflinger stays up and screencap works. No panic. The 17 partitions are unchanged on the chip.
   Android was still compiling its apps (227 s) when the 300 s timer started TWRP.
   New image with a 600 s timer ready and not flashed, SHA-256 b382842a9cdeed68d897357c3e843cb1446c238e65d2c89961db48344e97239d.
+
+CT-039  Android 16 opens its setup wizard on 6.6 (Claude)
+  Tested the 600 s image b382842a on SM-A315G: system_server stopped with SIGABRT at NetworkStatsService and restarted.
+  Cause: Android's network module expects one SELinux label for all BPF files, as on 4.14. 6.6 gives one for each path.
+  New kernel option selinux.a31_one_bpf_label (tools/a31_66_bpf_label.py), only added to Android images.
+  Built c6e9f49 in fork run 52002068826, 8 min 47 s. Image SHA-256 34bde8a4972ac6cec207e402d694054a33b68ec191cd76ab17b03a5cd8e36ed7.
+  Tested on SM-A315G: no more system_server restarts, the setup wizard opens. The tester saw the Android and One UI
+  pictures on the panel. The 17 partitions are unchanged on the chip.
+  Then Android restarted: it could not remove /metadata/vold/checkpoint because of our write block.
+  tools/a31_66_android_ramdisk.py now puts an empty RAM directory there. New image with the same kernel ready and not
+  flashed, SHA-256 d0383eea3def9e16d4d508f03dafd4f3867480d8a990303482d829d6a523093c.

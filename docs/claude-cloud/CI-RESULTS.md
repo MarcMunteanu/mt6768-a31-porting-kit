@@ -67,3 +67,4 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 403bfcd | [Quick graphics compile](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51995588060) | success | - |
 | f02d88c | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51995945047) | success, bundle kept | 14 min 50 s |
 | bde8587 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51997928877) | success, bundle kept | 9 min 19 s |
+| c6e9f49 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52002068826) | success, bundle kept | 8 min 47 s |

@@ -4,7 +4,7 @@
 The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
 - /data becomes an empty ext4 RAM disk; the real userdata partition is not mounted at all
-One Magisk overlay script is added. It formats the RAM disk and
+One Magisk overlay script is added. It formats the RAM disk, hides the checkpoint state of the real /data and
 copies the Android errors to the kernel log, the only log that survives the restart.
 The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
 further with that block on.
@@ -27,8 +27,11 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # and ueventd then restores a label that the SELinux domain of mke2fs may not open.
 # The kernel log refuses lines of about 1000 bytes, and logcat stops at the first refused line.
 # init turns "$$" into "$".
+# /metadata/vold can hold a pending checkpoint of the real /data. Android must remove it after the boot and
+# restarts when it cannot, so this test gets an empty directory in RAM.
 RC = b"""on early-fs
     exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/ram0
+    exec u:r:magisk:s0 root root -- /system/bin/mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,rootcontext=u:object_r:vold_metadata_file:s0 tmpfs /metadata/vold
     start a31_66_log
 
 service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b main,system,crash *:E 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"

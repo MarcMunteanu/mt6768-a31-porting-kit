@@ -1,5 +1,5 @@
 # Resume checkpoint
-- Last kernel tested on hardware: bde8587, built in fork run 51997928877 (CT-038).
+- Last kernel tested on hardware: c6e9f49, built in fork run 52002068826 (CT-039).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
@@ -13,8 +13,8 @@
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
 - IMEI and calibration partitions are backed up on the owner's computer (nine partitions, verified). Never publish them.
-- Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). system_server was starting when the timer ended the test.
-- Next: write the image with the 600 s timer (b382842a, ready) with permission and save logcat and screenshots over adb. The image in boot is eb080664 and returns to TWRP by itself. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file.
+- Next: write the second CT-039 image (d0383eea, ready, empty /metadata/vold) with permission and save logcat and screenshots over adb. The image in boot is 34bde8a4 and returns to TWRP by itself. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".
