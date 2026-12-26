@@ -30,6 +30,10 @@ class DiagRestartTests(unittest.TestCase):
         self.assertIn('if (!of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
         self.assertIn("if (!restart_after)\n\t\treturn 0;", tool.SOURCE)
 
+    def test_suspend_is_blocked_only_on_request(self):
+        self.assertIn('if (!stay_awake || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
+        self.assertLess(tool.SOURCE.index("if (!source)"), tool.SOURCE.index("__pm_stay_awake(source);"))
+
     def test_recovery_is_requested_only_on_demand_and_checked_first(self):
         self.assertIn('!(to_recovery || (cmd && !strcmp(cmd, "recovery")))', tool.SOURCE)
         self.assertLess(tool.SOURCE.index("head[RR_SIG] != RR_MAGIC"), tool.SOURCE.index("rr_linux = base"))
@@ -42,9 +46,9 @@ class DiagRestartTests(unittest.TestCase):
     def test_verify_needs_code_parameter_and_symbol(self):
         boot = self.kernel / "arch/arm64/boot"
         boot.mkdir(parents=True)
-        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0"
+        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0a31_diag_restart.stay_awake\0"
         (boot / "Image").write_bytes(good)
-        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\n")
+        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\nffff t a31_stay_awake_init\n")
         tool.verify(self.kernel)
         (boot / "Image").write_bytes(good.replace(b"restart_after", b"x"))
         with self.assertRaisesRegex(ValueError, "parameter absent"):

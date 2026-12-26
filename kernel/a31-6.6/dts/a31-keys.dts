@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Buttons of the A31. Values of the working 4.14 kernel:
+ * - The second key of the MT6358 is volume down (kpd-sw-rstkey 0x72). The base DT says volume up.
+ * - Volume down + power for 8 s resets the phone (CONFIG_TWOKEY_REBOOT_NORMAL_MODE). The base DT
+ *   selects power alone, which would take away the only way out of a stuck kernel.
+ * - The matrix interrupts through SYSIRQ on the falling edge.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&mt6358keys {
+	mediatek,long-press-mode = <2>;
+	power-off-time-sec = <0>;
+
+	home {
+		linux,keycodes = <114>;
+	};
+};
+
+&keypad {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 73 2>;
+};

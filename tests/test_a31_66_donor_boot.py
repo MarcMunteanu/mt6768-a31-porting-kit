@@ -107,9 +107,9 @@ class DonorBootTests(unittest.TestCase):
 
     def test_only_android_gets_the_options_for_the_stock_system(self, _):
         for ramdisk, kind, count in ((b"init\0", "boot", 1), (RECOVERY, "recovery", 0)):
-            ready = image() + tool.RESTART + tool.TO_RECOVERY + tool.DISPLAY + tool.BPF_LABEL
+            ready = image() + tool.RESTART + tool.TO_RECOVERY + tool.DISPLAY + tool.BPF_LABEL + tool.STAY_AWAKE
             command = tool.build(donor(ramdisk), ready, DTB, kind)[1]["cmdline"].split()
-            for option in ("a31_disp_mgr.enable=1", "selinux.a31_one_bpf_label=1"):
+            for option in ("a31_disp_mgr.enable=1", "selinux.a31_one_bpf_label=1", "a31_diag_restart.stay_awake=1"):
                 self.assertEqual(command.count(option), count)
 
     def test_unused_clocks_are_kept_only_on_request(self, _):

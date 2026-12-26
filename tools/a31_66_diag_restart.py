@@ -9,6 +9,7 @@ It also makes "reboot recovery" work on 6.6. LK reads the target from a small SR
 describes in /chosen/ram_console. The record layout and the values come from Samsung's 4.14
 sec_reboot.c and sec_debug.h; the offset was checked in the 4.14 boot image of the phone.
 a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic or a timed one.
+a31_diag_restart.stay_awake=1 keeps the phone out of suspend, from which 6.6 did not come back.
 """
 import argparse
 from pathlib import Path
@@ -31,6 +32,7 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 #include <linux/moduleparam.h>
 #include <linux/of.h>
 #include <linux/pid_namespace.h>
+#include <linux/pm_wakeup.h>
 #include <linux/notifier.h>
 #include <linux/reboot.h>
 #include <linux/rcupdate.h>
@@ -42,6 +44,9 @@ module_param(restart_after, uint, 0444);
 
 static bool to_recovery;
 module_param(to_recovery, bool, 0444);
+
+static bool stay_awake;
+module_param(stay_awake, bool, 0444);
 
 /* Header of the SRAM record shared with LK, in 32-bit words. */
 enum { RR_SIG, RR_OFF_LK = 4, RR_OFF_LAST_LK, RR_SIZE_LK, RR_OFF_LINUX = 11 };
@@ -159,6 +164,24 @@ static int __init a31_diag_restart_init(void)
 	return 0;
 }
 early_initcall(a31_diag_restart_init);
+
+/* The restart timer does not run in suspend either, so the phone would need its buttons. */
+static int __init a31_stay_awake_init(void)
+{
+	struct wakeup_source *source;
+
+	if (!stay_awake || !of_machine_is_compatible("samsung,a31"))
+		return 0;
+	source = wakeup_source_register(NULL, "a31_stay_awake");
+	if (!source) {
+		pr_warn("cannot block suspend\n");
+		return 0;
+	}
+	__pm_stay_awake(source);
+	pr_info("suspend is blocked\n");
+	return 0;
+}
+late_initcall(a31_stay_awake_init);
 '''
 
 
@@ -175,8 +198,9 @@ def verify(kernel):
     image = (kernel / "arch/arm64/boot/Image").read_bytes()
     check(b"A31 diag: " in image and b"timed restart, system_state" in image, "restart code absent from Image")
     check((NAME + ".restart_after").encode() in image, "restart parameter absent from Image")
+    check((NAME + ".stay_awake").encode() in image, "stay awake parameter absent from Image")
     symbols = {line.split()[-1] for line in (kernel / "System.map").read_text().splitlines()}
-    check({"a31_diag_expired", "a31_restart_target"} <= symbols, "restart handler not linked")
+    check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init"} <= symbols, "restart handler not linked")
 
 
 if __name__ == "__main__":

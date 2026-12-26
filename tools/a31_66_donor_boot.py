@@ -50,6 +50,8 @@ ANDROID = b"printk.devkmsg=on brd.rd_size=1048576"
 DISPLAY = b"a31_disp_mgr.enable"
 # The installed Android was made for 4.14, where SELinux gives all BPF files one label.
 BPF_LABEL = b"selinux.a31_one_bpf_label"
+# Suspend is not ported: the phone goes to sleep and does not wake up.
+STAY_AWAKE = b"a31_diag_restart.stay_awake"
 
 
 def restart_options(image, seconds):
@@ -112,7 +114,7 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
             options.append(NO_USER_DATA)
         else:
             options += ANDROID.split() + [TO_RECOVERY + b"=1"]
-            options += [option + b"=1" for option in (DISPLAY, BPF_LABEL) if option in image]
+            options += [option + b"=1" for option in (DISPLAY, BPF_LABEL, STAY_AWAKE) if option in image]
         if restart_after is not None:
             options += restart_options(image, restart_after).split()
             if kind == "recovery":
