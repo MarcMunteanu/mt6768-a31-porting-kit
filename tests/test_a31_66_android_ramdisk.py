@@ -48,6 +48,12 @@ class AndroidRamdiskTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Magisk"):
             tool.transform(archive([(b"fstab.mt6768", FSTAB.encode())]))
 
+    def test_script_formats_only_the_ram_disk_and_keeps_shell_variables(self):
+        script = tool.RC.decode()
+        self.assertEqual([line.split()[-1] for line in script.split("\n") if "mke2fs" in line], ["/dev/block/ram0"])
+        self.assertNotIn("${", script.replace("$$", ""))
+        self.assertNotIn("by-name", script)
+
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
 

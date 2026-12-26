@@ -34,9 +34,10 @@
   "CT-032",
   "CT-033",
   "CT-034",
-  "CT-035 driver"
+  "CT-035",
+  "CT-036 test script"
  ],
- "waiting_for": "permission to write the fixed CT-035 Android image",
+ "waiting_for": "permission to write the CT-036 Android image",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -231,11 +232,19 @@
    "storage": true,
    "userspace_reached": "Android second stage init, post-fs; secure world answers",
    "ends_with": "UBSAN panic in nq_session_notify at 13.84 s, restart into TWRP"
+  },
+  {
+   "image": "CT-035 Android, fixed",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "Android second stage init, post-fs-data; Trustonic daemon and keymaster answer",
+   "ends_with": "no /data; timed restart at 120 s into TWRP"
   }
  ],
  "continuation": {
-  "stage": "CT-035",
+  "stage": "CT-036",
   "author": "Claude",
-  "journal": "steps/20261226T224500Z-CT-035-trustonic-driver.md"
+  "journal": "steps/20261226T184400Z-CT-036-data-ram-disk.md"
  }
 }

@@ -4,7 +4,7 @@
 The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
 - /data becomes an empty ext4 RAM disk; the real userdata partition is not mounted at all
-One Magisk overlay script is added. It gives the RAM disk the SELinux label that mke2fs needs and
+One Magisk overlay script is added. It formats the RAM disk and
 copies the Android errors to the kernel log, the only log that survives the restart.
 The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
 further with that block on.
@@ -23,11 +23,15 @@ else:
 BLOCK = "/by-name/"
 DATA = "/dev/block/ram0 /data ext4 noatime,nosuid,nodev wait,formattable,latemount"
 RC_NAME = b"overlay.d/a31_66_test.rc"
+# The RAM disk is formatted here and not by fs_mgr: vold sends new uevents for all disks when it starts,
+# and ueventd then restores a label that the SELinux domain of mke2fs may not open.
+# The kernel log refuses lines of about 1000 bytes, and logcat stops at the first refused line.
+# init turns "$$" into "$".
 RC = b"""on early-fs
-    exec u:r:magisk:s0 root root -- /system/bin/chcon u:object_r:userdata_block_device:s0 /dev/block/ram0
+    exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/ram0
     start a31_66_log
 
-service a31_66_log /system/bin/sh -c "exec /system/bin/logcat -v brief -b main,system,crash -f /dev/kmsg '*:E'"
+service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b main,system,crash *:E 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"
     user root
     seclabel u:r:magisk:s0
     disabled

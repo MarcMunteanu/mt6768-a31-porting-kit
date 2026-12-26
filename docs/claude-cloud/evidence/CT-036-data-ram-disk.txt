@@ -1,0 +1,17 @@
+CT-036 Android 16 on 6.6.144 (33de3c8), SM-A315G, 2026-12-26
+boot = adf0b6a29a2ac13a5e615603a12ca39d570bef4fb92bc0528f52544b8520de79, 17 partitions unchanged
+
+[   13.059687] init: ... started service 'vold' has pid 287
+[   13.099729] init: Service 'exec 3 (/system/bin/chcon ... /dev/block/ram0)' exited with status 0
+[   13.916104] init: [libfs_mgr] fs_mgr_do_format: Format /dev/block/ram0 as 'ext4'
+[   13.964346] mke2fs: mke2fs: Permission denied while trying to determine filesystem size
+[   14.040988] init: Wait for property 'vendor.sys.mobicoredaemon.enable=true' took 25ms
+[   14.076120] init: processing action (post-fs-data) from (/system/etc/init/hw/init.rc:914)
+[   14.349392] init: Service 'keystore2' (pid 320) received SIGABRT
+[   18.951125] Trustonic TEE: 1501(7)|keymaster [WRN] (swd_run_cb:251) swd_compute_shared_hmac() returns 0
+[  120.032763] A31 diag: timed restart, system_state=3, online=0-7
+[  120.033556] A31 diag: next boot is recovery (0x12345674)
+
+4.14 TWRP, label of /dev/block/ram0
+after chcon:       u:object_r:userdata_block_device:s0
+after "add" event: u:object_r:ram_device:s0
