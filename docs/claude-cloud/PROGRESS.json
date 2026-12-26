@@ -24,9 +24,10 @@
     "CT-014",
     "CT-015",
     "CT-016",
-    "CT-017"
+    "CT-017",
+    "CT-018"
   ],
-  "waiting_for": "owner approval to flash the CT-018 image",
+  "waiting_for": "display port, no owner action",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -127,11 +128,23 @@
       "display": false,
       "userspace_reached": "second stage init and adbd, recovery crashes",
       "ends_with": "freeze at about 30 s, hardware watchdog reset"
+    },
+    {
+      "image": "CT-018",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes without a display",
+      "ends_with": "still running at 176 s"
     }
   ],
   "continuation": {
-    "stage": "CT-018",
+    "stage": "CT-019",
     "author": "Claude",
-    "journal": "steps/20261226T013000Z-CT-018-firmware-clocks-dram-supply.md"
+    "journal": "steps/20261226T015500Z-CT-019-stable-6.6.md"
   }
 }

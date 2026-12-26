@@ -1,11 +1,10 @@
 # Resume checkpoint
 - Last kernel tested on hardware: 3e739d7, built in fork run 51852802079.
 - Best hardware result: the CT-015 image runs eMMC, second-stage recovery init, USB and an adb shell (CT-016).
-- Blockers: 6.6 freezes at about 30 s, probably because Linux turns off vdram2 (CT-018); there is no display; the
-  recovery program crashes with signal 11.
-- Next: flash the CT-018 image (4f8b01c0cf20, release claude-turbo-20261226-ct018-clock-dram) once the owner approves. When adb
-  connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6. It must stay up past 60 s.
-- Then port the display (MediaTek DRM and the ea8076g command-mode panel).
+- Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
+- Main blocker: there is no display. The recovery program crashes because of it.
+- When adb connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6.
+- Next: port the display (MediaTek DRM and the ea8076g command-mode panel) into the integration Image.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

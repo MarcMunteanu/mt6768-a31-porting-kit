@@ -1,0 +1,26 @@
+CT-018 image 4f8b01c0cf20 on SM-A315G. boot and recovery were read back before the reboot. Raw logs are kept offline.
+
+== uptime over adb, one boot, kernel 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty
+11 12 21 31 40 49 58 67 77 86 108 129 147 176
+
+== dmesg, regulators turned off by Linux at 31.7 s
+gpio_lcd_rst  gpio_lcd_1p8_en  gpio_lcd_3p0_en  vgpu  vsram_gpu
+
+== regulator and clock state after that
+vdram2    use 1  600mV
+sspm_sel  enable 1  prepare 1  273000000
+spm_sel   enable 1  prepare 1  68250000
+
+== other state
+devices_deferred: empty    /dev/block/by-name: 55 entries    /data: not mounted
+no WARNING, Oops, RCU stall or hung task in dmesg
+
+== recovery.log
+cannot find/open a drm device: No such file or directory
+cannot open fb0 (giving up): No such file or directory
+libc: Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 128 (recovery)
+
+== display state left by LK
+/chosen atag,videolfb: panel ea8076g_fhdplus_dis_cmd_drv, islcmfound 1
+/reserved-memory/mblock-17-framebuffer: 0x77720000, size 0x22e0000
+/sys/class/drm: no device
