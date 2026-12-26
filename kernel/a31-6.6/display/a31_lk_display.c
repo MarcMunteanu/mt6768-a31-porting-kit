@@ -78,7 +78,12 @@
 #define DSI_PHY_LCCON		0x104
 #define LC_HS_TX_EN		BIT(0)
 #define LC_ULPM_EN		BIT(1)
+#define DSI_RX_DATA0		0x074
+#define DSI_RACK		0x084
+#define DSI_RD_RDY		BIT(0)
+#define DSI_CMD_DONE		BIT(1)
 #define DSI_CMDQ0		0x200
+#define DSI_CMDQ1		0x204
 #define DSI_WRITE_MEMORY	0x002c3909	/* DCS 0x2c with pixel data */
 
 #define FRAME_TIMEOUT_US	100000
@@ -91,6 +96,10 @@ enum { MMSYS, MUTEX, OVL0, OVL0_2L, RDMA0, DSI0, SPM, REG_COUNT };
  * TWRP asks for DRM_FORMAT_BGRA8888 but draws bytes in B, G, R, A order, which
  * DRM calls ARGB8888.
  */
+static bool panel_readback;
+module_param(panel_readback, bool, 0400);
+MODULE_PARM_DESC(panel_readback, "Opt-in stock MT6768 DCS power-mode diagnostic");
+
 static bool bgra_is_argb = true;
 module_param(bgra_is_argb, bool, 0644);
 MODULE_PARM_DESC(bgra_is_argb, "Show BGRA8888 buffers as ARGB8888");
@@ -176,6 +185,49 @@ static int a31_wait_idle(struct a31_display *a31)
 
 	return readl_poll_timeout(a31->regs[DSI0] + DSI_INTSTA, value, !(value & DSI_BUSY),
 				  100, FRAME_TIMEOUT_US);
+}
+
+/*
+ * Stock SM-A315F ddp_dsi.c DSI_dcs_read_lcm_reg_v2:
+ * maximum return size, BTA DCS read, RD_RDY, RX, RACK, BUSY clear.
+ * Probe-only, before DRM registration. Never reset the live LK host.
+ */
+static int a31_read_power_mode(struct a31_display *a31)
+{
+	u32 q0, q1, size, status, rx = 0;
+	int ret;
+
+	if (a31_wait_idle(a31))
+		return -ETIMEDOUT;
+	q0 = rd(a31, DSI0, DSI_CMDQ0);
+	q1 = rd(a31, DSI0, DSI_CMDQ1);
+	size = rd(a31, DSI0, DSI_CMDQ_SIZE);
+	wr(a31, DSI0, DSI_INTSTA, ~(DSI_RD_RDY | DSI_CMD_DONE));
+	wr(a31, DSI0, DSI_CMDQ0, 0x00013700);
+	wr(a31, DSI0, DSI_CMDQ1, 0x000a0604);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, 2);
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_START, 1);
+	ret = readl_poll_timeout(a31->regs[DSI0] + DSI_INTSTA, status,
+				 status & DSI_RD_RDY, 100, FRAME_TIMEOUT_US);
+	if (!ret) {
+		wr(a31, DSI0, DSI_INTSTA, ~DSI_RD_RDY);
+		rx = rd(a31, DSI0, DSI_RX_DATA0);
+	}
+	wr(a31, DSI0, DSI_RACK, rd(a31, DSI0, DSI_RACK) | BIT(0));
+	if (a31_wait_idle(a31))
+		return -ETIMEDOUT;
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_CMDQ0, q0);
+	wr(a31, DSI0, DSI_CMDQ1, q1);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, size);
+	if (ret)
+		return ret;
+	pr_info("DCS 0a raw response %08x\n", rx);
+	if ((rx & 0x3f) != 0x21)
+		return -EPROTO;
+	pr_info("panel power mode %02x\n", (rx >> 8) & 0xff);
+	return 0;
 }
 
 static u32 a31_layer_format(u32 fourcc)
@@ -577,6 +629,11 @@ static int a31_display_probe(struct platform_device *pdev)
 	ret = a31_check_hardware(dev, a31);
 	if (ret)
 		return ret;
+	if (panel_readback) {
+		ret = a31_read_power_mode(a31);
+		if (ret)
+			return dev_err_probe(dev, ret, "panel readback failed\n");
+	}
 	ret = a31_modeset_init(a31);
 	if (ret)
 		return ret;
