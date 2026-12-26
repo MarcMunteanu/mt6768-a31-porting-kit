@@ -37,7 +37,7 @@ class DonorBootTests(unittest.TestCase):
         source = donor(RECOVERY)
         output, report = tool.build(source, image(0x200000), DTB, "recovery")
         self.assertEqual(len(output), tool.SIZE)
-        self.assertEqual(report["cmdline"], "base " + tool.DIAGNOSTICS.decode())
+        self.assertEqual(report["cmdline"], "base " + tool.DIAGNOSTICS.decode() + " " + tool.NO_USER_DATA.decode())
         self.assertNotIn("ramoops", report["cmdline"])
         self.assertFalse(report["physical_boot_verified"])
         checked.assert_called_once_with(DTB)
@@ -92,6 +92,16 @@ class DonorBootTests(unittest.TestCase):
         self.assertTrue(command.endswith(" clk_ignore_unused"))
         with self.assertRaisesRegex(ValueError, "requires diagnostics"):
             tool.build(donor(RECOVERY), image(), DTB, "recovery", diagnostics=False, keep_clocks=True)
+
+    def test_recovery_tests_cannot_mount_user_data(self, _):
+        command = tool.build(donor(RECOVERY), image(), DTB, "recovery")[1]["cmdline"]
+        self.assertIn(" initcall_blacklist=init_f2fs_fs,ext4_init_fs", command)
+
+    def test_unknown_filesystem_symbols_are_rejected(self, _):
+        good = b"ff t init_f2fs_fs\nff t ext4_init_fs\nff t initcall_blacklist\n"
+        tool.check_filesystem_initcalls(good)
+        with self.assertRaisesRegex(ValueError, "ext4_init_fs"):
+            tool.check_filesystem_initcalls(good.replace(b"ext4_init_fs", b"other"))
 
     def test_diagnostic_options_replace_old_values(self, _):
         source = bytearray(donor(RECOVERY))

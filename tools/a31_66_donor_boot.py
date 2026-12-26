@@ -34,6 +34,9 @@ DIAGNOSTICS = b"ignore_loglevel printk.time=1 log_buf_len=1M"
 RESTART = b"a31_diag_restart.restart_after"
 # Test only: tells whether gating unused clocks stops the SSPM, whose watchdog resets the phone.
 KEEP_CLOCKS = b"clk_ignore_unused"
+# TWRP mounts /data (f2fs) and /metadata (ext4) by itself. A recovery test must not be able to write them.
+FILESYSTEMS = (b"init_f2fs_fs", b"ext4_init_fs")
+NO_USER_DATA = b"initcall_blacklist=" + b",".join(FILESYSTEMS)
 # A firmware reset about 19 s after kernel entry (SSPM, CT-017) would clear the log.
 MAX_RESTART = 17
 
@@ -44,6 +47,14 @@ def restart_options(image, seconds):
     if RESTART not in image:
         raise ValueError("Image lacks the diagnostic restart")
     return b" initcall_debug panic=3 %s=%d" % (RESTART, seconds)
+
+
+def check_filesystem_initcalls(symbols):
+    """The kernel ignores unknown names, so the block would silently do nothing."""
+    names = {line.split()[-1] for line in symbols.splitlines() if line.strip()}
+    missing = [name.decode() for name in (*FILESYSTEMS, b"initcall_blacklist") if name not in names]
+    if missing:
+        raise ValueError("cannot block the user data filesystems: " + ", ".join(missing))
 
 
 def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_clocks=False):
@@ -76,6 +87,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         start, stop = CMDLINE
         original = donor[start:stop].split(b"\0", 1)[0]
         options = DIAGNOSTICS.split()
+        if kind == "recovery":
+            options.append(NO_USER_DATA)
         if restart_after is not None:
             options += restart_options(image, restart_after).split()
         if keep_clocks:
@@ -115,6 +128,8 @@ def main():
     parser.add_argument("--keep-unused-clocks", action="store_true", help="add clk_ignore_unused (test only)")
     args = parser.parse_args()
     image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
+    if args.kind == "recovery":
+        check_filesystem_initcalls((args.bundle / "System.map").read_bytes())
     output, report = build(args.donor.read_bytes(), image, dtb, args.kind,
                            restart_after=args.restart_after, keep_clocks=args.keep_unused_clocks)
     args.out.write_bytes(output)

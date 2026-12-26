@@ -113,4 +113,6 @@ CT-020  First display driver for 6.6 (Claude)
   It checks power, clocks and mode first, and only logs if something does not match.
   Linux no longer turns off the panel supplies at 30 s. Not tested on hardware.
   Built a27fa3d in fork run 51874870458 and packaged the image.
-  Image SHA-256 efd8a26e0a55a93319415da50bf03f48aae0168c563ee73d7b44a14772d67e5a. Not flashed yet.
+  First image SHA-256 efd8a26e0a55a93319415da50bf03f48aae0168c563ee73d7b44a14772d67e5a. Never flashed, replaced: with a display, TWRP could mount /data.
+  Recovery test images now boot with initcall_blacklist=init_f2fs_fs,ext4_init_fs, so /data and /metadata cannot be mounted.
+  Image SHA-256 a3ac6a9b45c4a7d7c8867141d697842af5871d449f6a41fb273c7e6158857020. Not flashed yet.
