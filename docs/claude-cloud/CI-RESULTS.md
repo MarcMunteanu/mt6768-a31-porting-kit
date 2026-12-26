@@ -52,3 +52,6 @@
 The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
 
 CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (artifact quota only); 51799954768 ELF success. CT-006 CI pending.
+| 28a3372 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973877357) | superseded by the 98f4e0d push | not finished |
+| 98f4e0d | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973939507) | success | 59 s |
+| 98f4e0d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973939458) | success, bundle kept | 8 min 35 s |

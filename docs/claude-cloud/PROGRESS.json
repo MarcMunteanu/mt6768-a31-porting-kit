@@ -30,9 +30,10 @@
   "CT-028",
   "CT-029",
   "CT-030",
-  "CT-031"
+  "CT-031",
+  "CT-032"
  ],
- "waiting_for": "nothing; next is the eMMC write block (CT-032)",
+ "waiting_for": "permission to back up the IMEI and calibration partitions",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -194,11 +195,20 @@
    "touch": "driver ready, not touched on this image",
    "charging": true,
    "brightness": true
+  },
+  {
+   "image": "CT-032",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "TWRP",
+   "charging": true,
+   "write_block": "refuses writes, erases and raw commands until reboot"
   }
  ],
  "continuation": {
-  "stage": "CT-031",
+  "stage": "CT-032",
   "author": "Claude",
-  "journal": "steps/20261226T180000Z-CT-031-android-data-audit.md"
+  "journal": "steps/20261226T190000Z-CT-032-emmc-write-block.md"
  }
 }

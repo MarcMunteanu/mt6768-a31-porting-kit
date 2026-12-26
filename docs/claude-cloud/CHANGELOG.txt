@@ -183,3 +183,6 @@ CT-032  Block for all writes to the internal storage (Claude)
   raw commands (also RPMB) to the eMMC. User space cannot turn it off. SD cards are not affected.
   Root can turn it on while running (sysfs), so it can be tested in TWRP; a reboot clears it.
   Images with an Android ramdisk always get the option; recovery images get it with --block-writes.
+  Built from 98f4e0d (run 51973939458, 8 min 35 s). Image SHA-256 d5e00c36964a482929118e274c18191125455f716045afe9a0333828fe2b0fd5.
+  Tested on SM-A315G in TWRP: writes, three kinds of erase and raw commands were refused, boot and recovery unchanged.
+  "adb reboot recovery" fails while the block is on, because init cannot write misc. Use "adb reboot".

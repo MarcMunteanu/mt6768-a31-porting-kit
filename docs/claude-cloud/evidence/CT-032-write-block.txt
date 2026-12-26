@@ -1,0 +1,24 @@
+CT-032 eMMC write block on SM-A315G, 2026-12-26
+boot = d5e00c36964a482929118e274c18191125455f716045afe9a0333828fe2b0fd5, recovery unchanged
+
+off: write of 4096 bytes accepted, refused=0
+param after 1: Y
+param after 0: Y
+buffered write: fsync: I/O error
+discard errno=5
+secdiscard errno=5
+zeroout errno=5
+rawcmd errno=1
+[   32.828654] A31 storage: write block is on until reboot
+[   32.917202] A31 storage: refused operation 1 at sector 1374976
+[   62.057865] A31 storage: refused operation 3 at sector 1374992
+[   62.060796] A31 storage: refused operation 5 at sector 1374992
+[   62.062966] A31 storage: refused operation 9 at sector 1374992
+[   62.063018] A31 storage: refused operation 1 at sector 1374992
+
+adb reboot recovery:
+[   70.379127] init: Received sys.powerctl='reboot,recovery' from pid: 356 (/system/bin/reboot)
+[   70.381888] A31 storage: refused operation 1 at sector 623616
+[   70.382052] init: Failed to set bootloader message: failed to fsync /dev/block/by-name/misc: I/O error
+
+after a plain adb reboot: option N, boot unchanged, misc empty
