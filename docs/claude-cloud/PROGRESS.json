@@ -27,7 +27,7 @@
     "CT-017",
     "CT-018"
   ],
-  "waiting_for": "owner approval to flash the CT-020 image",
+  "waiting_for": "CT-021 build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -143,8 +143,8 @@
     }
   ],
   "continuation": {
-    "stage": "CT-020",
+    "stage": "CT-021",
     "author": "Claude",
-    "journal": "steps/20261226T023000Z-CT-020-lk-display.md"
+    "journal": "steps/20261226T032000Z-CT-021-panel-power.md"
   }
 }

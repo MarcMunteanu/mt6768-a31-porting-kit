@@ -4,7 +4,8 @@
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Main blocker: there is no display. The recovery program crashes because of it.
 - When adb connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6.
-- Next: flash the CT-020 image (a3ac6a9b45c4, release claude-turbo-20261226-ct020-display-no-data) once the owner approves: a small DRM driver that reuses the display left on by LK. The full MediaTek DRM comes later.
+- CT-020 image on hardware: TWRP runs on 6.6 and frames are sent, but the screen is black. Linux drove the panel power pins low at 0.2 s.
+- Next: build and flash the CT-021 fix (skip-gpio-request in the fixed regulator driver), once the owner approves. If it is still black, read the panel status over DSI.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

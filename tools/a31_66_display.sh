@@ -3,9 +3,12 @@
 #   configure KERNEL | dtb DTB | verify KERNEL
 # This checks compilation and wiring, not a working display.
 set -euo pipefail
-source=$(cd "$(dirname "$0")/../kernel/a31-6.6" && pwd)
+tools=$(cd "$(dirname "$0")" && pwd)
+source=$(cd "$tools/../kernel/a31-6.6" && pwd)
 case "$1" in
   configure)
+    # The panel must keep the power that LK gave it.
+    python3 "$tools/a31_66_fixed_gpio.py" "$2/drivers/regulator/fixed.c"
     tiny="$2/drivers/gpu/drm/tiny"
     cp "$source/display/a31_lk_display.c" "$tiny/"
     printf '\nobj-$(CONFIG_DRM_A31_LK)\t+= a31_lk_display.o\n' >> "$tiny/Makefile"
@@ -21,7 +24,7 @@ K
     make -C "$2" ARCH=arm64 LLVM=1 olddefconfig
     grep -qx CONFIG_DRM_A31_LK=y "$2/.config"
     # Fail in seconds here instead of at the end of the full build.
-    make -C "$2" ARCH=arm64 LLVM=1 -j"$(nproc)" drivers/gpu/drm/tiny/a31_lk_display.o
+    make -C "$2" ARCH=arm64 LLVM=1 -j"$(nproc)" drivers/gpu/drm/tiny/a31_lk_display.o drivers/regulator/fixed.o
     ;;
   dtb)
     dtb=$2 name=a31-lk-display
@@ -41,6 +44,7 @@ K
   verify)
     grep -E '[[:space:]][tT][[:space:]]a31_display_probe$' "$2/System.map"
     grep -aFq 'luxury,a31-lk-display' "$2/arch/arm64/boot/Image"
+    grep -aFq 'skip-gpio-request' "$2/arch/arm64/boot/Image"
     ;;
   *) echo 'expected configure, dtb or verify' >&2; exit 2 ;;
 esac

@@ -115,4 +115,10 @@ CT-020  First display driver for 6.6 (Claude)
   Built a27fa3d in fork run 51874870458 and packaged the image.
   First image SHA-256 efd8a26e0a55a93319415da50bf03f48aae0168c563ee73d7b44a14772d67e5a. Never flashed, replaced: with a display, TWRP could mount /data.
   Recovery test images now boot with initcall_blacklist=init_f2fs_fs,ext4_init_fs, so /data and /metadata cannot be mounted.
-  Image SHA-256 a3ac6a9b45c4a7d7c8867141d697842af5871d449f6a41fb273c7e6158857020. Not flashed yet.
+  Image SHA-256 a3ac6a9b45c4a7d7c8867141d697842af5871d449f6a41fb273c7e6158857020. Tested in CT-021.
+
+CT-021  Keep the panel powered at boot (Claude)
+  Hardware: with the CT-020 image TWRP runs on 6.6 and the driver sends frames, but the screen stays black.
+  The stock device tree describes the panel power pins twice. Samsung marks one copy with skip-gpio-request.
+  Linux 6.6 ignored that mark and drove the pins low at 0.2 s, so the panel lost the setup done by the bootloader.
+  The fixed regulator driver now leaves marked pins as they are, like the stock kernel. Not tested on hardware.
