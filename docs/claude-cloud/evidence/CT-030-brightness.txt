@@ -1,0 +1,61 @@
+CT-030 brightness on SM-A315F, 2026-12-26
+boot = ece24a40d51b5bff06626f3b01f03b59a30b8411b19f5a28a2cdbf3fcf3e37ce, recovery unchanged
+
+[    0.368874] A31 display: registered 1080x2400
+[    5.511532] A31 display: brightness 200 (775)
+[    5.513833] A31 display: brightness 200 (775)
+[   10.506058] A31 display: brightness 200 (775)
+[   10.508129] A31 display: brightness 200 (775)
+[   10.577958] A31 display: brightness 200 (775)
+[   13.280908] A31 display: brightness 200 (775)
+
+sweep 104 writes, errors 0, ms 145
+256 rejected=1
+level 255 current 329000 volt 4289000
+level 0 current 364000 volt 4291000
+level 255 current 335000 volt 4290000
+level 0 current 363000 volt 4293000
+6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty
+200
+
+level, battery current in uA, one sample per second:
+255 338000
+255 336000
+255 290000
+255 337000
+255 333000
+0 360000
+0 352000
+0 354000
+0 354000
+0 360000
+0 339000
+0 351000
+0 357000
+0 356000
+0 361000
+255 335000
+255 332000
+255 337000
+255 336000
+255 314000
+255 330000
+255 335000
+255 338000
+255 284000
+255 332000
+0 352000
+0 366000
+0 349000
+0 358000
+0 357000
+0 361000
+0 353000
+0 359000
+0 355000
+0 361000
+255 333000
+255 336000
+255 335000
+255 337000
+255 283000

@@ -165,4 +165,8 @@ CT-029  Keep charging alive within limits (Claude)
 CT-030  Screen brightness control (Claude)
   The display driver now offers /sys/class/backlight/panel with levels 0 to 255, using Samsung's table and commands.
   High brightness mode stays off. Nothing is sent at boot, so the bootloader level stays until the user changes it.
-  Frames and commands now share a lock. Not tested on hardware.
+  Frames and commands now share a lock.
+  Built d12b7f1 in fork run 51969648614 and packaged the image.
+  Image SHA-256 ece24a40d51b5bff06626f3b01f03b59a30b8411b19f5a28a2cdbf3fcf3e37ce. Tested on 2026-12-26.
+  Hardware result: works on SM-A315F. TWRP sets the level by itself, 104 changes gave no errors, and the phone uses
+  about 29 mA more at the highest level than at the lowest one. Nobody has looked at the screen yet.

@@ -4,8 +4,8 @@
  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
  "last_verified_build": {
   "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-  "commit": "4920e6fe6334f4f40fda1a8618db16fae0aa59fd",
-  "run_id": 51878698191
+  "commit": "d12b7f166b4ad53ca555d876af47d76d3f473c4e",
+  "run_id": 51969648614
  },
  "completed": [
   "CT-001",
@@ -25,9 +25,13 @@
   "CT-015",
   "CT-016",
   "CT-017",
-  "CT-018"
+  "CT-018",
+  "CT-027",
+  "CT-028",
+  "CT-029",
+  "CT-030"
  ],
- "waiting_for": "nothing; next is the touch controller",
+ "waiting_for": "nothing; next is the Android ramdisk data safety audit",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -177,11 +181,23 @@
    "userspace_reached": "TWRP visible and responds to touch",
    "ends_with": "still running when checked at 56 s",
    "touch": true
+  },
+  {
+   "image": "CT-030",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "TWRP",
+   "display": true,
+   "touch": "driver ready, not touched on this image",
+   "charging": true,
+   "brightness": true
   }
  ],
  "continuation": {
-  "stage": "CT-029",
+  "stage": "CT-030",
   "author": "Claude",
-  "journal": "steps/20261226T131500Z-CT-029-charging.md"
+  "journal": "steps/20261226T170000Z-CT-030-brightness.md"
  }
 }

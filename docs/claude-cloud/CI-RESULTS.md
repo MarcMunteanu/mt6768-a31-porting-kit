@@ -46,6 +46,8 @@
 | 3111443 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51948657089) | success, bundle kept | 10 min 57 s |
 | 7f4a33a | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51950934836) | success | 38 s |
 | 7f4a33a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51950934849) | success, bundle kept | 11 min 2 s |
+| d12b7f1 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51969648674) | success | 41 s |
+| d12b7f1 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51969648614) | success, bundle kept | 11 min 3 s |
 
 The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
 
