@@ -145,4 +145,6 @@ CT-027  Touchscreen driver (Claude)
 CT-028  Read-only battery monitor (Claude)
   New driver that reads battery level, voltage, current, temperature and charger state. It never writes to the chip.
   It corrects the converter units, which differ between 4.14 and 6.6 and would give a wrong temperature.
-  The fuel gauge node is now enabled in our device tree. Charging control is not included. Not tested on hardware.
+  The fuel gauge node is now enabled in our device tree. Charging control is not included.
+  Built 3111443 in fork run 51948657089 and packaged the image.
+  Image SHA-256 e06039bbe3fb986996e0fa2cfd4b38411945594df9d99e944284a278f9878c01. Not tested on hardware.

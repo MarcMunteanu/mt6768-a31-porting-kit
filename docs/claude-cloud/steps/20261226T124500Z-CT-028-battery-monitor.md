@@ -1,6 +1,6 @@
 # CT-028 Read-only battery monitor
 
-Status: written from source review, not tested on hardware.
+Status: built and packaged, not tested on hardware.
 
 ## Purpose
 See the battery on 6.6 and find out what the charger does before any charging code is added.
@@ -19,6 +19,11 @@ See the battery on 6.6 and find out what the charger does before any charging co
 - It logs the charger control registers once and the battery and charger status every minute.
 - `a31-s2mu106-mfd.dts`: the fuel gauge node is now enabled.
 - `tools/a31_66_battery.sh`: builds the driver and `MEDIATEK_MT6577_AUXADC`.
+
+## Build and image
+- Commit 3111443, fork run 51948657089, success in 10 min 57 s.
+- Image SHA-256 `e06039bbe3fb986996e0fa2cfd4b38411945594df9d99e944284a278f9878c01`, release claude-turbo-20261226-ct028-battery.
+- Compared with the CT-027 image, only the kernel and the status of the fuel gauge node differ.
 
 ## Next
 Compare level, voltage and temperature with the 4.14 recovery. Charging needs a separate change with current, voltage,

@@ -6,7 +6,8 @@
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
-- Next: charging and battery level (S2MU106).
+- Battery monitor built from 3111443 and packaged (CT-028, release claude-turbo-20261226-ct028-battery).
+- Next: ask the owner, write the CT-028 image and compare the readings with 4.14. Charging control comes after that.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.
