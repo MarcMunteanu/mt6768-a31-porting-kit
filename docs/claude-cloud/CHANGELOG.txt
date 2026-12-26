@@ -285,5 +285,7 @@ CT-045  Wait for the voltage, slow down after an error (Claude)
 
 CT-046  Compressed /data in the Android test (Claude)
   With image 33, /data in the RAM disk took 707 MB of 3.3 GB. It now uses zram1 with lz4 and gives freed blocks back.
-  Same SELinux label as the RAM disk. The option zram.num_devices=2 replaces brd.rd_size. No new kernel; not tested yet.
+  Same SELinux label as the RAM disk. The option zram.num_devices=2 replaces brd.rd_size. No new kernel.
   Android turns on its own swap (zram0) only after the boot. That already works on 6.6.
+  Tested image 34 (1394d6be): 989 MB available instead of 576 MB, 5.1 s of memory stalls instead of 9.0 s. Still slow.
+  Next limit: the audio HAL retries /dev/ccci_aud 190 times per second and com.android.phone restarts again and again.

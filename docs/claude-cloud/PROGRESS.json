@@ -44,9 +44,10 @@
   "CT-042",
   "CT-043",
   "CT-044",
-  "CT-045"
+  "CT-045",
+  "CT-046"
  ],
- "waiting_for": "choice of the next step: memory in the Android test",
+ "waiting_for": "choice of the next step: retry loops caused by the missing modem",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -323,11 +324,21 @@
    "cpufreq": true,
    "userspace_reached": "setup wizard in screenshots",
    "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+  },
+  {
+   "image": "CT-046 Android, compressed /data",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "cpufreq": true,
+   "userspace_reached": "setup wizard in screenshots",
+   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
   }
  ],
  "continuation": {
-  "stage": "CT-045",
+  "stage": "CT-046",
   "author": "Claude",
-  "journal": "steps/20261227T000000Z-CT-045-cpu-frequency.md"
+  "journal": "steps/20261227T020000Z-CT-046-compressed-data.md"
  }
 }
