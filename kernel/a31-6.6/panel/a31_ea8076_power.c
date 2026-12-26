@@ -11,18 +11,7 @@
 #include <linux/module.h>
 #include <linux/regulator/consumer.h>
 
-struct a31_ea8076_power {
-	struct regulator *vdd18;
-	struct regulator *vdd30;
-	struct gpio_desc *reset;
-	bool vdd18_on;
-	bool vdd30_on;
-	bool reset_released;
-};
-
-int a31_ea8076_power_enable(struct a31_ea8076_power *p);
-int a31_ea8076_reset_enable(struct a31_ea8076_power *p);
-int a31_ea8076_power_disable(struct a31_ea8076_power *p);
+#include "a31_ea8076.h"
 
 static bool a31_power_valid(struct a31_ea8076_power *p)
 {

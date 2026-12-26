@@ -126,3 +126,5 @@ CT-021  Keep the panel powered at boot (Claude)
   Image SHA-256 d08da2afd9fa648b0a76a0f364af7ae543ebc1f638b370c2c7bdc745d1041d30. Tested on 2026-12-26.
   Hardware: the display works. The owner sees TWRP on the screen while the phone runs Linux 6.6.144.
   Still missing: touch, brightness control and charging.
+
+CT-022 ChatGPT: 2dd9f5a closes recovery packaging bypass when diagnostics=False; regression test added. Packaging only, no kernel or panel changes. CT-021 remains the hardware test baseline. CI pending; filesystem blacklist is not a guarantee against raw block writes.

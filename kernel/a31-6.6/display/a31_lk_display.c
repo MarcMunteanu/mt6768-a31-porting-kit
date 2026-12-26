@@ -37,6 +37,7 @@
 #include <drm/drm_modeset_helper_vtables.h>
 #include <drm/drm_plane_helper.h>
 #include <drm/drm_probe_helper.h>
+#include <drm/drm_rect.h>
 
 #define PWR_STATUS		0x180
 #define PWR_STATUS_2ND		0x184
@@ -77,7 +78,12 @@
 #define DSI_PHY_LCCON		0x104
 #define LC_HS_TX_EN		BIT(0)
 #define LC_ULPM_EN		BIT(1)
+#define DSI_RX_DATA0		0x074
+#define DSI_RACK		0x084
+#define DSI_RD_RDY		BIT(0)
+#define DSI_CMD_DONE		BIT(1)
 #define DSI_CMDQ0		0x200
+#define DSI_CMDQ1		0x204
 #define DSI_WRITE_MEMORY	0x002c3909	/* DCS 0x2c with pixel data */
 
 #define FRAME_TIMEOUT_US	100000
@@ -90,6 +96,10 @@ enum { MMSYS, MUTEX, OVL0, OVL0_2L, RDMA0, DSI0, SPM, REG_COUNT };
  * TWRP asks for DRM_FORMAT_BGRA8888 but draws bytes in B, G, R, A order, which
  * DRM calls ARGB8888.
  */
+static bool panel_readback;
+module_param(panel_readback, bool, 0400);
+MODULE_PARM_DESC(panel_readback, "Opt-in stock MT6768 DCS power-mode diagnostic");
+
 static bool bgra_is_argb = true;
 module_param(bgra_is_argb, bool, 0644);
 MODULE_PARM_DESC(bgra_is_argb, "Show BGRA8888 buffers as ARGB8888");
@@ -177,6 +187,49 @@ static int a31_wait_idle(struct a31_display *a31)
 				  100, FRAME_TIMEOUT_US);
 }
 
+/*
+ * Stock SM-A315F ddp_dsi.c DSI_dcs_read_lcm_reg_v2:
+ * maximum return size, BTA DCS read, RD_RDY, RX, RACK, BUSY clear.
+ * Probe-only, before DRM registration. Never reset the live LK host.
+ */
+static int a31_read_power_mode(struct a31_display *a31)
+{
+	u32 q0, q1, size, status, rx = 0;
+	int ret;
+
+	if (a31_wait_idle(a31))
+		return -ETIMEDOUT;
+	q0 = rd(a31, DSI0, DSI_CMDQ0);
+	q1 = rd(a31, DSI0, DSI_CMDQ1);
+	size = rd(a31, DSI0, DSI_CMDQ_SIZE);
+	wr(a31, DSI0, DSI_INTSTA, ~(DSI_RD_RDY | DSI_CMD_DONE));
+	wr(a31, DSI0, DSI_CMDQ0, 0x00013700);
+	wr(a31, DSI0, DSI_CMDQ1, 0x000a0604);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, 2);
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_START, 1);
+	ret = readl_poll_timeout(a31->regs[DSI0] + DSI_INTSTA, status,
+				 status & DSI_RD_RDY, 100, FRAME_TIMEOUT_US);
+	if (!ret) {
+		wr(a31, DSI0, DSI_INTSTA, ~DSI_RD_RDY);
+		rx = rd(a31, DSI0, DSI_RX_DATA0);
+	}
+	wr(a31, DSI0, DSI_RACK, rd(a31, DSI0, DSI_RACK) | BIT(0));
+	if (a31_wait_idle(a31))
+		return -ETIMEDOUT;
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_CMDQ0, q0);
+	wr(a31, DSI0, DSI_CMDQ1, q1);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, size);
+	if (ret)
+		return ret;
+	pr_info("DCS 0a raw response %08x\n", rx);
+	if ((rx & 0x3f) != 0x21)
+		return -EPROTO;
+	pr_info("panel power mode %02x\n", (rx >> 8) & 0xff);
+	return 0;
+}
+
 static u32 a31_layer_format(u32 fourcc)
 {
 	switch (fourcc) {
@@ -260,6 +313,13 @@ static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *s
 
 	if (!fb || !drm_atomic_helper_damage_merged(old, new, &damage) || !a31_ready(a31))
 		return;
+	if (damage.x1 < 0 || damage.y1 < 0 ||
+	    damage.x2 > a31->mode.hdisplay || damage.y2 > a31->mode.vdisplay ||
+	    damage.x2 > fb->width || damage.y2 > fb->height ||
+	    !drm_rect_visible(&damage)) {
+		pr_err_ratelimited("invalid scanout damage rectangle\n");
+		return;
+	}
 	if (drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE))
 		return;
 	iosys_map_incr(&dst, drm_fb_clip_offset(a31->pitch, fb->format, &damage));
@@ -278,9 +338,24 @@ static void a31_plane_disable(struct drm_plane *plane, struct drm_atomic_state *
 	a31_send_frame(a31, DRM_FORMAT_XRGB8888);
 }
 
+/* The LK scanout has no scaler or destination offset support. */
+static int a31_plane_check(struct drm_plane *plane, struct drm_atomic_state *state)
+{
+	struct drm_plane_state *new = drm_atomic_get_new_plane_state(state, plane);
+	struct drm_crtc_state *crtc;
+
+	if (!new->crtc)
+		return 0;
+	crtc = drm_atomic_get_new_crtc_state(state, new->crtc);
+	if (!crtc)
+		return -EINVAL;
+	return drm_atomic_helper_check_plane_state(new, crtc,
+			DRM_PLANE_NO_SCALING, DRM_PLANE_NO_SCALING, false, true);
+}
+
 static const struct drm_plane_helper_funcs a31_plane_helper_funcs = {
 	DRM_GEM_SHADOW_PLANE_HELPER_FUNCS,
-	.atomic_check = drm_plane_helper_atomic_check,
+	.atomic_check = a31_plane_check,
 	.atomic_update = a31_plane_update,
 	.atomic_disable = a31_plane_disable,
 };
@@ -458,8 +533,8 @@ static int a31_check_hardware(struct device *dev, struct a31_display *a31)
 				     a31->mode.hdisplay, a31->mode.vdisplay, &fb);
 
 	screen = devm_memremap(dev, a31->base, a31->pitch * a31->mode.vdisplay, MEMREMAP_WC);
-	if (IS_ERR(screen))
-		return PTR_ERR(screen);
+	if (IS_ERR_OR_NULL(screen))
+		return screen ? PTR_ERR(screen) : -ENOMEM;
 	iosys_map_set_vaddr(&a31->screen, screen);
 	/* The stock driver keeps the DSI clock lane in high speed mode in command mode. */
 	wr(a31, DSI0, DSI_PHY_LCCON, rd(a31, DSI0, DSI_PHY_LCCON) | LC_HS_TX_EN);
@@ -477,9 +552,9 @@ static int a31_modeset_init(struct a31_display *a31)
 	if (ret)
 		return ret;
 	drm->mode_config.min_width = a31->mode.hdisplay;
-	drm->mode_config.max_width = DRM_SHADOW_PLANE_MAX_WIDTH;
+	drm->mode_config.max_width = a31->mode.hdisplay;
 	drm->mode_config.min_height = a31->mode.vdisplay;
-	drm->mode_config.max_height = DRM_SHADOW_PLANE_MAX_HEIGHT;
+	drm->mode_config.max_height = a31->mode.vdisplay;
 	drm->mode_config.preferred_depth = 24;
 	drm->mode_config.funcs = &a31_mode_config_funcs;
 
@@ -554,6 +629,11 @@ static int a31_display_probe(struct platform_device *pdev)
 	ret = a31_check_hardware(dev, a31);
 	if (ret)
 		return ret;
+	if (panel_readback) {
+		ret = a31_read_power_mode(a31);
+		if (ret)
+			return dev_err_probe(dev, ret, "panel readback failed\n");
+	}
 	ret = a31_modeset_init(a31);
 	if (ret)
 		return ret;

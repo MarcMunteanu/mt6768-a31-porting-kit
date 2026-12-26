@@ -24,6 +24,16 @@ class DisplayTests(unittest.TestCase):
         order = [probe.index(x) for x in ("PWR_DISP", "clk_bulk_prepare_enable", "a31_check_hardware", "drm_dev_register")]
         self.assertEqual(order, sorted(order))
 
+    def test_framebuffer_mapping_rejects_null(self):
+        self.assertIn("IS_ERR_OR_NULL(screen)", DRIVER)
+        self.assertIn("screen ? PTR_ERR(screen) : -ENOMEM", DRIVER)
+
+    def test_panel_components_share_interface(self):
+        for part in ("transport", "backlight", "power"):
+            source = (ROOT / ("panel/a31_ea8076_" + part + ".c")).read_text()
+            self.assertIn('#include "a31_ea8076.h"', source)
+            self.assertNotRegex(source, r"struct a31_ea8076_(ops|backlight|power)\s*\{")
+
     def test_power_registers_are_never_written(self):
         self.assertNotRegex(DRIVER, r"wr\(a31, SPM")
 

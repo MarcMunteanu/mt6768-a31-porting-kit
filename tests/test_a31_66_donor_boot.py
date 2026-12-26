@@ -97,6 +97,10 @@ class DonorBootTests(unittest.TestCase):
         command = tool.build(donor(RECOVERY), image(), DTB, "recovery")[1]["cmdline"]
         self.assertIn(" initcall_blacklist=init_f2fs_fs,ext4_init_fs", command)
 
+    def test_recovery_without_diagnostics_is_rejected(self, _):
+        with self.assertRaisesRegex(ValueError, "block user data filesystems"):
+            tool.build(donor(RECOVERY), image(), DTB, "recovery", diagnostics=False)
+
     def test_unknown_filesystem_symbols_are_rejected(self, _):
         good = b"ff t init_f2fs_fs\nff t ext4_init_fs\nff t initcall_blacklist\n"
         tool.check_filesystem_initcalls(good)
