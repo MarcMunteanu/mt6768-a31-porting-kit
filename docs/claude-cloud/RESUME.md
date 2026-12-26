@@ -3,7 +3,7 @@
 - Best hardware result: the CT-015 image runs eMMC, second-stage recovery init, USB and an adb shell (CT-016).
 - Blockers: 6.6 freezes at about 30 s, probably because Linux turns off vdram2 (CT-018); there is no display; the
   recovery program crashes with signal 11.
-- Next: build CT-018 in the fork, package it without test options, and flash it once the owner approves. When adb
+- Next: flash the CT-018 image (4f8b01c0cf20, release claude-turbo-20261226-ct018-clock-dram) once the owner approves. When adb
   connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6. It must stay up past 60 s.
 - Then port the display (MediaTek DRM and the ea8076g command-mode panel).
 - Do not enable DVFSRC without a voltage review.

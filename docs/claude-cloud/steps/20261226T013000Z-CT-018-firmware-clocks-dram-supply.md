@@ -21,5 +21,10 @@
 - tools/a31_66_always_on.sh applies the overlay and checks that the voltage limits did not change.
 - clk_ignore_unused is no longer needed.
 
+## Build
+- 4b89559, fork run 51871182170, success in 7 min 45 s. No test options on the command line.
+- Image SHA-256 4f8b01c0cf201f7ed54f1db6969a5c946ebf5e940f69e8ee24307b26e9bd4e73.
+- Against the CT-016 image only the kernel and the two regulator-always-on properties differ.
+
 ## Not verified
 - The CT-018 build on hardware. It must stay up well past 60 s.

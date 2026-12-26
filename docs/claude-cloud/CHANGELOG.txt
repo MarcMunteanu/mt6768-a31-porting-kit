@@ -102,3 +102,5 @@ CT-018  Keep the firmware clocks and the DRAM supply on (Claude)
   Linux was turning off sspm_sel, the clock of the SSPM coprocessor. sspm_sel and spm_sel now stay on.
   Linux also turns off unused regulators at 30 s. vdram2 (DRAM) and va09 now stay on, as in 4.14.
   Not tested on hardware.
+  Built 4b89559 in fork run 51871182170 and packaged the image.
+  Image SHA-256 4f8b01c0cf201f7ed54f1db6969a5c946ebf5e940f69e8ee24307b26e9bd4e73. Not flashed yet.
