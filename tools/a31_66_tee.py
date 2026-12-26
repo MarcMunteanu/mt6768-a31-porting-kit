@@ -69,6 +69,8 @@ HWIRQ = """	if (irq_d) {
 
 # (file, old text, new text, number of matches)
 EDITS = [
+    # The queue has 64 elements. The bounds check of 6.6 stops the kernel at the second one otherwise.
+    ("mcinq.h", "struct notification notification[MIN_NQ_ELEM];", "struct notification notification[];", 1),
     ("main.h", "#include <mt-plat/met_drv.h>\n", "", 1),
     ("main.c", "class_create(THIS_MODULE, \"trustonic_tee\")", "class_create(\"trustonic_tee\")", 1),
     ("logging.c", "#include <tee_sanity.h>\n", "#include <linux/ratelimit.h>\n", 1),

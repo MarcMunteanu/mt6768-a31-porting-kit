@@ -14,7 +14,7 @@ def source(name):
 class TeeTests(unittest.TestCase):
     def test_simple_edits_need_an_exact_match(self):
         files = {file for file, *_ in tool.EDITS} - {file for file, *_ in tool.BLOCKS}
-        self.assertEqual(files, {"main.h", "main.c", "user.c", "client.c", "session.c", "mcp.c"})
+        self.assertEqual(files, {"mcinq.h", "main.h", "main.c", "user.c", "client.c", "session.c", "mcp.c"})
         for name in files:
             result = tool.port(name, source(name))
             for file, old, new, _ in tool.EDITS:

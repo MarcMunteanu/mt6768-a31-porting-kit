@@ -27,7 +27,7 @@ RC = b"""on early-fs
     exec u:r:magisk:s0 root root -- /system/bin/chcon u:object_r:userdata_block_device:s0 /dev/block/ram0
     start a31_66_log
 
-service a31_66_log /system/bin/logcat -v brief -b main,system,crash -f /dev/kmsg *:E
+service a31_66_log /system/bin/sh -c "exec /system/bin/logcat -v brief -b main,system,crash -f /dev/kmsg '*:E'"
     user root
     seclabel u:r:magisk:s0
     disabled
