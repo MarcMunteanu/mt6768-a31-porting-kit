@@ -257,3 +257,9 @@ CT-040  Android 16 completes its boot on 6.6 (Claude)
   a31_battery.c: the battery is now below the stock device, where Android may read it; new present, health and usb/online.
   configs/a31_6.6_boot.fragment: zram and zsmalloc built in. Android turns on 2 GB of zram by itself.
   Built df8217d in fork run 52006618406, 14 min 15 s. New image ready and not flashed, SHA-256 d0abfd6cc57aaf31bfbcbcfa9bf23dc502e0d08bce4558e60ece127353bb06e8.
+
+CT-041  Android 16 desktop and Settings on 6.6 (Claude)
+  Tested image d0abfd6c (kernel df8217d) on SM-A315G: setup wizard, desktop and Settings seen in screenshots.
+  Battery 99 % and USB power are right in Android, zram is on, SELinux is Enforcing. 17 partitions equal after the test.
+  Correction of CT-040: the phone had gone to sleep and could not wake up; it did not turn itself off.
+  Open: very slow, no buttons, no wake up, no modem, Wi-Fi or sound. No new kernel in this step.

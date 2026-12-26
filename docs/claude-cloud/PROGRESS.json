@@ -39,9 +39,10 @@
   "CT-037",
   "CT-038",
   "CT-039",
-  "CT-040"
+  "CT-040",
+  "CT-041"
  ],
- "waiting_for": "the phone in TWRP and permission to write the CT-040 image",
+ "waiting_for": "choice of the next driver",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -287,12 +288,21 @@
    "storage": true,
    "gpu": true,
    "userspace_reached": "sys.boot_completed=1, setup wizard resumed",
-   "ends_with": "left USB at about 395 s, probably an ordered power off at battery 0 %"
+   "ends_with": "suspend to RAM at 400.7 s without waking up (corrected in CT-041)"
+  },
+  {
+   "image": "CT-040 Android, battery and zram",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "userspace_reached": "desktop and Settings of Android 16 in screenshots",
+   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
   }
  ],
  "continuation": {
-  "stage": "CT-040",
+  "stage": "CT-041",
   "author": "Claude",
-  "journal": "steps/20261226T210500Z-CT-040-boot-completed.md"
+  "journal": "steps/20261226T211600Z-CT-041-android-desktop.md"
  }
 }
