@@ -458,8 +458,8 @@ static int a31_check_hardware(struct device *dev, struct a31_display *a31)
 				     a31->mode.hdisplay, a31->mode.vdisplay, &fb);
 
 	screen = devm_memremap(dev, a31->base, a31->pitch * a31->mode.vdisplay, MEMREMAP_WC);
-	if (IS_ERR(screen))
-		return PTR_ERR(screen);
+	if (IS_ERR_OR_NULL(screen))
+		return screen ? PTR_ERR(screen) : -ENOMEM;
 	iosys_map_set_vaddr(&a31->screen, screen);
 	/* The stock driver keeps the DSI clock lane in high speed mode in command mode. */
 	wr(a31, DSI0, DSI_PHY_LCCON, rd(a31, DSI0, DSI_PHY_LCCON) | LC_HS_TX_EN);
