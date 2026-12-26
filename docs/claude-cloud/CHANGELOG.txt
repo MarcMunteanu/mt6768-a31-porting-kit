@@ -107,3 +107,8 @@ CT-018  Keep the firmware clocks and the DRAM supply on (Claude)
 CT-019  Linux 6.6 stays up on the phone (Claude)
   Hardware: the CT-018 image passed 21 s and 30 s and still answered over adb at 176 s. No kernel crash or stall.
   The recovery program crashes because there is no display device. The display is now the main blocker.
+
+CT-020  First display driver for 6.6 (Claude)
+  New small DRM driver that reuses the display that the bootloader leaves on. It sends one frame per screen update.
+  It checks power, clocks and mode first, and only logs if something does not match.
+  Linux no longer turns off the panel supplies at 30 s. Not tested on hardware.

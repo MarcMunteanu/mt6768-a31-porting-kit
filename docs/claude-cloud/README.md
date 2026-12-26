@@ -15,6 +15,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-017 SSPM reset](steps/20261226T003000Z-CT-017-sspm-reset.md): the power coprocessor resets the phone after about 21 s; a clock turned off by Linux causes it (CT-018).
 - [CT-018 firmware clocks and DRAM supply](steps/20261226T013000Z-CT-018-firmware-clocks-dram-supply.md): SSPM and SPM clocks, vdram2 and va09 stay on; works on hardware.
 - [CT-019 stable 6.6](steps/20261226T015500Z-CT-019-stable-6.6.md): still up at 176 s; the display is the main blocker.
+- [CT-020 first display driver](steps/20261226T023000Z-CT-020-lk-display.md): DRM driver on top of the bootloader display; not tested.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

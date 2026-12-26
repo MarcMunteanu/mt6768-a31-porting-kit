@@ -27,7 +27,7 @@
     "CT-017",
     "CT-018"
   ],
-  "waiting_for": "display port, no owner action",
+  "waiting_for": "CT-020 integration build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -143,8 +143,8 @@
     }
   ],
   "continuation": {
-    "stage": "CT-019",
+    "stage": "CT-020",
     "author": "Claude",
-    "journal": "steps/20261226T015500Z-CT-019-stable-6.6.md"
+    "journal": "steps/20261226T023000Z-CT-020-lk-display.md"
   }
 }

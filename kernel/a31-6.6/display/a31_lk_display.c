@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * A31 bring-up display: reuse the pipeline that the bootloader (LK) left on.
+ *
+ * The EA8076 is a command mode panel: it keeps its last image and needs one DSI
+ * transfer per frame. LK has already set up the panel, DSI, mutex and overlay,
+ * so this driver only copies pixels into LK's framebuffer and starts a frame,
+ * with the register sequence of ddp_dsi_trigger() in Samsung's 4.14 tree.
+ *
+ * It never powers, resets or configures the panel. If the hardware is not in
+ * the expected state it only logs that state. No brightness, TE sync or sleep.
+ */
+#define pr_fmt(fmt) "A31 display: " fmt
+
+#include <linux/clk.h>
+#include <linux/iopoll.h>
+#include <linux/module.h>
+#include <linux/of.h>
+#include <linux/of_address.h>
+#include <linux/platform_device.h>
+#include <linux/regulator/consumer.h>
+
+#include <drm/drm_atomic.h>
+#include <drm/drm_atomic_helper.h>
+#include <drm/drm_atomic_state_helper.h>
+#include <drm/drm_connector.h>
+#include <drm/drm_crtc_helper.h>
+#include <drm/drm_damage_helper.h>
+#include <drm/drm_drv.h>
+#include <drm/drm_format_helper.h>
+#include <drm/drm_fourcc.h>
+#include <drm/drm_framebuffer.h>
+#include <drm/drm_gem_atomic_helper.h>
+#include <drm/drm_gem_framebuffer_helper.h>
+#include <drm/drm_gem_shmem_helper.h>
+#include <drm/drm_managed.h>
+#include <drm/drm_modeset_helper_vtables.h>
+#include <drm/drm_plane_helper.h>
+#include <drm/drm_probe_helper.h>
+
+#define PWR_STATUS		0x180
+#define PWR_STATUS_2ND		0x184
+#define PWR_DISP		BIT(5)
+
+#define MMSYS_MISC		0x0f0
+#define MMSYS_CG_CON0		0x100
+#define MMSYS_CG_CON1		0x110
+
+#define MUTEX_COUNT		8
+#define MUTEX_EN(n)		(0x20 + 0x20 * (n))
+#define MUTEX_SOF(n)		(0x2c + 0x20 * (n))
+#define MUTEX_MOD(n)		(0x30 + 0x20 * (n))
+
+#define OVL_STA			0x000
+#define OVL_INTSTA		0x008
+#define OVL_EN			0x00c
+#define OVL_ROI_SIZE		0x020
+#define OVL_SRC_CON		0x02c
+#define OVL_CON(n)		(0x030 + 0x20 * (n))
+#define OVL_SRC_SIZE(n)		(0x038 + 0x20 * (n))
+#define OVL_OFFSET(n)		(0x03c + 0x20 * (n))
+#define OVL_PITCH(n)		(0x044 + 0x20 * (n))
+#define OVL_RDMA_CTRL(n)	(0x0c0 + 0x20 * (n))
+#define OVL_ADDR(n)		(0xf40 + 0x20 * (n))
+#define OVL_LAYERS		GENMASK(3, 0)
+#define OVL_CON_RGBA8888	(2 << 12)
+#define OVL_CON_ARGB8888	(3 << 12)
+#define OVL_CON_BYTE_SWAP	BIT(24)
+#define OVL_CONST_BLEND		BIT(28)
+
+#define DSI_START		0x000
+#define DSI_INTSTA		0x00c
+#define DSI_BUSY		BIT(31)
+#define DSI_MODE_CTRL		0x014
+#define DSI_MODE_MASK		GENMASK(1, 0)
+#define DSI_CMDQ_SIZE		0x060
+#define DSI_PHY_LCCON		0x104
+#define LC_HS_TX_EN		BIT(0)
+#define LC_ULPM_EN		BIT(1)
+#define DSI_CMDQ0		0x200
+#define DSI_WRITE_MEMORY	0x002c3909	/* DCS 0x2c with pixel data */
+
+#define FRAME_TIMEOUT_US	100000
+#define LOGGED_FRAMES		3
+
+/* Order of the reg entries in a31-lk-display.dts. */
+enum { MMSYS, MUTEX, OVL0, OVL0_2L, RDMA0, DSI0, SPM, REG_COUNT };
+
+/*
+ * TWRP asks for DRM_FORMAT_BGRA8888 but draws bytes in B, G, R, A order, which
+ * DRM calls ARGB8888.
+ */
+static bool bgra_is_argb = true;
+module_param(bgra_is_argb, bool, 0644);
+MODULE_PARM_DESC(bgra_is_argb, "Show BGRA8888 buffers as ARGB8888");
+
+struct a31_display {
+	struct drm_device drm;
+	struct drm_plane plane;
+	struct drm_crtc crtc;
+	struct drm_encoder encoder;
+	struct drm_connector connector;
+	struct drm_display_mode mode;
+	void __iomem *regs[REG_COUNT];
+	struct iosys_map screen;
+	phys_addr_t base;
+	unsigned int pitch;
+	unsigned int ovl;
+	unsigned int layer;
+	unsigned int mutex;
+	unsigned int frames;
+	bool stuck;
+};
+
+static struct a31_display *to_a31(struct drm_device *drm)
+{
+	return container_of(drm, struct a31_display, drm);
+}
+
+static u32 rd(struct a31_display *a31, unsigned int block, unsigned int offset)
+{
+	return readl(a31->regs[block] + offset);
+}
+
+static void wr(struct a31_display *a31, unsigned int block, unsigned int offset, u32 value)
+{
+	writel(value, a31->regs[block] + offset);
+}
+
+static void a31_log_range(struct a31_display *a31, const char *name, unsigned int block,
+			  unsigned int start, unsigned int count)
+{
+	unsigned int i;
+
+	for (i = 0; i < count; i += 4, start += 16)
+		pr_info("%s+%03x: %08x %08x %08x %08x\n", name, start,
+			rd(a31, block, start), rd(a31, block, start + 4),
+			rd(a31, block, start + 8), rd(a31, block, start + 12));
+}
+
+static void a31_log_state(struct a31_display *a31, const char *when)
+{
+	unsigned int i, n;
+
+	pr_info("state %s\n", when);
+	pr_info("mmsys misc %08x cg %08x %08x\n", rd(a31, MMSYS, MMSYS_MISC),
+		rd(a31, MMSYS, MMSYS_CG_CON0), rd(a31, MMSYS, MMSYS_CG_CON1));
+	for (n = 0; n < MUTEX_COUNT; n++)
+		if (rd(a31, MUTEX, MUTEX_MOD(n)))
+			pr_info("mutex%u en %x sof %x mod %08x\n", n, rd(a31, MUTEX, MUTEX_EN(n)),
+				rd(a31, MUTEX, MUTEX_SOF(n)), rd(a31, MUTEX, MUTEX_MOD(n)));
+	for (i = OVL0; i <= OVL0_2L; i++) {
+		u32 src = rd(a31, i, OVL_SRC_CON);
+
+		pr_info("ovl%u sta %x int %x en %x roi %08x src %x\n", i - OVL0,
+			rd(a31, i, OVL_STA), rd(a31, i, OVL_INTSTA), rd(a31, i, OVL_EN),
+			rd(a31, i, OVL_ROI_SIZE), src);
+		for (n = 0; n < 4; n++)
+			if (src & BIT(n))
+				pr_info("ovl%u.%u con %08x size %08x off %08x pitch %08x addr %08x\n",
+					i - OVL0, n, rd(a31, i, OVL_CON(n)),
+					rd(a31, i, OVL_SRC_SIZE(n)), rd(a31, i, OVL_OFFSET(n)),
+					rd(a31, i, OVL_PITCH(n)), rd(a31, i, OVL_ADDR(n)));
+	}
+	a31_log_range(a31, "rdma", RDMA0, 0x00, 12);
+	a31_log_range(a31, "dsi", DSI0, 0x00, 16);
+	a31_log_range(a31, "dsi", DSI0, 0x60, 4);
+	a31_log_range(a31, "dsi", DSI0, 0x100, 4);
+	a31_log_range(a31, "dsi", DSI0, 0x148, 8);
+}
+
+static int a31_wait_idle(struct a31_display *a31)
+{
+	u32 value;
+
+	return readl_poll_timeout(a31->regs[DSI0] + DSI_INTSTA, value, !(value & DSI_BUSY),
+				  100, FRAME_TIMEOUT_US);
+}
+
+static u32 a31_layer_format(u32 fourcc)
+{
+	switch (fourcc) {
+	case DRM_FORMAT_RGBX8888:
+	case DRM_FORMAT_RGBA8888:
+		return OVL_CON_ARGB8888;
+	case DRM_FORMAT_BGRX8888:
+	case DRM_FORMAT_BGRA8888:
+		return bgra_is_argb ? OVL_CON_RGBA8888 : OVL_CON_ARGB8888 | OVL_CON_BYTE_SWAP;
+	case DRM_FORMAT_XBGR8888:
+	case DRM_FORMAT_ABGR8888:
+		return OVL_CON_RGBA8888 | OVL_CON_BYTE_SWAP;
+	default:
+		return OVL_CON_RGBA8888;
+	}
+}
+
+/* Show only our layer: opaque, full screen, from the start of LK's framebuffer. */
+static void a31_set_layer(struct a31_display *a31, u32 fourcc)
+{
+	unsigned int block, n;
+
+	for (block = OVL0; block <= OVL0_2L; block++) {
+		u32 src = rd(a31, block, OVL_SRC_CON);
+		u32 keep = block == a31->ovl ? BIT(a31->layer) : 0;
+
+		for (n = 0; n < 4; n++)
+			if (src & BIT(n) & ~keep)
+				wr(a31, block, OVL_RDMA_CTRL(n), 0);
+		wr(a31, block, OVL_SRC_CON, (src & ~OVL_LAYERS) | keep);
+	}
+	n = a31->layer;
+	wr(a31, a31->ovl, OVL_CON(n), a31_layer_format(fourcc));
+	wr(a31, a31->ovl, OVL_SRC_SIZE(n), a31->mode.vdisplay << 16 | a31->mode.hdisplay);
+	wr(a31, a31->ovl, OVL_OFFSET(n), 0);
+	wr(a31, a31->ovl, OVL_PITCH(n), OVL_CONST_BLEND | a31->pitch);
+	wr(a31, a31->ovl, OVL_ADDR(n), a31->base);
+	wr(a31, a31->ovl, OVL_RDMA_CTRL(n), 1);
+}
+
+static void a31_send_frame(struct a31_display *a31, u32 fourcc)
+{
+	bool log = a31->frames < LOGGED_FRAMES;
+
+	a31_set_layer(a31, fourcc);
+	wr(a31, MMSYS, MMSYS_MISC, 0x14);
+	wr(a31, DSI0, DSI_CMDQ0, DSI_WRITE_MEMORY);
+	wr(a31, DSI0, DSI_CMDQ_SIZE, 1);
+	wr(a31, MUTEX, MUTEX_EN(a31->mutex), 1);
+	wr(a31, DSI0, DSI_START, 0);
+	wr(a31, DSI0, DSI_START, 1);
+	a31->frames++;
+	if (!log)
+		return;
+	if (a31_wait_idle(a31))
+		a31->stuck = true;
+	pr_info("frame %u %p4cc %s\n", a31->frames, &fourcc, a31->stuck ? "timed out" : "sent");
+	a31_log_state(a31, "after frame");
+}
+
+/* The previous frame must end before the framebuffer or the layer changes. */
+static bool a31_ready(struct a31_display *a31)
+{
+	if (!a31->stuck && a31_wait_idle(a31)) {
+		a31->stuck = true;
+		pr_err("frame %u timed out, no more updates\n", a31->frames);
+		a31_log_state(a31, "at timeout");
+	}
+	return !a31->stuck;
+}
+
+static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *state)
+{
+	struct drm_plane_state *new = drm_atomic_get_new_plane_state(state, plane);
+	struct drm_plane_state *old = drm_atomic_get_old_plane_state(state, plane);
+	struct drm_shadow_plane_state *shadow = to_drm_shadow_plane_state(new);
+	struct a31_display *a31 = to_a31(plane->dev);
+	struct drm_framebuffer *fb = new->fb;
+	struct iosys_map dst = a31->screen;
+	struct drm_rect damage;
+
+	if (!fb || !drm_atomic_helper_damage_merged(old, new, &damage) || !a31_ready(a31))
+		return;
+	if (drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE))
+		return;
+	iosys_map_incr(&dst, drm_fb_clip_offset(a31->pitch, fb->format, &damage));
+	drm_fb_memcpy(&dst, &a31->pitch, shadow->data, fb, &damage);
+	drm_gem_fb_end_cpu_access(fb, DMA_FROM_DEVICE);
+	a31_send_frame(a31, fb->format->format);
+}
+
+static void a31_plane_disable(struct drm_plane *plane, struct drm_atomic_state *state)
+{
+	struct a31_display *a31 = to_a31(plane->dev);
+
+	if (!a31_ready(a31))
+		return;
+	iosys_map_memset(&a31->screen, 0, 0, a31->pitch * a31->mode.vdisplay);
+	a31_send_frame(a31, DRM_FORMAT_XRGB8888);
+}
+
+static const struct drm_plane_helper_funcs a31_plane_helper_funcs = {
+	DRM_GEM_SHADOW_PLANE_HELPER_FUNCS,
+	.atomic_check = drm_plane_helper_atomic_check,
+	.atomic_update = a31_plane_update,
+	.atomic_disable = a31_plane_disable,
+};
+
+static const struct drm_plane_funcs a31_plane_funcs = {
+	.update_plane = drm_atomic_helper_update_plane,
+	.disable_plane = drm_atomic_helper_disable_plane,
+	.destroy = drm_plane_cleanup,
+	DRM_GEM_SHADOW_PLANE_FUNCS,
+};
+
+static enum drm_mode_status a31_crtc_mode_valid(struct drm_crtc *crtc,
+						const struct drm_display_mode *mode)
+{
+	return drm_crtc_helper_mode_valid_fixed(crtc, mode, &to_a31(crtc->dev)->mode);
+}
+
+static const struct drm_crtc_helper_funcs a31_crtc_helper_funcs = {
+	.mode_valid = a31_crtc_mode_valid,
+	.atomic_check = drm_crtc_helper_atomic_check,
+};
+
+static const struct drm_crtc_funcs a31_crtc_funcs = {
+	.reset = drm_atomic_helper_crtc_reset,
+	.destroy = drm_crtc_cleanup,
+	.set_config = drm_atomic_helper_set_config,
+	.page_flip = drm_atomic_helper_page_flip,
+	.atomic_duplicate_state = drm_atomic_helper_crtc_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_crtc_destroy_state,
+};
+
+static const struct drm_encoder_funcs a31_encoder_funcs = {
+	.destroy = drm_encoder_cleanup,
+};
+
+static int a31_connector_get_modes(struct drm_connector *connector)
+{
+	return drm_connector_helper_get_modes_fixed(connector, &to_a31(connector->dev)->mode);
+}
+
+static const struct drm_connector_helper_funcs a31_connector_helper_funcs = {
+	.get_modes = a31_connector_get_modes,
+};
+
+static const struct drm_connector_funcs a31_connector_funcs = {
+	.reset = drm_atomic_helper_connector_reset,
+	.fill_modes = drm_helper_probe_single_connector_modes,
+	.destroy = drm_connector_cleanup,
+	.atomic_duplicate_state = drm_atomic_helper_connector_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_connector_destroy_state,
+};
+
+static const struct drm_mode_config_funcs a31_mode_config_funcs = {
+	.fb_create = drm_gem_fb_create_with_dirty,
+	.atomic_check = drm_atomic_helper_check,
+	.atomic_commit = drm_atomic_helper_commit,
+};
+
+static const u32 a31_formats[] = {
+	DRM_FORMAT_XRGB8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_ABGR8888,
+	DRM_FORMAT_BGRX8888, DRM_FORMAT_BGRA8888, DRM_FORMAT_RGBX8888, DRM_FORMAT_RGBA8888,
+};
+
+/* The stock overlay that LK merges defines these supplies, so look them up by name. */
+static const char * const a31_supply_names[] = {
+	"gpio_lcd_1p8_en", "gpio_lcd_3p0_en", "gpio_lcd_rst",
+};
+
+static int a31_get_supplies(struct device *dev, struct regulator **supplies)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(a31_supply_names); i++) {
+		int ret;
+
+		supplies[i] = devm_regulator_get_optional(dev, a31_supply_names[i]);
+		if (!IS_ERR(supplies[i]))
+			continue;
+		ret = PTR_ERR(supplies[i]);
+		/* The fixed regulators may register later than this driver. */
+		if (ret == -ENODEV)
+			ret = -EPROBE_DEFER;
+		return dev_err_probe(dev, ret, "no supply %s\n", a31_supply_names[i]);
+	}
+	return 0;
+}
+
+/* LK turned these on. Holding them stops the 30 s cleanup of unused regulators. */
+static int a31_hold_supplies(struct device *dev, struct regulator **supplies)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(a31_supply_names); i++) {
+		int ret = regulator_enable(supplies[i]);
+
+		if (ret)
+			return dev_err_probe(dev, ret, "cannot hold %s\n", a31_supply_names[i]);
+	}
+	return 0;
+}
+
+static int a31_map(struct platform_device *pdev, struct a31_display *a31)
+{
+	struct device *dev = &pdev->dev;
+	unsigned int i;
+
+	for (i = 0; i < REG_COUNT; i++) {
+		struct resource *res = platform_get_resource(pdev, IORESOURCE_MEM, i);
+
+		/* Clock drivers map some of these blocks too, so do not request them. */
+		if (!res)
+			return -EINVAL;
+		a31->regs[i] = devm_ioremap(dev, res->start, resource_size(res));
+		if (!a31->regs[i])
+			return -ENOMEM;
+	}
+	return 0;
+}
+
+/* Find the LK layer and check every assumption before anything is written. */
+static int a31_check_hardware(struct device *dev, struct a31_display *a31)
+{
+	struct device_node *node;
+	struct resource fb;
+	unsigned int block, n;
+	void *screen;
+	u32 value;
+	int ret;
+
+	node = of_find_compatible_node(NULL, NULL, "mediatek,framebuffer");
+	if (!node)
+		return dev_err_probe(dev, -ENODEV, "LK reserved no framebuffer\n");
+	ret = of_address_to_resource(node, 0, &fb);
+	of_node_put(node);
+	if (ret)
+		return ret;
+
+	a31_log_state(a31, "from LK");
+	value = rd(a31, DSI0, DSI_PHY_LCCON);
+	if (rd(a31, DSI0, DSI_MODE_CTRL) & DSI_MODE_MASK || value & LC_ULPM_EN)
+		return dev_err_probe(dev, -ENODEV, "DSI is asleep or in video mode\n");
+	if (a31_wait_idle(a31))
+		return dev_err_probe(dev, -ENODEV, "DSI is busy\n");
+	for (n = 0; n < MUTEX_COUNT; n++)
+		if (rd(a31, MUTEX, MUTEX_MOD(n)))
+			break;
+	if (n == MUTEX_COUNT || rd(a31, MUTEX, MUTEX_SOF(n)))
+		return dev_err_probe(dev, -ENODEV, "no command mode mutex\n");
+	a31->mutex = n;
+
+	for (block = OVL0; block <= OVL0_2L; block++) {
+		u32 enabled = rd(a31, block, OVL_SRC_CON);
+
+		for (n = 0; n < 4; n++) {
+			u32 addr = rd(a31, block, OVL_ADDR(n));
+
+			if (enabled & BIT(n) && addr >= fb.start && addr <= fb.end) {
+				a31->ovl = block;
+				a31->layer = n;
+				value = rd(a31, block, OVL_ROI_SIZE);
+			}
+		}
+	}
+	if (!a31->ovl)
+		return dev_err_probe(dev, -ENODEV, "no layer shows the LK framebuffer\n");
+
+	a31->mode = (struct drm_display_mode){
+		DRM_MODE_INIT(60, value & 0xffff, value >> 16, 67, 148)
+	};
+	a31->base = fb.start;
+	a31->pitch = ALIGN(a31->mode.hdisplay, 32) * 4;
+	if (a31->mode.hdisplay != 1080 || a31->mode.vdisplay != 2400 ||
+	    resource_size(&fb) < a31->pitch * a31->mode.vdisplay)
+		return dev_err_probe(dev, -ENODEV, "unexpected size %ux%u in %pR\n",
+				     a31->mode.hdisplay, a31->mode.vdisplay, &fb);
+
+	screen = devm_memremap(dev, a31->base, a31->pitch * a31->mode.vdisplay, MEMREMAP_WC);
+	if (IS_ERR(screen))
+		return PTR_ERR(screen);
+	iosys_map_set_vaddr(&a31->screen, screen);
+	/* The stock driver keeps the DSI clock lane in high speed mode in command mode. */
+	wr(a31, DSI0, DSI_PHY_LCCON, rd(a31, DSI0, DSI_PHY_LCCON) | LC_HS_TX_EN);
+	pr_info("using ovl%u.%u mutex%u, framebuffer %pR\n", a31->ovl - OVL0, a31->layer,
+		a31->mutex, &fb);
+	return 0;
+}
+
+static int a31_modeset_init(struct a31_display *a31)
+{
+	struct drm_device *drm = &a31->drm;
+	int ret;
+
+	ret = drmm_mode_config_init(drm);
+	if (ret)
+		return ret;
+	drm->mode_config.min_width = a31->mode.hdisplay;
+	drm->mode_config.max_width = DRM_SHADOW_PLANE_MAX_WIDTH;
+	drm->mode_config.min_height = a31->mode.vdisplay;
+	drm->mode_config.max_height = DRM_SHADOW_PLANE_MAX_HEIGHT;
+	drm->mode_config.preferred_depth = 24;
+	drm->mode_config.funcs = &a31_mode_config_funcs;
+
+	ret = drm_universal_plane_init(drm, &a31->plane, 0, &a31_plane_funcs, a31_formats,
+				       ARRAY_SIZE(a31_formats), NULL, DRM_PLANE_TYPE_PRIMARY, NULL);
+	if (ret)
+		return ret;
+	drm_plane_helper_add(&a31->plane, &a31_plane_helper_funcs);
+	drm_plane_enable_fb_damage_clips(&a31->plane);
+
+	ret = drm_crtc_init_with_planes(drm, &a31->crtc, &a31->plane, NULL, &a31_crtc_funcs, NULL);
+	if (ret)
+		return ret;
+	drm_crtc_helper_add(&a31->crtc, &a31_crtc_helper_funcs);
+
+	ret = drm_encoder_init(drm, &a31->encoder, &a31_encoder_funcs, DRM_MODE_ENCODER_DSI, NULL);
+	if (ret)
+		return ret;
+	a31->encoder.possible_crtcs = drm_crtc_mask(&a31->crtc);
+
+	ret = drm_connector_init(drm, &a31->connector, &a31_connector_funcs,
+				 DRM_MODE_CONNECTOR_DSI);
+	if (ret)
+		return ret;
+	drm_connector_helper_add(&a31->connector, &a31_connector_helper_funcs);
+	ret = drm_connector_attach_encoder(&a31->connector, &a31->encoder);
+	if (ret)
+		return ret;
+	drm_mode_config_reset(drm);
+	return 0;
+}
+
+DEFINE_DRM_GEM_FOPS(a31_fops);
+
+static const struct drm_driver a31_drm_driver = {
+	DRM_GEM_SHMEM_DRIVER_OPS,
+	.name = "a31-lk-display",
+	.desc = "Galaxy A31 display set up by the bootloader",
+	.date = "20261226",
+	.major = 1,
+	.driver_features = DRIVER_ATOMIC | DRIVER_GEM | DRIVER_MODESET,
+	.fops = &a31_fops,
+};
+
+static int a31_display_probe(struct platform_device *pdev)
+{
+	struct regulator *supplies[ARRAY_SIZE(a31_supply_names)];
+	struct device *dev = &pdev->dev;
+	struct clk_bulk_data *clocks;
+	struct a31_display *a31;
+	int ret, count;
+
+	a31 = devm_drm_dev_alloc(dev, &a31_drm_driver, struct a31_display, drm);
+	if (IS_ERR(a31))
+		return PTR_ERR(a31);
+	ret = a31_map(pdev, a31);
+	if (ret)
+		return ret;
+	/* Reading an unpowered or unclocked display block would hang the bus. */
+	if (!(rd(a31, SPM, PWR_STATUS) & rd(a31, SPM, PWR_STATUS_2ND) & PWR_DISP))
+		return dev_err_probe(dev, -ENODEV, "display power domain is off\n");
+	count = devm_clk_bulk_get_all(dev, &clocks);
+	if (count <= 0)
+		return dev_err_probe(dev, count ?: -EINVAL, "no clocks\n");
+	ret = a31_get_supplies(dev, supplies);
+	if (ret)
+		return ret;
+	ret = clk_bulk_prepare_enable(count, clocks);
+	if (ret)
+		return ret;
+	/* From here on the clocks stay on, also after an error: the panel is live. */
+	ret = a31_check_hardware(dev, a31);
+	if (ret)
+		return ret;
+	ret = a31_modeset_init(a31);
+	if (ret)
+		return ret;
+	ret = a31_hold_supplies(dev, supplies);
+	if (ret)
+		return ret;
+	ret = drm_dev_register(&a31->drm, 0);
+	if (!ret)
+		pr_info("registered %ux%u\n", a31->mode.hdisplay, a31->mode.vdisplay);
+	return ret;
+}
+
+static const struct of_device_id a31_display_match[] = {
+	{ .compatible = "luxury,a31-lk-display" },
+	{ }
+};
+
+static struct platform_driver a31_display_driver = {
+	.probe = a31_display_probe,
+	.driver = {
+		.name = "a31-lk-display",
+		.of_match_table = a31_display_match,
+		.suppress_bind_attrs = true,
+	},
+};
+builtin_platform_driver(a31_display_driver);

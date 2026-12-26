@@ -661,6 +661,7 @@ jobs:
           git -C "$kernel" diff -- drivers/of/platform.c > reports/a315f-bootdevice.patch
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
           bash tools/a31_66_usb.sh configure "$kernel" "$PWD/source-bundle/kernel-modules-6.6"
+          bash tools/a31_66_display.sh configure "$kernel"
           bash tools/a31_66_native_storage.sh configure
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json
@@ -696,6 +697,7 @@ jobs:
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_usb.sh dtb reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_always_on.sh reports/mt6768-a315f-reserved.dtb
+          bash tools/a31_66_display.sh dtb reports/mt6768-a315f-reserved.dtb
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json
@@ -745,6 +747,7 @@ jobs:
           python3 tools/a31_66_a315f_placement.py verify "$kernel"
           python3 tools/a31_66_diag_restart.py verify "$kernel"
           bash tools/a31_66_usb.sh verify "$kernel"
+          bash tools/a31_66_display.sh verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"

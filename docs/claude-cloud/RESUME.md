@@ -4,7 +4,7 @@
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Main blocker: there is no display. The recovery program crashes because of it.
 - When adb connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6.
-- Next: port the display (MediaTek DRM and the ea8076g command-mode panel) into the integration Image.
+- Next: build and test CT-020, a small DRM driver that reuses the display left on by LK. The full MediaTek DRM comes later.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

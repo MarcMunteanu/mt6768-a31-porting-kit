@@ -15,6 +15,8 @@ on:
       - 'kernel/a31-6.6/dts/a31-i2c-sysirq.dts'
       - 'tools/a31_66_always_on.sh'
       - 'kernel/a31-6.6/dts/a31-always-on.dts'
+      - 'tools/a31_66_display.sh'
+      - 'kernel/a31-6.6/dts/a31-lk-display.dts'
       - 'tools/a31_66_donor_boot.py'
       - 'tests/test_a31_66_lk_handoff.py'
       - 'tests/test_a31_66_donor_boot.py'
@@ -67,6 +69,7 @@ jobs:
           cp "$source" reports/usb.dtb
           bash tools/a31_66_usb.sh dtb reports/usb.dtb
           bash tools/a31_66_always_on.sh reports/usb.dtb
+          bash tools/a31_66_display.sh dtb reports/usb.dtb
           python3 tools/a31_66_lk_handoff.py reports/usb.dtb --out reports/mt6768-a315f-handoff.dtb --report reports/lk-handoff.json
           python3 tools/a31_66_fixed_vcore.py reports/mt6768-a315f-handoff.dtb --out reports/mt6768-a315f-handoff.dtb
           for rev in r00 r03; do

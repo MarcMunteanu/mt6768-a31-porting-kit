@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Display pipeline that LK leaves running. The clocks are the ones that the
+ * /dispsys node lists for the primary display, without WDMA and the backlight PWM.
+ * The reg order matches the enum in a31_lk_display.c.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	a31-lk-display {
+		compatible = "luxury,a31-lk-display";
+		reg = <0 0x14000000 0 0x1000>,	/* mmsys */
+		      <0 0x14001000 0 0x1000>,	/* mutex */
+		      <0 0x1400b000 0 0x1000>,	/* ovl0 */
+		      <0 0x1400c000 0 0x1000>,	/* ovl0_2l */
+		      <0 0x1400d000 0 0x1000>,	/* rdma0 */
+		      <0 0x14014000 0 0x1000>,	/* dsi0 */
+		      <0 0x10006000 0 0x1000>;	/* spm, read only */
+		clocks = <&mmsys_config 19>, <&mmsys_config 21>, <&mmsys_config 22>,
+			 <&mmsys_config 20>, <&mmsys_config 31>, <&mmsys_config 7>,
+			 <&mmsys_config 8>, <&mmsys_config 9>, <&mmsys_config 10>,
+			 <&mmsys_config 12>, <&mmsys_config 13>, <&mmsys_config 14>,
+			 <&mmsys_config 15>, <&mmsys_config 16>, <&mmsys_config 17>,
+			 <&mmsys_config 30>;
+	};
+};
