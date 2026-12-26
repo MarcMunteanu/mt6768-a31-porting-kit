@@ -155,3 +155,5 @@ CT-029  Keep charging alive within limits (Claude)
   The battery driver restarts the charger watchdog every 20 seconds, only while temperature, voltage, charger limits
   and charger faults are safe. Otherwise it stops charging. Current (500 mA) and voltage (4350 mV) stay as the
   bootloader set them. Also corrects the charging status. Not tested on hardware.
+  Built 7f4a33a in fork run 51950934849 and packaged the image.
+  Image SHA-256 20d912e875e79a15b8c5a8c8eb879e0dd965d0907bff914704e35ec1cb1b69bc.

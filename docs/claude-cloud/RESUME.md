@@ -8,7 +8,8 @@
 - "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
 - Battery monitor built from 3111443 and packaged (CT-028, release claude-turbo-20261226-ct028-battery).
 - CT-028 tested: readings are correct, charging stops after 80 seconds because of the charger watchdog.
-- Next: build CT-029, ask the owner, write it and check that charging continues past 80 seconds.
+- CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
+- Next: ask the owner, write the CT-029 image and check that charging continues past 80 seconds.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.
