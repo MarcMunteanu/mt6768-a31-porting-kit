@@ -37,6 +37,7 @@
 #include <drm/drm_modeset_helper_vtables.h>
 #include <drm/drm_plane_helper.h>
 #include <drm/drm_probe_helper.h>
+#include <drm/drm_rect.h>
 
 #define PWR_STATUS		0x180
 #define PWR_STATUS_2ND		0x184
@@ -260,6 +261,13 @@ static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *s
 
 	if (!fb || !drm_atomic_helper_damage_merged(old, new, &damage) || !a31_ready(a31))
 		return;
+	if (damage.x1 < 0 || damage.y1 < 0 ||
+	    damage.x2 > a31->mode.hdisplay || damage.y2 > a31->mode.vdisplay ||
+	    damage.x2 > fb->width || damage.y2 > fb->height ||
+	    !drm_rect_visible(&damage)) {
+		pr_err_ratelimited("invalid scanout damage rectangle\n");
+		return;
+	}
 	if (drm_gem_fb_begin_cpu_access(fb, DMA_FROM_DEVICE))
 		return;
 	iosys_map_incr(&dst, drm_fb_clip_offset(a31->pitch, fb->format, &damage));
