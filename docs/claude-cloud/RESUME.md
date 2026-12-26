@@ -7,7 +7,8 @@
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
 - Battery monitor built from 3111443 and packaged (CT-028, release claude-turbo-20261226-ct028-battery).
-- Next: ask the owner, write the CT-028 image and compare the readings with 4.14. Charging control comes after that.
+- CT-028 tested: readings are correct, charging stops after 80 seconds because of the charger watchdog.
+- Next: build CT-029, ask the owner, write it and check that charging continues past 80 seconds.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

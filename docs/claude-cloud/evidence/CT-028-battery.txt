@@ -1,0 +1,20 @@
+CT-028 battery monitor on SM-A315F, 2026-12-26
+boot = e06039bbe3fb986996e0fa2cfd4b38411945594df9d99e944284a278f9878c01, read back OK, recovery unchanged
+
+4.14 recovery, just before the write:
+  capacity 73, voltage 4110 mV, current 348 mA, temperature 237, status Charging
+  charger from 18: 03 11 12 1b 0f 60 08 0a 4f bc fa 16 1a bb 66 10 3f
+
+6.6.144 recovery:
+[    0.419658] A31 battery: charger control from 18: 03 12 12 10 0f 5a 08 09 4f bc aa 16 1a bb 66 10 3f 00 00 00 00 00 55 55 05
+[    0.419941] A31 battery: read-only monitor ready, 25 temperature points
+[    5.607529] A31 battery: 73 %, 4104 mV, 211 mA, read 0
+[    5.607581] A31 battery: temperature 237 (0.1 C), read 0
+[    5.608324] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[   66.531627] A31 battery: 73 %, 4114 mV, 371 mA, read 0
+[   66.531682] A31 battery: temperature 238 (0.1 C), read 0
+[   66.532416] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[  127.971634] A31 battery: 73 %, 4067 mV, 0 mA, read 0
+[  127.972421] A31 battery: charger status from 0e: 05 10 03 0d 80 00
+[  189.411631] A31 battery: 73 %, 4064 mV, -1 mA, read 0
+[  189.412419] A31 battery: charger status from 0e: 05 10 03 0d 80 00

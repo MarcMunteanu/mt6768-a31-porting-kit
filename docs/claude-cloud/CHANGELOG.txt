@@ -148,3 +148,10 @@ CT-028  Read-only battery monitor (Claude)
   The fuel gauge node is now enabled in our device tree. Charging control is not included.
   Built 3111443 in fork run 51948657089 and packaged the image.
   Image SHA-256 e06039bbe3fb986996e0fa2cfd4b38411945594df9d99e944284a278f9878c01. Not tested on hardware.
+  Hardware result: level, voltage and temperature are correct on SM-A315F. Charging works at first,
+  then the charger watchdog stops it after about 80 seconds because 6.6 never restarts it.
+
+CT-029  Keep charging alive within limits (Claude)
+  The battery driver restarts the charger watchdog every 20 seconds, only while temperature, voltage, charger limits
+  and charger faults are safe. Otherwise it stops charging. Current (500 mA) and voltage (4350 mV) stay as the
+  bootloader set them. Also corrects the charging status. Not tested on hardware.

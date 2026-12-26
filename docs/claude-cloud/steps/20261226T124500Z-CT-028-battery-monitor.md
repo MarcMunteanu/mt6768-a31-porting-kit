@@ -1,6 +1,6 @@
 # CT-028 Read-only battery monitor
 
-Status: built and packaged, not tested on hardware.
+Status: readings work on SM-A315F. Evidence: `evidence/CT-028-battery.txt`.
 
 ## Purpose
 See the battery on 6.6 and find out what the charger does before any charging code is added.
@@ -24,6 +24,11 @@ See the battery on 6.6 and find out what the charger does before any charging co
 - Commit 3111443, fork run 51948657089, success in 10 min 57 s.
 - Image SHA-256 `e06039bbe3fb986996e0fa2cfd4b38411945594df9d99e944284a278f9878c01`, release claude-turbo-20261226-ct028-battery.
 - Compared with the CT-027 image, only the kernel and the status of the fuel gauge node differ.
+
+## Hardware result
+- Level, voltage and temperature agree with the 4.14 recovery (73 %, about 4.1 V, 23.7 C).
+- The battery charged at first and stopped between 66 and 83 seconds. The cause is the charger watchdog, see CT-029.
+- The status text was wrong while charging. It is corrected in CT-029.
 
 ## Next
 Compare level, voltage and temperature with the 4.14 recovery. Charging needs a separate change with current, voltage,

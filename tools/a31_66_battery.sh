@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only battery monitor for the S2MU106 fuel gauge.
+# Battery monitor and safe charging for the S2MU106.
 #   configure KERNEL | verify KERNEL
 # This checks compilation and linking, not correct readings.
 set -euo pipefail
@@ -7,7 +7,7 @@ source=$(cd "$(dirname "$0")/../kernel/a31-6.6/power" && pwd)
 case "$1" in
   configure)
     dir="$2/drivers/power/supply"
-    cp "$source/a31_battery.c" "$dir/"
+    cp "$source/a31_battery.c" "$source/a31_charge_policy.h" "$dir/"
     printf '\nobj-$(CONFIG_BATTERY_A31)\t+= a31_battery.o\n' >> "$dir/Makefile"
     # The entry must stay inside the power supply menu block.
     python3 - "$dir/Kconfig" <<'P'
