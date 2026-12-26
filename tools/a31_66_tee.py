@@ -87,6 +87,9 @@ EDITS = [
      "	if (!l_ctx.tee_scheduler_run)\n		free_pages((unsigned long)l_ctx.mci, l_ctx.order);\n", 1),
     # 6.6 has a static key here. It only chooses a debug message.
     ("mcp.c", "system_freezing_cnt.counter == 1", "static_branch_unlikely(&freezer_active)", 1),
+    # Only the Xen branch, never used here, left it without a value. iwp_close_session does the same.
+    ("mcp.c", "	int ret;\n\n	if (is_xen_domu()) {\n#ifdef TRUSTONIC_XEN_DOMU\n		ret = xen_mc_close_session(session);",
+     "	int ret = 0;\n\n	if (is_xen_domu()) {\n#ifdef TRUSTONIC_XEN_DOMU\n		ret = xen_mc_close_session(session);", 1),
     ("mmu.c", "#include <asm/pgtable.h>\n", "#include <linux/pgtable.h>\n#include <linux/mm.h>\n", 1),
     ("mmu.c", "		tee_cma_restrict_gfp_mask();\n", "", 1),
     ("mmu.c", "\n		tee_cma_restore_gfp_mask();\n", "", 1),
