@@ -188,3 +188,9 @@ CT-032  Block for all writes to the internal storage (Claude)
   "adb reboot recovery" fails while the block is on, because init cannot write misc. Use "adb reboot".
   Backed up efs, sec_efs, nvram, nvdata, nvcfg, persist, protect1, protect2 and proinfo to the owner's computer.
   Read only; each copy equals the phone (SHA-256). Private: neither the files nor their hashes are published.
+
+CT-033  First Android test image: safe ramdisk and automatic return to TWRP (Claude)
+  "reboot recovery" on 6.6: the kernel now writes Samsung's restart target to the SRAM record that LK reads.
+  a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic. The timed restart accepts up to 600 s.
+  a31_66_android_ramdisk.py mounts the eMMC partitions read-only and puts an empty /data in RAM.
+  Android images are rejected if their ramdisk could format or mount the owner's data, or cannot return to recovery.

@@ -27,10 +27,15 @@ class DiagRestartTests(unittest.TestCase):
         self.assertFalse((self.kernel / "kernel/a31_diag_restart.c").exists())
 
     def test_is_off_by_default_and_limited_to_the_a31(self):
-        self.assertIn('if (!restart_after || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
+        self.assertIn('if (!of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
+        self.assertIn("if (!restart_after)\n\t\treturn 0;", tool.SOURCE)
 
-    def test_kernel_enforces_watchdog_window(self):
-        self.assertIn('if (restart_after > 17)', tool.SOURCE)
+    def test_recovery_is_requested_only_on_demand_and_checked_first(self):
+        self.assertIn('!(to_recovery || (cmd && !strcmp(cmd, "recovery")))', tool.SOURCE)
+        self.assertLess(tool.SOURCE.index("head[RR_SIG] != RR_MAGIC"), tool.SOURCE.index("rr_linux = base"))
+
+    def test_kernel_limits_the_delay(self):
+        self.assertIn('if (restart_after > 600)', tool.SOURCE)
         self.assertIn('rcu_read_lock();', tool.SOURCE)
         self.assertIn('rcu_read_unlock();', tool.SOURCE)
 
@@ -39,7 +44,7 @@ class DiagRestartTests(unittest.TestCase):
         boot.mkdir(parents=True)
         good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0"
         (boot / "Image").write_bytes(good)
-        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\n")
+        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\n")
         tool.verify(self.kernel)
         (boot / "Image").write_bytes(good.replace(b"restart_after", b"x"))
         with self.assertRaisesRegex(ValueError, "parameter absent"):

@@ -14,10 +14,12 @@ from pathlib import Path
 if __package__:
     from . import a31_66_repack_boot as repack
     from .a31_66_stock_dtbo import check_base
+    from .a31_66_android_ramdisk import unsafe_lines
     from .a31_66_lk_handoff import transform
     from .a31_66_fixed_vcore import transform as fix_vcore
 else:
     import a31_66_repack_boot as repack
+    from a31_66_android_ramdisk import unsafe_lines
     from a31_66_stock_dtbo import check_base
     from a31_66_lk_handoff import transform
     from a31_66_fixed_vcore import transform as fix_vcore
@@ -39,8 +41,11 @@ FILESYSTEMS = (b"init_f2fs_fs", b"ext4_init_fs")
 NO_USER_DATA = b"initcall_blacklist=" + b",".join(FILESYSTEMS)
 # Kernel option of a31_66_storage_guard.py: refuse every write to the internal storage.
 BLOCK_WRITES = b"mmc_block.a31_readonly"
-# A firmware reset about 19 s after kernel entry (SSPM, CT-017) would clear the log.
-MAX_RESTART = 17
+MAX_RESTART = 600
+# Every restart, also a panic, goes to the recovery partition with the log still in RAM.
+TO_RECOVERY = b"a31_diag_restart.to_recovery"
+# Android gets an empty /data in RAM; the real one stays untouched. init logs without rate limit.
+ANDROID = b"printk.devkmsg=on brd.rd_size=1048576"
 
 
 def restart_options(image, seconds):
@@ -48,7 +53,7 @@ def restart_options(image, seconds):
         raise ValueError("restart must be between 1 and %d s" % MAX_RESTART)
     if RESTART not in image:
         raise ValueError("Image lacks the diagnostic restart")
-    return b" initcall_debug panic=3 %s=%d" % (RESTART, seconds)
+    return b" panic=3 %s=%d" % (RESTART, seconds)
 
 
 def check_filesystem_initcalls(symbols):
@@ -69,8 +74,6 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         raise ValueError("keeping unused clocks requires diagnostics")
     if restart_after is not None and not diagnostics:
         raise ValueError("timed restart requires diagnostics")
-    if restart_after is not None and kind != "recovery":
-        raise ValueError("timed restart requires a recovery donor")
     if kind == "recovery" and not diagnostics:
         raise ValueError("recovery requires diagnostics to block user data filesystems")
     info = repack.parse_boot_v2(donor)
@@ -79,9 +82,14 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
             or struct.unpack_from("<I", donor, 20)[0] != RAMDISK or info["dtb_addr"] != TAGS:
         raise ValueError("donor is not a full A31 boot-v2 partition image")
     ramdisk = donor[info["ramdisk_offset"]:info["ramdisk_offset"] + info["ramdisk_size"]]
-    is_recovery = bool(RECOVERY_ENTRY.search(gzip.decompress(ramdisk)))
+    unpacked = gzip.decompress(ramdisk)
+    is_recovery = bool(RECOVERY_ENTRY.search(unpacked))
     if is_recovery != (kind == "recovery"):
         raise ValueError("donor ramdisk is not a " + kind + " ramdisk")
+    if kind == "boot" and unsafe_lines(unpacked):
+        raise ValueError("Android ramdisk can format or mount user data; run a31_66_android_ramdisk.py first")
+    if kind == "boot" and diagnostics and TO_RECOVERY not in image:
+        raise ValueError("Image cannot restart into recovery")
     source_dtb, dtb = dtb, fix_vcore(transform(dtb))
     check_base(dtb)
     kernel, table = repack.gzip_image(image), repack.build_dt_table(dtb, page)
@@ -98,8 +106,12 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         options = DIAGNOSTICS.split()
         if kind == "recovery":
             options.append(NO_USER_DATA)
+        else:
+            options += ANDROID.split() + [TO_RECOVERY + b"=1"]
         if restart_after is not None:
             options += restart_options(image, restart_after).split()
+            if kind == "recovery":
+                options.append(b"initcall_debug")
         if keep_clocks:
             options.append(KEEP_CLOCKS)
         if block_writes:

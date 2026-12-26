@@ -18,6 +18,10 @@ def image(size=0x100000):
     return bytes(data)
 
 
+def android(size=0x100000):
+    return image(size) + tool.TO_RECOVERY
+
+
 def donor(ramdisk):
     parts = [repack.gzip_image(image()), gzip.compress(ramdisk), repack.build_dt_table(DTB)]
     header = bytearray(2048)
@@ -46,17 +50,22 @@ class DonorBootTests(unittest.TestCase):
 
     def test_ramdisk_kind_must_match(self, _):
         with self.assertRaisesRegex(ValueError, "not a recovery ramdisk"):
-            tool.build(donor(b"init\0"), image(), DTB, "recovery")
+            tool.build(donor(b"init\0"), android(), DTB, "recovery")
         with self.assertRaisesRegex(ValueError, "not a boot ramdisk"):
             tool.build(donor(RECOVERY), image(), DTB, "boot")
 
+    def test_android_ramdisk_must_be_safe_for_data(self, _):
+        bad = b"init\0\n/dev/block/by-name/efs /efs ext4 rw wait,formattable\n"
+        with self.assertRaisesRegex(ValueError, "can format or mount user data"):
+            tool.build(donor(bad), android(), DTB, "boot")
+
     def test_init_string_is_not_a_recovery_entry(self, _):
         source = donor(b"init\0system/bin/recovery\0")
-        self.assertEqual(tool.build(source, image(), DTB, "boot")[1]["kind"], "boot")
+        self.assertEqual(tool.build(source, android(), DTB, "boot")[1]["kind"], "boot")
 
     def test_kernel_cannot_reach_log_regions(self, _):
         with self.assertRaisesRegex(ValueError, "overlaps"):
-            tool.build(donor(b"init\0"), image(0x7000000), DTB, "boot")
+            tool.build(donor(b"init\0"), android(0x7000000), DTB, "boot")
 
     def test_partial_donor_is_rejected(self, _):
         with self.assertRaisesRegex(ValueError, "full A31"):
@@ -73,11 +82,11 @@ class DonorBootTests(unittest.TestCase):
     def test_timed_restart_needs_support_and_a_safe_delay(self, _):
         ready = image() + tool.RESTART
         command = tool.build(donor(RECOVERY), ready, DTB, "recovery", restart_after=15)[1]["cmdline"]
-        self.assertTrue(command.endswith("initcall_debug panic=3 a31_diag_restart.restart_after=15"))
+        self.assertTrue(command.endswith("panic=3 a31_diag_restart.restart_after=15 initcall_debug"))
         with self.assertRaisesRegex(ValueError, "lacks the diagnostic"):
             tool.build(donor(RECOVERY), image(), DTB, "recovery", restart_after=15)
-        for seconds in (0, 18):
-            with self.assertRaisesRegex(ValueError, "between 1 and 17"):
+        for seconds in (0, 601):
+            with self.assertRaisesRegex(ValueError, "between 1 and 600"):
                 tool.build(donor(RECOVERY), ready, DTB, "recovery", restart_after=seconds)
 
 
@@ -85,8 +94,15 @@ class DonorBootTests(unittest.TestCase):
         ready = image() + tool.RESTART
         with self.assertRaisesRegex(ValueError, "requires diagnostics"):
             tool.build(donor(RECOVERY), ready, DTB, "recovery", diagnostics=False, restart_after=15)
-        with self.assertRaisesRegex(ValueError, "requires a recovery donor"):
-            tool.build(donor(b"init"), ready, DTB, "boot", restart_after=15)
+
+    def test_android_image_restarts_into_recovery_and_keeps_data_in_ram(self, _):
+        ready = image() + tool.RESTART + tool.TO_RECOVERY
+        command = tool.build(donor(b"init\0"), ready, DTB, "boot", restart_after=120)[1]["cmdline"].split()
+        for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "brd.rd_size=1048576"):
+            self.assertIn(option, command)
+        self.assertNotIn("initcall_debug", command)
+        with self.assertRaisesRegex(ValueError, "cannot restart into recovery"):
+            tool.build(donor(b"init\0"), image(), DTB, "boot")
 
     def test_unused_clocks_are_kept_only_on_request(self, _):
         self.assertNotIn("clk_ignore_unused", tool.build(donor(RECOVERY), image(), DTB, "recovery")[1]["cmdline"])
@@ -110,7 +126,7 @@ class DonorBootTests(unittest.TestCase):
             tool.check_filesystem_initcalls(good.replace(b"ext4_init_fs", b"other"))
 
     def test_storage_writes_are_blocked_only_with_a_supporting_kernel(self, _):
-        ready = image() + tool.BLOCK_WRITES
+        ready = android() + tool.BLOCK_WRITES
         for kind, ramdisk in (("boot", b"init\0"), ("recovery", RECOVERY)):
             command = tool.build(donor(ramdisk), ready, DTB, kind, block_writes=True)[1]["cmdline"]
             self.assertEqual(command.split().count("mmc_block.a31_readonly=1"), 1)

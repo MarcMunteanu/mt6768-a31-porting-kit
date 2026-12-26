@@ -3,7 +3,12 @@
 
 On SM-A315G the firmware follows a watchdog reset with a full power reset, which
 clears ramoops. A software restart keeps it: checked with a marker on 4.14.
-Without a31_diag_restart.restart_after=SECONDS the added code does nothing.
+Without a31_diag_restart.restart_after=SECONDS no timer runs.
+
+It also makes "reboot recovery" work on 6.6. LK reads the target from a small SRAM record that it
+describes in /chosen/ram_console. The record layout and the values come from Samsung's 4.14
+sec_reboot.c and sec_debug.h; the offset was checked in the 4.14 boot image of the phone.
+a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic or a timed one.
 """
 import argparse
 from pathlib import Path
@@ -15,22 +20,103 @@ else:
 NAME = "a31_diag_restart"
 RULE = "obj-y += " + NAME + ".o\n"
 SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
-/* Opt-in restart that preserves ramoops when an A31 boot stalls. */
+/* Restart into recovery, and an opt-in timed restart that preserves ramoops. */
 #define pr_fmt(fmt) "A31 diag: " fmt
 
 #include <linux/cpumask.h>
 #include <linux/hrtimer.h>
 #include <linux/init.h>
+#include <linux/io.h>
 #include <linux/kernel.h>
 #include <linux/moduleparam.h>
 #include <linux/of.h>
 #include <linux/pid_namespace.h>
+#include <linux/notifier.h>
 #include <linux/reboot.h>
 #include <linux/rcupdate.h>
 #include <linux/sched/debug.h>
+#include <linux/string.h>
 
 static unsigned int restart_after;
 module_param(restart_after, uint, 0444);
+
+static bool to_recovery;
+module_param(to_recovery, bool, 0444);
+
+/* Header of the SRAM record shared with LK, in 32-bit words. */
+enum { RR_SIG, RR_OFF_LK = 4, RR_OFF_LAST_LK, RR_SIZE_LK, RR_OFF_LINUX = 11 };
+#define RR_MAGIC		0x43474244
+#define RR_DEFAULT_LINUX	512
+/* Offsets in the Linux part. */
+#define RR_IS_UPLOAD		0x3ec
+#define RR_IS_POWER_RESET	0x3f4
+#define RR_RESET_REASON		0x3f8
+#define SEC_POWER_RESET		0x12345678
+#define SEC_RESET_RECOVERY	0x12345674
+
+static void __iomem *rr_header, *rr_linux;
+static u32 linux_off = RR_DEFAULT_LINUX;
+
+static int a31_restart_target(struct notifier_block *nb, unsigned long mode, void *cmd)
+{
+	if (!rr_linux || !(to_recovery || (cmd && !strcmp(cmd, "recovery"))))
+		return NOTIFY_DONE;
+	writel(linux_off, rr_header + RR_OFF_LINUX * 4);
+	writel(0, rr_linux + RR_IS_UPLOAD);
+	writel(SEC_POWER_RESET, rr_linux + RR_IS_POWER_RESET);
+	writel(SEC_RESET_RECOVERY, rr_linux + RR_RESET_REASON);
+	pr_emerg("next boot is recovery (%#x)\n", readl(rr_linux + RR_RESET_REASON));
+	return NOTIFY_DONE;
+}
+
+/* Must run before the handlers that reset the phone (PSCI uses 129). */
+static struct notifier_block a31_restart_nb = {
+	.notifier_call = a31_restart_target,
+	.priority = 200,
+};
+
+static void __init a31_find_restart_record(void)
+{
+	/* LK writes these four words in CPU byte order. */
+	struct { u32 start, size, type, offset; } sram;
+	u32 head[RR_OFF_LINUX + 1], lk_size;
+	void __iomem *base;
+	const void *prop;
+	int len, i;
+
+	prop = of_get_property(of_chosen, "ram_console", &len);
+	if (!prop || len != sizeof(sram)) {
+		pr_warn("no restart record from LK\n");
+		return;
+	}
+	memcpy(&sram, prop, sizeof(sram));
+	/* Type 1 is SRAM. Accept only the record seen on this phone. */
+	if (sram.type != 1 || sram.start != 0x10dc00 || sram.size != 0x800) {
+		pr_warn("unknown restart record %#x@%#x\n", sram.size, sram.start);
+		return;
+	}
+	base = ioremap(sram.start, sram.size);
+	if (!base)
+		return;
+	for (i = 0; i < ARRAY_SIZE(head); i++)
+		head[i] = readl(base + i * 4);
+	/* Same rule as Samsung's ram_console_init(). */
+	lk_size = head[RR_SIZE_LK];
+	if (lk_size && lk_size < sram.size && head[RR_OFF_LK] < sram.size &&
+	    head[RR_OFF_LK] + ALIGN(lk_size, 64) == head[RR_OFF_LAST_LK])
+		linux_off = head[RR_OFF_LAST_LK] + ALIGN(lk_size, 64);
+	pr_info("restart record sig %#x, linux part at %#x (header %#x)\n",
+		head[RR_SIG], linux_off, head[RR_OFF_LINUX]);
+	if (head[RR_SIG] != RR_MAGIC || linux_off + RR_RESET_REASON + 4 > sram.size) {
+		pr_warn("restart record not usable\n");
+		iounmap(base);
+		return;
+	}
+	rr_header = base;
+	rr_linux = base + linux_off;
+	if (register_restart_handler(&a31_restart_nb))
+		pr_warn("no restart handler\n");
+}
 
 static struct hrtimer restart_timer;
 
@@ -55,10 +141,13 @@ static enum hrtimer_restart a31_diag_expired(struct hrtimer *timer)
 
 static int __init a31_diag_restart_init(void)
 {
-	if (!restart_after || !of_machine_is_compatible("samsung,a31"))
+	if (!of_machine_is_compatible("samsung,a31"))
 		return 0;
-	if (restart_after > 17) {
-		pr_warn("restart delay exceeds diagnostic watchdog window\n");
+	a31_find_restart_record();
+	if (!restart_after)
+		return 0;
+	if (restart_after > 600) {
+		pr_warn("restart delay is too long\n");
 		return 0;
 	}
 	/* Hard interrupt context still runs while an initcall is stuck. */
@@ -87,7 +176,7 @@ def verify(kernel):
     check(b"A31 diag: " in image and b"timed restart, system_state" in image, "restart code absent from Image")
     check((NAME + ".restart_after").encode() in image, "restart parameter absent from Image")
     symbols = {line.split()[-1] for line in (kernel / "System.map").read_text().splitlines()}
-    check("a31_diag_expired" in symbols, "restart handler not linked")
+    check({"a31_diag_expired", "a31_restart_target"} <= symbols, "restart handler not linked")
 
 
 if __name__ == "__main__":

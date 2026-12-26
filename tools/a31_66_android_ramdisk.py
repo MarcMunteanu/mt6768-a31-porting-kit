@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Make the ramdisk of an owner-supplied A31 boot image safe for a first Android test on 6.6.
+
+Only the fstab files inside the ramdisk change:
+- every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
+- /data becomes an empty ext4 RAM disk; the real userdata partition is not mounted at all
+The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
+further with that block on.
+"""
+import argparse
+import gzip
+import struct
+from pathlib import Path
+if __package__:
+    from .a31_66_repack_boot import parse_boot_v2
+    from .a31_66_rtc_dedup import check
+else:
+    from a31_66_repack_boot import parse_boot_v2
+    from a31_66_rtc_dedup import check
+
+BLOCK = "/by-name/"
+DATA = "/dev/block/ram0 /data ext4 noatime,nosuid,nodev wait,formattable,latemount"
+READ_ONLY = "ro,noatime,nosuid,nodev,noload"
+KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
+MAGIC = b"070701"
+
+
+def entries(data):
+    """Yield (header fields, name, content) of a newc archive."""
+    pos = 0
+    while True:
+        check(data[pos:pos + 6] == MAGIC, "ramdisk is not a newc archive")
+        fields = [int(data[pos + 6 + 8 * i:pos + 14 + 8 * i], 16) for i in range(13)]
+        start = pos + 110
+        name = data[start:start + fields[11] - 1]
+        body = (start + fields[11] + 3) & ~3
+        yield fields, name, data[body:body + fields[6]]
+        if name == b"TRAILER!!!":
+            return
+        pos = (body + fields[6] + 3) & ~3
+
+
+def pack(items):
+    out = bytearray()
+    for fields, name, content in items:
+        fields = [*fields[:6], len(content), *fields[7:11], len(name) + 1, fields[12]]
+        out += MAGIC + b"".join(b"%08x" % value for value in fields) + name + b"\0"
+        out += bytes(-len(out) % 4) + content
+        out += bytes(-len(out) % 4)
+    return bytes(out) + bytes(-len(out) % 512)
+
+
+def fstab(text):
+    lines, data = [], 0
+    for line in text.split("\n"):
+        columns = line.split()
+        if len(columns) >= 5 and not line.startswith("#") and BLOCK in columns[0]:
+            source, target, kind, options, flags = columns[:5]
+            if target == "/data":
+                data += 1
+                line = DATA
+            elif kind in ("ext4", "f2fs", "erofs") and "ro" not in options.split(","):
+                check(kind == "ext4", "cannot mount read-only: " + target)
+                flags = ",".join(f for f in flags.split(",") if f in KEPT_FLAGS)
+                line = " ".join((source, target, kind, READ_ONLY, flags or "defaults"))
+        lines.append(line)
+    check(data == 1, "expected one /data entry")
+    return "\n".join(lines)
+
+
+def unsafe_lines(ramdisk):
+    """Lines that let Android format or mount the owner's data. Works on the unpacked archive."""
+    return [line for line in ramdisk.split(b"\n") if BLOCK.encode() in line and not line.startswith(b"#")
+            and (b"formattable" in line or b" /data " in line.replace(b"\t", b" "))]
+
+
+def transform(ramdisk):
+    changed, items = 0, []
+    for fields, name, content in entries(ramdisk):
+        if name.split(b"/")[-1].startswith(b"fstab."):
+            content = fstab(content.decode()).encode()
+            changed += 1
+        items.append((fields, name, content))
+    check(changed, "ramdisk has no fstab")
+    result = pack(items)
+    check(not unsafe_lines(result), "ramdisk can still format or mount user data")
+    return result
+
+
+def rebuild(boot):
+    info = parse_boot_v2(boot)
+    page, start = info["page_size"], info["ramdisk_offset"]
+    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]])), 9, mtime=0)
+    header = bytearray(boot[:page])
+    struct.pack_into("<I", header, 16, len(ramdisk))
+    out = bytes(header) + boot[page:start] + ramdisk + bytes(-len(ramdisk) % page) + boot[info["second_offset"]:]
+    check(not any(out[len(boot):]), "boot image has no room for the new ramdisk")
+    return out[:len(boot)].ljust(len(boot), b"\0")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("boot", type=Path)
+    parser.add_argument("out", type=Path, help="intermediate donor for a31_66_donor_boot.py, not for flashing")
+    args = parser.parse_args()
+    args.out.write_bytes(rebuild(args.boot.read_bytes()))
+
+
+if __name__ == "__main__":
+    main()

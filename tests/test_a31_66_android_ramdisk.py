@@ -1,0 +1,51 @@
+import unittest
+from tools import a31_66_android_ramdisk as tool
+
+B = "/dev/block/platform/bootdevice/by-name/"
+FSTAB = "\n".join((
+    "system /system erofs ro wait,logical,first_stage_mount",
+    B + "md_udc\t/metadata\text4\tnoatime,discard,errors=panic\twait,check,formattable,first_stage_mount",
+    B + "userdata /data f2fs noatime,inlinecrypt wait,check,latemount,fileencryption=aes-256-xts",
+    B + "efs /mnt/vendor/efs ext4 discard,errors=panic wait,check,formattable",
+    B + "keydata /keydata ext4 inlinecrypt wait,formattable,fileencryption=aes-256-xts,nofail",
+    B + "prism /prism ext4 ro,barrier=1 nofail,avb,first_stage_mount",
+    B + "misc /misc emmc defaults defaults", ""))
+
+
+def archive(files):
+    items = [([1, 0o100640, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], name, body) for name, body in files]
+    return tool.pack(items + [([0] * 13, b"TRAILER!!!", b"")])
+
+
+class AndroidRamdiskTests(unittest.TestCase):
+    def test_owner_partitions_are_read_only_and_data_is_in_ram(self):
+        old, new = FSTAB.split("\n"), tool.fstab(FSTAB).split("\n")
+        self.assertEqual(new[1], B + "md_udc /metadata ext4 " + tool.READ_ONLY + " wait,first_stage_mount")
+        self.assertEqual(new[2], tool.DATA)
+        self.assertEqual(new[3], B + "efs /mnt/vendor/efs ext4 " + tool.READ_ONLY + " wait")
+        self.assertEqual(new[4], B + "keydata /keydata ext4 " + tool.READ_ONLY + " wait,nofail")
+        for same in (0, 5, 6, 7):
+            self.assertEqual(new[same], old[same])
+
+    def test_only_fstab_files_change(self):
+        files = [(b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
+        result = list(tool.entries(tool.transform(archive(files))))
+        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [b"TRAILER!!!"])
+        self.assertEqual(result[0][2], b"abc")
+        for _, _, body in result[1:3]:
+            self.assertEqual(body.decode(), tool.fstab(FSTAB))
+        self.assertEqual(result[1][0][1], 0o100640)
+
+    def test_unexpected_input_is_rejected(self):
+        for text in ("", FSTAB + FSTAB, FSTAB + B + "x /x f2fs rw wait"):
+            with self.assertRaises(ValueError):
+                tool.fstab(text)
+        with self.assertRaisesRegex(ValueError, "no fstab"):
+            tool.transform(archive([(b"init", b"abc")]))
+
+    def test_unsafe_lines_are_found_anywhere(self):
+        self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
