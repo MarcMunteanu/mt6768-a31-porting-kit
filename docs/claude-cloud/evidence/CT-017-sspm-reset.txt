@@ -1,0 +1,25 @@
+CT-016 image (no timed restart) on SM-A315G. Raw logs are kept offline because they hold device identifiers.
+
+== PC, seconds after adb reboot
+20.9 s  adb state: recovery, kernel 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty
+        uptime 11.16, recovery service stopped by adb, no f2fs mount
+29.5 s  uptime 19.75
+32.0 s  device gone, no restart requested
+62.8 s  adb state: recovery, 4.14 TWRP
+
+== expdb: start of the next preloader, 31 s after the previous one (RTC 3:55:56 and 3:56:27)
+[RGU] MODE:               0x5D
+[RGU] STA:                0x10000
+[RGU] parse g_rgu_status: 1024 (0x400)
+RAM_CONSOLE wdt status (0x400)=0x400
+
+== then a full power reset before TWRP (LK log)
+RAM_CONSOLE. wdt_status 0x800, fiq_step 0x0, exp_type 0x0
+
+== status bits, Samsung 4.14 drivers/watchdog/mediatek/wdt/common/wdt_v2/mtk_wdt.h
+#define MTK_WDT_STATUS_SSPM_RST		(1 << 16)
+#define MTK_WDT_STATUS_HWWDT_RST	(1 << 31)
+
+== 6.6 log before the reset
+[    0.418240] mtk-wdt 10007000.toprgu: Watchdog enabled (timeout=31 sec, nowayout=0)
+[    0.528354] clk: Disabling unused clocks

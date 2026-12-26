@@ -22,9 +22,10 @@
     "CT-012",
     "CT-013",
     "CT-014",
-    "CT-015"
+    "CT-015",
+    "CT-016"
   ],
-  "waiting_for": "owner approval to flash the CT-016 image",
+  "waiting_for": "owner approval to flash the CT-017 clock test image",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -101,11 +102,23 @@
       "usb": "works, adb shell on 6.6.144",
       "display": false,
       "userspace_reached": "second stage init and adbd, recovery crashes"
+    },
+    {
+      "image": "CT-016",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes",
+      "ends_with": "SSPM reset after about 21 s"
     }
   ],
   "continuation": {
-    "stage": "CT-016",
+    "stage": "CT-017",
     "author": "Claude",
-    "journal": "steps/20261226T000000Z-CT-016-usb-adb-works.md"
+    "journal": "steps/20261226T003000Z-CT-017-sspm-reset.md"
   }
 }

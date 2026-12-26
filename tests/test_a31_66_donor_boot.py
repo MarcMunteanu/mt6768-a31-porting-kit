@@ -86,6 +86,13 @@ class DonorBootTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "requires a recovery donor"):
             tool.build(donor(b"init"), ready, DTB, "boot", restart_after=15)
 
+    def test_unused_clocks_are_kept_only_on_request(self, _):
+        self.assertNotIn("clk_ignore_unused", tool.build(donor(RECOVERY), image(), DTB, "recovery")[1]["cmdline"])
+        command = tool.build(donor(RECOVERY), image(), DTB, "recovery", keep_clocks=True)[1]["cmdline"]
+        self.assertTrue(command.endswith(" clk_ignore_unused"))
+        with self.assertRaisesRegex(ValueError, "requires diagnostics"):
+            tool.build(donor(RECOVERY), image(), DTB, "recovery", diagnostics=False, keep_clocks=True)
+
     def test_diagnostic_options_replace_old_values(self, _):
         source = bytearray(donor(RECOVERY))
         cmd = b"base panic=99 log_buf_len=64K a31_diag_restart.restart_after=5"

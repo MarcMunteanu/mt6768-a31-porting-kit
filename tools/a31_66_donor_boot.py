@@ -32,7 +32,9 @@ CMDLINE = (64, 576)
 RECOVERY_ENTRY = re.compile(rb"070701[0-9A-Fa-f]{104}system/bin/recovery\0")
 DIAGNOSTICS = b"ignore_loglevel printk.time=1 log_buf_len=1M"
 RESTART = b"a31_diag_restart.restart_after"
-# LK's watchdog expires about 19 s after kernel entry and would clear the log.
+# Test only: tells whether gating unused clocks stops the SSPM, whose watchdog resets the phone.
+KEEP_CLOCKS = b"clk_ignore_unused"
+# A firmware reset about 19 s after kernel entry (SSPM, CT-017) would clear the log.
 MAX_RESTART = 17
 
 
@@ -44,7 +46,9 @@ def restart_options(image, seconds):
     return b" initcall_debug panic=3 %s=%d" % (RESTART, seconds)
 
 
-def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
+def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_clocks=False):
+    if keep_clocks and not diagnostics:
+        raise ValueError("keeping unused clocks requires diagnostics")
     if restart_after is not None and not diagnostics:
         raise ValueError("timed restart requires diagnostics")
     if restart_after is not None and kind != "recovery":
@@ -74,6 +78,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None):
         options = DIAGNOSTICS.split()
         if restart_after is not None:
             options += restart_options(image, restart_after).split()
+        if keep_clocks:
+            options.append(KEEP_CLOCKS)
         keys = {opt.split(b"=", 1)[0] for opt in options}
         command = b" ".join([opt for opt in original.split() if opt.split(b"=", 1)[0] not in keys] + options)
         if len(command) >= stop - start:
@@ -106,10 +112,11 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--restart-after", type=int, help="restart from Linux after N seconds to keep ramoops")
+    parser.add_argument("--keep-unused-clocks", action="store_true", help="add clk_ignore_unused (test only)")
     args = parser.parse_args()
     image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
     output, report = build(args.donor.read_bytes(), image, dtb, args.kind,
-                           restart_after=args.restart_after)
+                           restart_after=args.restart_after, keep_clocks=args.keep_unused_clocks)
     args.out.write_bytes(output)
     args.report.write_text(json.dumps({**provenance, **report}, indent=2) + "\n")
     print(json.dumps(report, indent=2))

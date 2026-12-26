@@ -11,7 +11,8 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-013 USB data path](steps/20261225T205133Z-CT-013-usb-data-path.md): USB controller runs on hardware; I2C and the D+/D- switch added, not tested.
 - [CT-014 USB device session](steps/20261225T211434Z-CT-014-usb-device-session.md): CT-013 cause disproved; the PHY now forces the session signals like 4.14, not tested.
 - [CT-015 USB switch and session](steps/20261225T214521Z-CT-015-usb-switch-and-session.md): both fixes are needed together; combined, works on hardware (CT-016).
-- [CT-016 USB and adb work](steps/20261226T000000Z-CT-016-usb-adb-works.md): adb shell on 6.6.144; image without the timed restart packaged, not tested.
+- [CT-016 USB and adb work](steps/20261226T000000Z-CT-016-usb-adb-works.md): adb shell on 6.6.144; image without the timed restart runs until the SSPM resets the phone (CT-017).
+- [CT-017 SSPM reset](steps/20261226T003000Z-CT-017-sspm-reset.md): the power coprocessor resets the phone after about 21 s; clock test image packaged, not tested.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
