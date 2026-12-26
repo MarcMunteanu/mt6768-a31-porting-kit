@@ -662,6 +662,7 @@ jobs:
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
           bash tools/a31_66_usb.sh configure "$kernel" "$PWD/source-bundle/kernel-modules-6.6"
           bash tools/a31_66_display.sh configure "$kernel"
+          bash tools/a31_66_touch.sh configure "$kernel"
           bash tools/a31_66_native_storage.sh configure
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json
@@ -748,6 +749,7 @@ jobs:
           python3 tools/a31_66_diag_restart.py verify "$kernel"
           bash tools/a31_66_usb.sh verify "$kernel"
           bash tools/a31_66_display.sh verify "$kernel"
+          bash tools/a31_66_touch.sh verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"

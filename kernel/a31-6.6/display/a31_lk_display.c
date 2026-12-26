@@ -80,8 +80,8 @@
 #define LC_ULPM_EN		BIT(1)
 #define DSI_RX_DATA0		0x074
 #define DSI_RACK		0x084
-#define DSI_RD_RDY		BIT(0)
-#define DSI_CMD_DONE		BIT(1)
+#define DSI_RD_RDY		(1U << 0)
+#define DSI_CMD_DONE		(1U << 1)
 #define DSI_CMDQ0		0x200
 #define DSI_CMDQ1		0x204
 #define DSI_WRITE_MEMORY	0x002c3909	/* DCS 0x2c with pixel data */

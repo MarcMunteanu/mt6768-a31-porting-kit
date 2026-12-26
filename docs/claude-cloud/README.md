@@ -17,6 +17,8 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-019 stable 6.6](steps/20261226T015500Z-CT-019-stable-6.6.md): still up at 176 s; the display is the main blocker.
 - [CT-020 first display driver](steps/20261226T023000Z-CT-020-lk-display.md): DRM driver on top of the bootloader display; sends frames, screen black.
 - [CT-021 panel power](steps/20261226T032000Z-CT-021-panel-power.md): Linux cut the panel supplies at boot; with the fix TWRP is visible on 6.6.
+- [CT-023 to CT-026 display hardening](steps/CT-023-display-integration-preparation.md) (ChatGPT): merged in 108335e; that build failed on a type error, fixed in CT-027.
+- [CT-027 touchscreen](steps/20261226T122000Z-CT-027-touch.md): new IST40XX driver, not tested on hardware.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
