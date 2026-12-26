@@ -138,4 +138,6 @@ CT-027  Touchscreen driver (Claude)
   Also fixes the type error that stopped the build of 108335e.
   The kernel name check now uses the author name of the workflow. It stopped run 51943875615 of c279876.
   Built 0bba86f in fork run 51945405248 and packaged the image.
-  Image SHA-256 bad59b6c037a0460fedadbddfdf7f028da4859caefbda7691d1bd0b86bc3c803. Not tested on hardware.
+  Image SHA-256 bad59b6c037a0460fedadbddfdf7f028da4859caefbda7691d1bd0b86bc3c803. Tested on 2026-12-26.
+  Hardware: touch works. The owner confirms that TWRP responds while the phone runs Linux 6.6.144.
+  Still missing: charging, battery level and brightness control.

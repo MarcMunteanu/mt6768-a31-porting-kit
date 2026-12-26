@@ -1,13 +1,12 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 4920e6f, built in fork run 51878698191 (release claude-turbo-20261226-ct021-panel-power).
-- Best hardware result: TWRP is visible on the screen under 6.6.144, with eMMC, USB and an adb shell (CT-021).
+- Last kernel tested on hardware: 0bba86f, built in fork run 51945405248 (release claude-turbo-20261226-ct027-touch).
+- Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
-- Main blocker: no touch input. There is no input device at all. Brightness control and charging are also missing.
+- Main blocker: no charging and no battery level. Brightness control is also missing.
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
-- Touch driver built from 0bba86f and packaged (CT-027, release claude-turbo-20261226-ct027-touch).
-- Next: ask the owner, write the CT-027 image and test touch.
+- Next: charging and battery level (S2MU106).
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

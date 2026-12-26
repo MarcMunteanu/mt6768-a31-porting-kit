@@ -164,6 +164,19 @@
    "display": true,
    "userspace_reached": "TWRP visible on the screen",
    "ends_with": "still running at 208 s"
+  },
+  {
+   "image": "CT-027",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": true,
+   "userspace_reached": "TWRP visible and responds to touch",
+   "ends_with": "still running when checked at 56 s",
+   "touch": true
   }
  ],
  "continuation": {
