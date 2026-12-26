@@ -64,6 +64,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         raise ValueError("timed restart requires diagnostics")
     if restart_after is not None and kind != "recovery":
         raise ValueError("timed restart requires a recovery donor")
+    if kind == "recovery" and not diagnostics:
+        raise ValueError("recovery requires diagnostics to block user data filesystems")
     info = repack.parse_boot_v2(donor)
     page = info["page_size"]
     if len(donor) != SIZE or struct.unpack_from("<I", donor, 12)[0] != KERNEL \
