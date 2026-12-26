@@ -11,24 +11,7 @@
 #include <drm/drm_mipi_dsi.h>
 #include "ea8076-backlight-data.h"
 
-struct a31_ea8076_backlight {
-	unsigned int level;
-	int temperature;
-	u8 otp_normal;
-	u8 otp_hbm;
-	bool calibrated;
-	bool transition_dimming;
-	bool adaptive_control;
-	bool acl_dimming;
-	bool mask_active;
-};
-
-int a31_ea8076_read_otp(struct mipi_dsi_device *dsi,
-			struct a31_ea8076_backlight *state);
-int a31_ea8076_set_otp(struct a31_ea8076_backlight *state,
-		       const u8 *otp, size_t len);
-int a31_ea8076_apply_backlight(struct mipi_dsi_device *dsi,
-				const struct a31_ea8076_backlight *state);
+#include "a31_ea8076.h"
 
 int a31_ea8076_set_otp(struct a31_ea8076_backlight *state,
 		       const u8 *otp, size_t len)
