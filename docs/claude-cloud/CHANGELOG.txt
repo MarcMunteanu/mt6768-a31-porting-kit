@@ -282,3 +282,8 @@ CT-044  Accept that value (Claude)
 CT-045  Wait for the voltage, slow down after an error (Claude)
   b6f9cb6, fork run 52021077562. Image 33 (d69ee9a3): all 32 steps correct, 1.70 GHz and 2.00 GHz, limit by temperature works.
   Android enables the screen after 265 s instead of 346 s. The setup wizard is still slow; memory is the next limit.
+
+CT-046  Compressed /data in the Android test (Claude)
+  With image 33, /data in the RAM disk took 707 MB of 3.3 GB. It now uses zram1 with lz4 and gives freed blocks back.
+  Same SELinux label as the RAM disk. The option zram.num_devices=2 replaces brd.rd_size. No new kernel; not tested yet.
+  Android turns on its own swap (zram0) only after the boot. That already works on 6.6.

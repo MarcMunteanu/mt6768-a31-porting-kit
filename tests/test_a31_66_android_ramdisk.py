@@ -50,7 +50,12 @@ class AndroidRamdiskTests(unittest.TestCase):
 
     def test_script_formats_only_the_ram_disk_and_keeps_shell_variables(self):
         script = tool.RC.decode()
-        self.assertEqual([line.split()[-1] for line in script.split("\n") if "mke2fs" in line], ["/dev/block/ram0"])
+        disk = "/dev/block/" + tool.DISK
+        self.assertEqual([line.split()[-1] for line in script.split("\n") if "mke2fs" in line], [disk])
+        self.assertEqual(tool.DATA.split()[0], disk)
+        # A new zram disk has no size, so the size comes before the format.
+        self.assertLess(script.index("/sys/block/%s/disksize" % tool.DISK), script.index("mke2fs"))
+        self.assertNotIn("zram0", script)
         self.assertNotIn("${", script.replace("$$", ""))
         self.assertNotIn("by-name", script)
 

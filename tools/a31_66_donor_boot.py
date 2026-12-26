@@ -44,8 +44,9 @@ BLOCK_WRITES = b"mmc_block.a31_readonly"
 MAX_RESTART = 600
 # Every restart, also a panic, goes to the recovery partition with the log still in RAM.
 TO_RECOVERY = b"a31_diag_restart.to_recovery"
-# Android gets an empty /data in RAM; the real one stays untouched. init logs without rate limit.
-ANDROID = b"printk.devkmsg=on brd.rd_size=1048576"
+# Android gets an empty /data in compressed RAM (zram1); the real one stays untouched. zram0 is its swap.
+# init logs without rate limit.
+ANDROID = b"printk.devkmsg=on zram.num_devices=2"
 # Creates the display devices of the stock kernel. TWRP must not see them, it draws through DRM.
 DISPLAY = b"a31_disp_mgr.enable"
 # The installed Android was made for 4.14, where SELinux gives all BPF files one label.

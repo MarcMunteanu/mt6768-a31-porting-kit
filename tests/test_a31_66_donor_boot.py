@@ -98,7 +98,7 @@ class DonorBootTests(unittest.TestCase):
     def test_android_image_restarts_into_recovery_and_keeps_data_in_ram(self, _):
         ready = image() + tool.RESTART + tool.TO_RECOVERY
         command = tool.build(donor(b"init\0"), ready, DTB, "boot", restart_after=120)[1]["cmdline"].split()
-        for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "brd.rd_size=1048576"):
+        for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "zram.num_devices=2"):
             self.assertIn(option, command)
         self.assertNotIn("initcall_debug", command)
         self.assertNotIn("a31_disp_mgr.enable=1", command)

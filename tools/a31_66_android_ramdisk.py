@@ -3,7 +3,7 @@
 
 The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
-- /data becomes an empty ext4 RAM disk; the real userdata partition is not mounted at all
+- /data becomes an empty ext4 file system on a compressed RAM disk; the real userdata partition is not mounted at all
 One Magisk overlay script is added. It formats the RAM disk, hides the checkpoint state of the real /data and
 copies the Android errors to the kernel log, the only log that survives the restart.
 The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
@@ -21,7 +21,10 @@ else:
     from a31_66_rtc_dedup import check
 
 BLOCK = "/by-name/"
-DATA = "/dev/block/ram0 /data ext4 noatime,nosuid,nodev wait,formattable,latemount"
+# Android uses zram0 for swap. zram1 has the same SELinux label as an ordinary RAM disk. "discard" gives the
+# memory of deleted files back.
+DISK = "zram1"
+DATA = "/dev/block/" + DISK + " /data ext4 noatime,nosuid,nodev,discard wait,formattable,latemount"
 RC_NAME = b"overlay.d/a31_66_test.rc"
 # The RAM disk is formatted here and not by fs_mgr: vold sends new uevents for all disks when it starts,
 # and ueventd then restores a label that the SELinux domain of mke2fs may not open.
@@ -30,7 +33,8 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # /metadata/vold can hold a pending checkpoint of the real /data. Android must remove it after the boot and
 # restarts when it cannot, so this test gets an empty directory in RAM.
 RC = b"""on early-fs
-    exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/ram0
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo lz4 > /sys/block/zram1/comp_algorithm; echo 2G > /sys/block/zram1/disksize"
+    exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/zram1
     exec u:r:magisk:s0 root root -- /system/bin/mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,rootcontext=u:object_r:vold_metadata_file:s0 tmpfs /metadata/vold
     start a31_66_log
 
