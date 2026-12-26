@@ -1,6 +1,8 @@
 import gzip
 import struct
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from tools import a31_66_donor_boot as tool
 from tools import a31_66_repack_boot as repack
@@ -106,6 +108,29 @@ class DonorBootTests(unittest.TestCase):
         tool.check_filesystem_initcalls(good)
         with self.assertRaisesRegex(ValueError, "ext4_init_fs"):
             tool.check_filesystem_initcalls(good.replace(b"ext4_init_fs", b"other"))
+
+    def test_storage_writes_are_blocked_only_with_a_supporting_kernel(self, _):
+        ready = image() + tool.BLOCK_WRITES
+        for kind, ramdisk in (("boot", b"init\0"), ("recovery", RECOVERY)):
+            command = tool.build(donor(ramdisk), ready, DTB, kind, block_writes=True)[1]["cmdline"]
+            self.assertEqual(command.split().count("mmc_block.a31_readonly=1"), 1)
+        with self.assertRaisesRegex(ValueError, "cannot block storage"):
+            tool.build(donor(RECOVERY), image(), DTB, "recovery", block_writes=True)
+        with self.assertRaisesRegex(ValueError, "requires diagnostics"):
+            tool.build(donor(b"init\0"), ready, DTB, "boot", diagnostics=False, block_writes=True)
+
+    def test_android_images_always_block_storage_writes(self, _):
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            (path / "donor").write_bytes(b"")
+            argv = ["x", "--kind", "boot", "--commit", "c"]
+            for name in ("donor", "bundle", "out", "report"):
+                argv += ["--" + name, str(path / name)]
+            with patch("sys.argv", argv), patch("builtins.print"), \
+                    patch.object(repack, "matched_inputs", return_value=(b"", b"", {})), \
+                    patch.object(tool, "build", return_value=(b"", {})) as build:
+                tool.main()
+        self.assertIs(build.call_args.kwargs["block_writes"], True)
 
     def test_diagnostic_options_replace_old_values(self, _):
         source = bytearray(donor(RECOVERY))

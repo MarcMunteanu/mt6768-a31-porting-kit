@@ -177,3 +177,8 @@ CT-031  Audit of what Android would do to the data (Claude)
   IMEI and calibration partitions can be formatted too if they look empty. They do not look empty now.
   Found the 4.14 boot image of the installed LumiROM, SHA-256 844c53c51fbf6c9c5bf0f2cd039d15144d99c48e2cf470434ebfada6acf7f283.
   Before any Android boot: block all eMMC writes in the kernel and back up the IMEI partitions.
+
+CT-032  Block for all writes to the internal storage (Claude)
+  New boot option mmc_block.a31_readonly=1, off by default. The kernel then refuses writes, discards, erases and
+  raw commands (also RPMB) to the eMMC. User space cannot turn it off. SD cards are not affected.
+  Images with an Android ramdisk always get the option; recovery images get it with --block-writes.

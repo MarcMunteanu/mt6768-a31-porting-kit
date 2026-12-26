@@ -37,6 +37,8 @@ KEEP_CLOCKS = b"clk_ignore_unused"
 # TWRP mounts /data (f2fs) and /metadata (ext4) by itself. A recovery test must not be able to write them.
 FILESYSTEMS = (b"init_f2fs_fs", b"ext4_init_fs")
 NO_USER_DATA = b"initcall_blacklist=" + b",".join(FILESYSTEMS)
+# Kernel option of a31_66_storage_guard.py: refuse every write to the internal storage.
+BLOCK_WRITES = b"mmc_block.a31_readonly"
 # A firmware reset about 19 s after kernel entry (SSPM, CT-017) would clear the log.
 MAX_RESTART = 17
 
@@ -57,7 +59,12 @@ def check_filesystem_initcalls(symbols):
         raise ValueError("cannot block the user data filesystems: " + ", ".join(missing))
 
 
-def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_clocks=False):
+def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_clocks=False,
+          block_writes=False):
+    if block_writes and not diagnostics:
+        raise ValueError("blocking writes requires diagnostics")
+    if block_writes and BLOCK_WRITES not in image:
+        raise ValueError("Image cannot block storage writes")
     if keep_clocks and not diagnostics:
         raise ValueError("keeping unused clocks requires diagnostics")
     if restart_after is not None and not diagnostics:
@@ -95,6 +102,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
             options += restart_options(image, restart_after).split()
         if keep_clocks:
             options.append(KEEP_CLOCKS)
+        if block_writes:
+            options.append(BLOCK_WRITES + b"=1")
         keys = {opt.split(b"=", 1)[0] for opt in options}
         command = b" ".join([opt for opt in original.split() if opt.split(b"=", 1)[0] not in keys] + options)
         if len(command) >= stop - start:
@@ -128,12 +137,16 @@ def main():
     parser.add_argument("--commit", required=True)
     parser.add_argument("--restart-after", type=int, help="restart from Linux after N seconds to keep ramoops")
     parser.add_argument("--keep-unused-clocks", action="store_true", help="add clk_ignore_unused (test only)")
+    parser.add_argument("--block-writes", action="store_true",
+                        help="refuse every write to the internal storage (always on for --kind boot)")
     args = parser.parse_args()
     image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
     if args.kind == "recovery":
         check_filesystem_initcalls((args.bundle / "System.map").read_bytes())
     output, report = build(args.donor.read_bytes(), image, dtb, args.kind,
-                           restart_after=args.restart_after, keep_clocks=args.keep_unused_clocks)
+                           restart_after=args.restart_after, keep_clocks=args.keep_unused_clocks,
+                           # Android could have /data wiped on a kernel without the TEE driver (CT-031).
+                           block_writes=args.block_writes or args.kind == "boot")
     args.out.write_bytes(output)
     args.report.write_text(json.dumps({**provenance, **report}, indent=2) + "\n")
     print(json.dumps(report, indent=2))
