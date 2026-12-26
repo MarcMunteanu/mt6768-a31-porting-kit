@@ -1,0 +1,37 @@
+CT-029 charging on SM-A315F, 2026-12-26
+boot = 20d912e875e79a15b8c5a8c8eb879e0dd965d0907bff914704e35ec1cb1b69bc, recovery unchanged
+Written from the running 6.6.144 kernel with the owner's approval. First image CT-028 over itself, then CT-029.
+Both read back twice with dropped caches, equal, no new storage errors.
+
+uptime, level, voltage, current, temperature (0.1 C), status:
+26s 74% 4112000uV 317000uA 238 Charging
+42s 74% 4113000uV 364000uA 239 Charging
+57s 74% 4115000uV 280000uA 239 Charging
+72s 74% 4116000uV 367000uA 239 Charging
+87s 74% 4118000uV 364000uA 239 Charging
+102s 74% 4118000uV 311000uA 239 Charging
+118s 74% 4120000uV 362000uA 239 Charging
+133s 74% 4120000uV 279000uA 239 Charging
+148s 74% 4120000uV 366000uA 239 Charging
+163s 74% 4121000uV 286000uA 240 Charging
+178s 74% 4123000uV 354000uA 240 Charging
+194s 74% 4118000uV 272000uA 240 Charging
+218s 74% 4123000uV 319000uA 240 Charging
+
+[    0.416719] A31 battery: monitor ready, 25 temperature points
+[    5.609788] A31 battery: 74 %, 4102 mV, 303 mA, read 0
+[    5.609832] A31 battery: temperature 238 (0.1 C), read 0
+[    5.610592] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[    5.613720] A31 battery: charger control from 18: 03 12 12 10 0f 5a 08 09 4f bc aa 16 1a bb 66 10 3f 00 00 00 00 00 55 55 05
+[   68.582028] A31 battery: 74 %, 4116 mV, 366 mA, read 0
+[   68.582079] A31 battery: temperature 239 (0.1 C), read 0
+[   68.582814] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[   68.585858] A31 battery: charger control from 18: 03 12 12 10 0f 5a 08 09 4f bc aa 16 1a bb 66 10 3f 00 00 00 00 00 55 55 05
+[  130.022033] A31 battery: 74 %, 4120 mV, 366 mA, read 0
+[  130.022084] A31 battery: temperature 239 (0.1 C), read 0
+[  130.022818] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[  130.025863] A31 battery: charger control from 18: 03 12 12 10 0f 5a 08 09 4f bc aa 16 1a bb 66 10 3f 00 00 00 00 00 55 55 05
+[  191.462036] A31 battery: 74 %, 4123 mV, 364 mA, read 0
+[  191.462087] A31 battery: temperature 240 (0.1 C), read 0
+[  191.462821] A31 battery: charger status from 0e: 03 00 03 1d 80 04
+[  191.465865] A31 battery: charger control from 18: 03 12 12 10 0f 5a 08 09 4f bc aa 16 1a bb 66 10 3f 00 00 00 00 00 55 55 05

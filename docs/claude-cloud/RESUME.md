@@ -1,15 +1,16 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 0bba86f, built in fork run 51945405248 (release claude-turbo-20261226-ct027-touch).
-- Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027).
+- Last kernel tested on hardware: 7f4a33a, built in fork run 51950934849 (release claude-turbo-20261226-ct029-charging).
+- Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
-- Main blocker: no charging and no battery level. Brightness control is also missing.
+- Missing: brightness control, fast charging, Wi-Fi, sound, GPU and Android itself.
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
 - Battery monitor built from 3111443 and packaged (CT-028, release claude-turbo-20261226-ct028-battery).
 - CT-028 tested: readings are correct, charging stops after 80 seconds because of the charger watchdog.
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
-- Next: ask the owner, write the CT-029 image and check that charging continues past 80 seconds.
+- CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
+- Next: a long charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.
