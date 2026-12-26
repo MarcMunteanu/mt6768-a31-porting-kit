@@ -34,6 +34,11 @@ class DiagRestartTests(unittest.TestCase):
         self.assertIn('if (!stay_awake || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
         self.assertLess(tool.SOURCE.index("if (!source)"), tool.SOURCE.index("__pm_stay_awake(source);"))
 
+    def test_the_wakeup_header_comes_from_device_h(self):
+        # linux/pm_wakeup.h refuses to be included directly.
+        self.assertIn("#include <linux/device.h>", tool.SOURCE)
+        self.assertNotIn("linux/pm_wakeup.h", tool.SOURCE)
+
     def test_recovery_is_requested_only_on_demand_and_checked_first(self):
         self.assertIn('!(to_recovery || (cmd && !strcmp(cmd, "recovery")))', tool.SOURCE)
         self.assertLess(tool.SOURCE.index("head[RR_SIG] != RR_MAGIC"), tool.SOURCE.index("rr_linux = base"))

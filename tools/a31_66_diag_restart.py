@@ -25,6 +25,7 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 #define pr_fmt(fmt) "A31 diag: " fmt
 
 #include <linux/cpumask.h>
+#include <linux/device.h>
 #include <linux/hrtimer.h>
 #include <linux/init.h>
 #include <linux/io.h>
@@ -32,7 +33,6 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 #include <linux/moduleparam.h>
 #include <linux/of.h>
 #include <linux/pid_namespace.h>
-#include <linux/pm_wakeup.h>
 #include <linux/notifier.h>
 #include <linux/reboot.h>
 #include <linux/rcupdate.h>

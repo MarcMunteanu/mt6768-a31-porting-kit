@@ -16,7 +16,6 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
-#include <linux/pm_wakeup.h>
 
 #define KP_MEM(i)		(0x04 + 4 * (i))
 #define KP_DEBOUNCE		0x18
