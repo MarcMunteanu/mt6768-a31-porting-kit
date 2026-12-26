@@ -4,8 +4,8 @@
  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
  "last_verified_build": {
   "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-  "commit": "d12b7f166b4ad53ca555d876af47d76d3f473c4e",
-  "run_id": 51969648614
+  "commit": "bde8587e913af4b56e5282c65df3f50582a20133",
+  "run_id": 51997928877
  },
  "completed": [
   "CT-001",
@@ -36,9 +36,10 @@
   "CT-034",
   "CT-035",
   "CT-036",
-  "CT-037"
+  "CT-037",
+  "CT-038"
  ],
- "waiting_for": "ION, Mali and display manager port",
+ "waiting_for": "permission to write the CT-038 image with the 600 s timer",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -249,11 +250,20 @@
    "storage": true,
    "userspace_reached": "Android services, zygote and surfaceflinger start; adb works",
    "ends_with": "hwcomposer has no display device, services restart; timed restart at 120 s into TWRP"
+  },
+  {
+   "image": "CT-038 Android",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "userspace_reached": "Android draws with the GPU, system_server starts its services",
+   "ends_with": "timed restart at 300 s into TWRP while apps were compiled"
   }
  ],
  "continuation": {
-  "stage": "CT-037",
+  "stage": "CT-038",
   "author": "Claude",
-  "journal": "steps/20261226T185500Z-CT-037-android-services.md"
+  "journal": "steps/20261226T200000Z-CT-038-graphics-interfaces.md"
  }
 }

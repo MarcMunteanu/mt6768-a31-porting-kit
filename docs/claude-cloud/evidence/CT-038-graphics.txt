@@ -1,0 +1,15 @@
+CT-038 Android 16 on 6.6.144 (bde8587), SM-A315G, 2026-12-26
+boot = eb080664ae83e70df5406383faa6c95d00cb17ab2c47590e0794ecb4127d7299, 17 partitions unchanged on the chip
+
+A31 GPU : on: 483999665 Hz, vgpu 700000 uV, vsram 850000 uV, status 06ff7c2c
+mali 13040000.mali: Kernel DDK version r26p0-01eac0
+mali 13040000.mali: GPU identified as 0x2 arch 7.4.0 r1p0 status 0
+A31 disp_mgr: /dev/mtk_disp_mgr is ready, fb0: 0
+[  37.460] A31 disp_mgr: frame 0: 1080x2400 pitch 1088 format 1304: 0, 18695 us
+[  37.504] A31 disp_mgr: frame 3: 1080x2400 pitch 1088 format 1304: 0, 4284 us
+hwcomposer: [HWCDisplay] [Display_0 (type:1)] fps:12.005405,dur:1082.85,max:83.87,min:82.61
+SystemServerTiming: StartPackageManagerService took to complete: 17576ms
+SystemServerTiming: UpdatePackagesIfNeeded took to complete: 226729ms
+
+init.svc.surfaceflinger and init.svc.vendor.hwcomposer-2-1: running from 45 s to 301 s after the reboot command
+screencap over adb: 1080x2400, "Powered by Android" boot picture

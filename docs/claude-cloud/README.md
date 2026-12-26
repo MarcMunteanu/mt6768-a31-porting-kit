@@ -29,6 +29,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-035 Trustonic driver](steps/20261226T224500Z-CT-035-trustonic-driver.md): the secure world answers on 6.6; the first test panicked and was fixed.
 - [CT-036 /data in RAM](steps/20261226T184400Z-CT-036-data-ram-disk.md): Trustonic daemon and keymaster work, Android reaches post-fs-data; the /data format was fixed.
 - [CT-037 Android services](steps/20261226T185500Z-CT-037-android-services.md): zygote, surfaceflinger and adb start on 6.6; the display, ION and Mali interfaces are missing.
+- [CT-038 graphics interfaces](steps/20261226T200000Z-CT-038-graphics-interfaces.md): Mali, ION, GED and the display manager work on 6.6; Android 16 draws its boot picture.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

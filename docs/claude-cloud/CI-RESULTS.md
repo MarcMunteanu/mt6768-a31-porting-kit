@@ -63,3 +63,7 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 6c32cef | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51981816962) | failure: unset return value in mcp.c | 2 min 44 s |
 | d0585ae | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51982223877) | success, bundle kept | 17 min 6 s |
 | 33de3c8 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51984658858) | success, bundle kept | 9 min 19 s |
+| 26f5929 | [Quick graphics compile](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51995081931) | failure: two porting errors in Mali | - |
+| 403bfcd | [Quick graphics compile](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51995588060) | success | - |
+| f02d88c | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51995945047) | success, bundle kept | 14 min 50 s |
+| bde8587 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51997928877) | success, bundle kept | 9 min 19 s |
