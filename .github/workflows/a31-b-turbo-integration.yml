@@ -25,7 +25,7 @@ jobs:
   inventory:
     runs-on: ubuntu-24.04
     env:
-      KBUILD_BUILD_USER: ML
+      KBUILD_BUILD_USER: "LUXURY KERNEL made by ML×MM"
       KBUILD_BUILD_HOST: LUXURY-KERNEL
     steps:
       - uses: actions/checkout@v4
