@@ -14,6 +14,8 @@
 #include <linux/iio/consumer.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_platform.h>
+#include <linux/platform_device.h>
 #include <linux/power_supply.h>
 #include <linux/property.h>
 #include <linux/string.h>
@@ -70,6 +72,7 @@
 struct a31_battery {
 	struct i2c_client *client;
 	struct power_supply *psy;
+	struct power_supply *usb;
 	struct delayed_work poll_work;
 	unsigned int polls;
 	const char *blocked;
@@ -193,6 +196,11 @@ static int a31_get_temp(struct a31_battery *bat, int *decidegree)
 	return 0;
 }
 
+static bool a31_input_present(int status0)
+{
+	return CHG_INPUT(status0) == CHG_INPUT_VALID || CHG_INPUT(status0) == CHG_INPUT_IDLE;
+}
+
 static int a31_get_status(struct a31_battery *bat, int *status)
 {
 	int input = a31_charger_read(bat, CHG_STATUS0);
@@ -201,12 +209,11 @@ static int a31_get_status(struct a31_battery *bat, int *status)
 
 	if (input < 0 || charge < 0 || mode < 0)
 		return -EIO;
-	input = CHG_INPUT(input);
-	if (input != CHG_INPUT_VALID && input != CHG_INPUT_IDLE)
+	if (!a31_input_present(input))
 		*status = POWER_SUPPLY_STATUS_DISCHARGING;
 	else if (bat->blocked && !strcmp(bat->blocked, "full"))
 		*status = POWER_SUPPLY_STATUS_FULL;
-	else if (input == CHG_INPUT_VALID && !CHG_FAULT(charge) &&
+	else if (CHG_INPUT(input) == CHG_INPUT_VALID && !CHG_FAULT(charge) &&
 		 (mode & CHG_MODE_MASK) == CHG_MODE_CHARGE)
 		*status = POWER_SUPPLY_STATUS_CHARGING;
 	else
@@ -218,6 +225,7 @@ static int a31_battery_get(struct power_supply *psy, enum power_supply_property 
 			   union power_supply_propval *val)
 {
 	struct a31_battery *bat = power_supply_get_drvdata(psy);
+	int ret;
 
 	switch (property) {
 	case POWER_SUPPLY_PROP_STATUS:
@@ -233,6 +241,15 @@ static int a31_battery_get(struct power_supply *psy, enum power_supply_property 
 	case POWER_SUPPLY_PROP_TECHNOLOGY:
 		val->intval = POWER_SUPPLY_TECHNOLOGY_LION;
 		return 0;
+	case POWER_SUPPLY_PROP_PRESENT:
+		ret = a31_charger_read(bat, CHG_STATUS3);
+		if (ret < 0)
+			return ret;
+		val->intval = !!(ret & CHG_BATTERY_PRESENT);
+		return 0;
+	case POWER_SUPPLY_PROP_HEALTH:
+		val->intval = bat->fault ? POWER_SUPPLY_HEALTH_UNSPEC_FAILURE : POWER_SUPPLY_HEALTH_GOOD;
+		return 0;
 	default:
 		return -EINVAL;
 	}
@@ -245,6 +262,8 @@ static enum power_supply_property a31_battery_properties[] = {
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_TECHNOLOGY,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_HEALTH,
 };
 
 static const struct power_supply_desc a31_battery_desc = {
@@ -253,6 +272,30 @@ static const struct power_supply_desc a31_battery_desc = {
 	.properties = a31_battery_properties,
 	.num_properties = ARRAY_SIZE(a31_battery_properties),
 	.get_property = a31_battery_get,
+};
+
+static int a31_usb_get(struct power_supply *psy, enum power_supply_property property,
+		       union power_supply_propval *val)
+{
+	int input = a31_charger_read(power_supply_get_drvdata(psy), CHG_STATUS0);
+
+	if (property != POWER_SUPPLY_PROP_ONLINE)
+		return -EINVAL;
+	if (input < 0)
+		return input;
+	val->intval = a31_input_present(input);
+	return 0;
+}
+
+static enum power_supply_property a31_usb_properties[] = { POWER_SUPPLY_PROP_ONLINE };
+
+/* The kind of charger is not known, and the input limit is the one for USB. */
+static const struct power_supply_desc a31_usb_desc = {
+	.name = "usb",
+	.type = POWER_SUPPLY_TYPE_USB,
+	.properties = a31_usb_properties,
+	.num_properties = ARRAY_SIZE(a31_usb_properties),
+	.get_property = a31_usb_get,
 };
 
 static void a31_log_charger(struct a31_battery *bat, const char *name, u8 first, unsigned int count)
@@ -302,7 +345,7 @@ static int a31_control_charge(struct a31_battery *bat)
 	} else {
 		if (CHG_FAULT(status) > CHG_FAULT_WATCHDOG)
 			bat->fault = true;
-		else if (CHG_INPUT(input) != CHG_INPUT_VALID && CHG_INPUT(input) != CHG_INPUT_IDLE)
+		else if (!a31_input_present(input))
 			bat->fault = false;
 		state.charging = mode == CHG_MODE_CHARGE;
 		state.watchdog = !!(watchdog & CHG_WATCHDOG_ON);
@@ -353,6 +396,7 @@ static void a31_battery_poll(struct work_struct *work)
 		pr_err("charge control: %d\n", ret);
 	if (!(bat->polls++ % POLLS_PER_LOG))
 		a31_battery_log(bat);
+	power_supply_changed(bat->usb);
 	power_supply_changed(bat->psy);
 	schedule_delayed_work(&bat->poll_work, POLL_PERIOD);
 }
@@ -381,6 +425,7 @@ static int a31_battery_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct power_supply_config config = { };
+	struct platform_device *place;
 	struct a31_battery *bat;
 	int start, state;
 
@@ -402,9 +447,22 @@ static int a31_battery_probe(struct i2c_client *client)
 
 	config.drv_data = bat;
 	config.of_node = dev->of_node;
-	bat->psy = devm_power_supply_register(dev, &a31_battery_desc, &config);
-	if (IS_ERR(bat->psy))
+	/*
+	 * Android may only read a battery below the stock node samsung_mobile_device:battery. Without
+	 * a level it assumes 0 % and turns the phone off.
+	 */
+	place = bat->stock ? of_find_device_by_node(bat->stock) : NULL;
+	if (!place)
+		pr_warn("no stock battery device, Android will not find the battery\n");
+	/* Not managed: managed resources would belong to the other device. */
+	bat->usb = power_supply_register(place ? &place->dev : dev, &a31_usb_desc, &config);
+	if (IS_ERR(bat->usb))
+		return dev_err_probe(dev, PTR_ERR(bat->usb), "cannot register the cable\n");
+	bat->psy = power_supply_register(place ? &place->dev : dev, &a31_battery_desc, &config);
+	if (IS_ERR(bat->psy)) {
+		power_supply_unregister(bat->usb);
 		return dev_err_probe(dev, PTR_ERR(bat->psy), "cannot register\n");
+	}
 	pr_info("monitor ready, %u temperature points\n", bat->points);
 	schedule_delayed_work(&bat->poll_work, 5 * HZ);
 	return 0;

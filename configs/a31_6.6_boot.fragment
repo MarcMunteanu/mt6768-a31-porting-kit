@@ -24,6 +24,9 @@ CONFIG_CGROUPS=y
 CONFIG_SECCOMP=y
 CONFIG_SECURITY_SELINUX=y
 CONFIG_MODULES=y
+# Android turns on 2 GB of compressed swap after the boot; our images load no module for it.
+CONFIG_ZSMALLOC=y
+CONFIG_ZRAM=y
 
 
 # Kernel release branding; upstream VERSION/PATCHLEVEL/SUBLEVEL stay unchanged.

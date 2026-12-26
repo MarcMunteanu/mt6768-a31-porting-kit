@@ -76,6 +76,14 @@ class BatteryTests(unittest.TestCase):
             millivolt = raw * full // steps
             self.assertLessEqual(abs(round(millivolt * steps / full) - raw), 3)
 
+    def test_android_finds_the_battery_at_the_stock_device(self):
+        # The policy of the phone lets the health service read only below samsung_mobile_device:battery.
+        self.assertIn("of_find_device_by_node(bat->stock)", DRIVER)
+        self.assertEqual(DRIVER.count("power_supply_register(place ? &place->dev : dev,"), 2)
+        for name in ("CAPACITY", "PRESENT", "HEALTH", "STATUS"):
+            self.assertIn("\tPOWER_SUPPLY_PROP_%s,\n" % name, DRIVER)
+        self.assertIn("a31_usb_properties[] = { POWER_SUPPLY_PROP_ONLINE }", DRIVER)
+
     def test_the_gauge_is_enabled_only_together_with_the_driver(self):
         dts = (ROOT / "kernel/a31-6.6/dts/a31-s2mu106-mfd.dts").read_text(encoding="utf-8")
         node = dts[dts.index("s2mu106-fuelgauge@3B"):]
