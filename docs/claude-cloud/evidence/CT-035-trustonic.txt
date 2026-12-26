@@ -1,0 +1,16 @@
+CT-035 Trustonic 410 on 6.6.144, SM-A315G, 2026-12-26
+boot = 4ef6e2648851afabe6bed72a34d8b10994902f5b411875734eadfde8c8f5865f, 17 partitions unchanged
+
+[    0.399583] Trustonic TEE: nq_start: SSIQ from dts is 0x000000be
+[    0.399893] Trustonic TEE: tee_scheduler: registered log buffer of size 262144
+[    0.399918] Trustonic TEE: mtk(1)|MTK: t-base-MTK-A64-Android-410a-V107-20190917_223909_73476_99814
+[    0.399980] Trustonic TEE: nq_boot_tee: irq_d->hwirq is 0x149
+[    0.400341]     version_mci       = 0x00010007
+[    0.400516] probe of mobicore returned 0 after 1333 usecs
+[   13.035454] init: Service 'exec 3 (/system/bin/chcon u:object_r:userdata_block_device:s0 /dev/block/ram0)' exited with status 0
+[   13.036683] init: Command 'start a31_66_log' failed: Cannot find '/system/bin/logcat': Permission denied
+[   13.836460] Trustonic TEE: admin_open: daemon connection open, TGID 316
+[   13.840976] Internal error: UBSAN: array index out of bounds: 00000000f2005512 [#1] PREEMPT SMP
+[   13.841058] pc : nq_session_notify+0x1e8/0x1ec
+[   13.985932] Kernel panic - not syncing: UBSAN: array index out of bounds: Fatal exception
+[   17.129397] A31 diag: next boot is recovery (0x12345674)

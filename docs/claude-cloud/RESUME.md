@@ -1,9 +1,10 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 8074dd4, built in fork run 51976731454 (release claude-turbo-20261226-ct033-reboot-recovery).
+- Last kernel tested on hardware: d0585ae, built in fork run 51982223877 (CT-035).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 reaches the second stage of init on 6.6 and stops at late-fs, waiting for the Trustonic daemon (CT-034).
-- Missing: Trustonic, fast charging, Wi-Fi, sound, GPU and the rest of the Android boot.
+- The Trustonic driver talks to the secure world on 6.6. The first test panicked at the first session; fixed in 33de3c8, not tested yet (CT-035).
+- Missing: fast charging, Wi-Fi, sound, GPU and the rest of the Android boot.
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - From CT-033, "adb reboot recovery" on 6.6 starts the 4.14 TWRP with the log preserved. Older images returned to 6.6.
@@ -12,7 +13,7 @@
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
 - IMEI and calibration partitions are backed up on the owner's computer (nine partitions, verified). Never publish them.
-- Next: port Trustonic 410 to 6.6 and fix the /data RAM disk format (SELinux). The CT-033 Android image is in boot. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Next: write the fixed CT-035 Android image with permission (adf0b6a2, ready) and read pstore from TWRP. The image in boot (4ef6e264) panics. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

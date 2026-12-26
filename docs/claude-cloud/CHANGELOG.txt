@@ -203,3 +203,11 @@ CT-034  First Android boot on 6.6: init second stage (Claude)
   It stops waiting for the Trustonic daemon, which needs a kernel driver that 6.6 does not have yet.
   After 120 s the phone went back to TWRP by itself with the log. 17 partitions are unchanged.
   Android tried to ask for a data wipe and the write block stopped it.
+
+CT-035  Trustonic secure world driver on 6.6 (Claude)
+  Ported the stock 410 driver with tools/a31_66_tee.py. The newer drivers of the 6.6 tree use another protocol version.
+  Tested on SM-A315G: the secure world answers (MCI 1.7). The kernel then panicked at the first session because the
+  message queue was declared with one element (UBSAN). Fixed in 33de3c8. 17 partitions are unchanged.
+  The test ramdisk labels the /data RAM disk for mke2fs and copies Android errors to the kernel log.
+  Tested image SHA-256 4ef6e2648851afabe6bed72a34d8b10994902f5b411875734eadfde8c8f5865f.
+  Fixed image ready and not flashed, SHA-256 adf0b6a29a2ac13a5e615603a12ca39d570bef4fb92bc0528f52544b8520de79.

@@ -26,6 +26,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-032 eMMC write block](steps/20261226T190000Z-CT-032-emmc-write-block.md): refuses every write to the internal storage until reboot, works on SM-A315G.
 - [CT-033 first Android image](steps/20261226T210000Z-CT-033-android-first-image.md): 6.6 returns to TWRP without buttons (tested); data-safe Android image ready, not flashed.
 - [CT-034 Android second stage](steps/20261226T221000Z-CT-034-android-second-stage.md): Android 16 runs init up to late-fs on 6.6, data untouched; Trustonic is the blocker.
+- [CT-035 Trustonic driver](steps/20261226T224500Z-CT-035-trustonic-driver.md): the secure world answers on 6.6; a panic at the first session is fixed and waits for a test.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

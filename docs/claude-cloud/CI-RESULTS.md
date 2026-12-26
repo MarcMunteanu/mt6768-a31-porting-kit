@@ -59,3 +59,7 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 8074dd4 | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731455) | success | 26 s |
 | 8074dd4 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731452) | success | 48 s |
 | 8074dd4 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731454) | success, bundle kept | 7 min 58 s |
+| 3bc03d3 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51981317848) | failure: system_freezing_cnt does not exist in 6.6 | 3 min 22 s |
+| 6c32cef | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51981816962) | failure: unset return value in mcp.c | 2 min 44 s |
+| d0585ae | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51982223877) | success, bundle kept | 17 min 6 s |
+| 33de3c8 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51984658858) | success, bundle kept | 9 min 19 s |

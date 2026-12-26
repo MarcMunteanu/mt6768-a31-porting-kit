@@ -33,9 +33,10 @@
   "CT-031",
   "CT-032",
   "CT-033",
-  "CT-034"
+  "CT-034",
+  "CT-035 driver"
  ],
- "waiting_for": "nothing; next is the Trustonic driver",
+ "waiting_for": "permission to write the fixed CT-035 Android image",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -222,11 +223,19 @@
    "storage": true,
    "userspace_reached": "Android second stage init, late-fs",
    "ends_with": "timed restart into TWRP at 120 s"
+  },
+  {
+   "image": "CT-035 Android",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "userspace_reached": "Android second stage init, post-fs; secure world answers",
+   "ends_with": "UBSAN panic in nq_session_notify at 13.84 s, restart into TWRP"
   }
  ],
  "continuation": {
-  "stage": "CT-034",
+  "stage": "CT-035",
   "author": "Claude",
-  "journal": "steps/20261226T221000Z-CT-034-android-second-stage.md"
+  "journal": "steps/20261226T224500Z-CT-035-trustonic-driver.md"
  }
 }
