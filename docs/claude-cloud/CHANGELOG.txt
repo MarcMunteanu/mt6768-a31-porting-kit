@@ -135,4 +135,5 @@ CT-023 to CT-026  Display driver hardening and optional panel readback (ChatGPT)
 CT-027  Touchscreen driver (Claude)
   New driver for the Imagis IST40XX chip, based on the Samsung source. It reads touches and never writes the chip flash.
   It uses the chip description that is already in the stock overlay.
-  Also fixes the type error that stopped the build of 108335e. Not tested on hardware.
+  Also fixes the type error that stopped the build of 108335e.
+  The kernel name check now uses the author name of the workflow. It stopped run 51943875615 of c279876. Not tested on hardware.
