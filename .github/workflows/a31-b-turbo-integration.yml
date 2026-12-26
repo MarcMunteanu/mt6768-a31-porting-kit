@@ -664,6 +664,7 @@ jobs:
           bash tools/a31_66_display.sh configure "$kernel"
           bash tools/a31_66_touch.sh configure "$kernel"
           bash tools/a31_66_battery.sh configure "$kernel"
+          python3 tools/a31_66_tee.py configure "$kernel" "$PWD/source-bundle/a31-stock"
           python3 tools/a31_66_storage_guard.py configure "$kernel"
           git -C "$kernel" diff -- drivers/mmc/core > reports/a31-storage-guard.patch
           bash tools/a31_66_native_storage.sh configure
@@ -755,6 +756,7 @@ jobs:
           bash tools/a31_66_touch.sh verify "$kernel"
           bash tools/a31_66_battery.sh verify "$kernel"
           python3 tools/a31_66_storage_guard.py verify "$kernel"
+          python3 tools/a31_66_tee.py verify "$kernel"
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"

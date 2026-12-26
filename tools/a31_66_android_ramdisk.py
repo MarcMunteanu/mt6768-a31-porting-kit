@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Make the ramdisk of an owner-supplied A31 boot image safe for a first Android test on 6.6.
 
-Only the fstab files inside the ramdisk change:
+The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
 - /data becomes an empty ext4 RAM disk; the real userdata partition is not mounted at all
+One Magisk overlay script is added. It gives the RAM disk the SELinux label that mke2fs needs and
+copies the Android errors to the kernel log, the only log that survives the restart.
 The kernel write block (a31_66_storage_guard.py) stays the real protection. This lets Android get
 further with that block on.
 """
@@ -20,6 +22,16 @@ else:
 
 BLOCK = "/by-name/"
 DATA = "/dev/block/ram0 /data ext4 noatime,nosuid,nodev wait,formattable,latemount"
+RC_NAME = b"overlay.d/a31_66_test.rc"
+RC = b"""on early-fs
+    exec u:r:magisk:s0 root root -- /system/bin/chcon u:object_r:userdata_block_device:s0 /dev/block/ram0
+    start a31_66_log
+
+service a31_66_log /system/bin/logcat -v brief -b main,system,crash -f /dev/kmsg *:E
+    user root
+    seclabel u:r:magisk:s0
+    disabled
+"""
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
@@ -76,7 +88,12 @@ def unsafe_lines(ramdisk):
 
 def transform(ramdisk):
     changed, items = 0, []
-    for fields, name, content in entries(ramdisk):
+    original = list(entries(ramdisk))
+    names = [name for _, name, _ in original]
+    check(b"overlay.d" in names and RC_NAME not in names, "ramdisk has no Magisk overlay or is already changed")
+    for fields, name, content in original:
+        if name == b"TRAILER!!!":
+            items.append(([max(f[0] for f, _, _ in original) + 1, 0o100644, 0, 0, 1] + [0] * 8, RC_NAME, RC))
         if name.split(b"/")[-1].startswith(b"fstab."):
             content = fstab(content.decode()).encode()
             changed += 1

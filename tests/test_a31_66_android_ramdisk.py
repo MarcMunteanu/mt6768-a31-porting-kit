@@ -27,21 +27,26 @@ class AndroidRamdiskTests(unittest.TestCase):
         for same in (0, 5, 6, 7):
             self.assertEqual(new[same], old[same])
 
-    def test_only_fstab_files_change(self):
-        files = [(b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
+    def test_only_fstab_files_change_and_the_script_is_added(self):
+        files = [(b"overlay.d", b""), (b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
         result = list(tool.entries(tool.transform(archive(files))))
-        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [b"TRAILER!!!"])
-        self.assertEqual(result[0][2], b"abc")
-        for _, _, body in result[1:3]:
+        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, b"TRAILER!!!"])
+        self.assertEqual(result[1][2], b"abc")
+        self.assertEqual(result[4][2], tool.RC)
+        for _, _, body in result[2:4]:
             self.assertEqual(body.decode(), tool.fstab(FSTAB))
-        self.assertEqual(result[1][0][1], 0o100640)
+        self.assertEqual(result[2][0][1], 0o100640)
+        with self.assertRaisesRegex(ValueError, "already changed"):
+            tool.transform(tool.transform(archive(files)))
 
     def test_unexpected_input_is_rejected(self):
         for text in ("", FSTAB + FSTAB, FSTAB + B + "x /x f2fs rw wait"):
             with self.assertRaises(ValueError):
                 tool.fstab(text)
         with self.assertRaisesRegex(ValueError, "no fstab"):
-            tool.transform(archive([(b"init", b"abc")]))
+            tool.transform(archive([(b"overlay.d", b""), (b"init", b"abc")]))
+        with self.assertRaisesRegex(ValueError, "Magisk"):
+            tool.transform(archive([(b"fstab.mt6768", FSTAB.encode())]))
 
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
