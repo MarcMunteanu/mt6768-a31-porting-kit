@@ -30,6 +30,7 @@ jobs:
           "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
             configs/a31_6.6_{ebpf,boot,storage}.fragment
           "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
+          bash tools/a31_66_display.sh configure "$kernel"
           status=0
           for tool in mali ion disp; do
             test -f "tools/a31_66_$tool.py" || continue

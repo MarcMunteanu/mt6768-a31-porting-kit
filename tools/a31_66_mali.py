@@ -194,6 +194,9 @@ EDITS = [
     # linux/minmax.h has these names now.
     ("mali_malisw.h", "#define MIN(x, y)	((x) < (y) ? (x) : (y))\n", "#include <linux/minmax.h>\n", 1),
     ("mali_malisw.h", "#define MAX(x, y)	((x) < (y) ? (y) : (x))\n", "", 1),
+    ("backend/gpu/mali_kbase_time.c", "= arch_counter_get_cntvct()", "= __arch_counter_get_cntvct()", 1),
+    ("backend/gpu/mali_kbase_jm_rb.c", "				[katom->slot_nr]);\n\n	case KBASE_ATOM_GPU_RB_READY:",
+     "				[katom->slot_nr]);\n		fallthrough;\n	case KBASE_ATOM_GPU_RB_READY:", 1),
     ("mali_kbase_dummy_job_wa.c", "in_range(", "blob_in_range(", 5),
     ("mali_kbase_hwcnt_reader.h", "#include <stddef.h>", "#include <linux/stddef.h>", 1),
     ("mali_kbase_sync.h", "ksys_close(fd)", "close_fd(fd)", 1),

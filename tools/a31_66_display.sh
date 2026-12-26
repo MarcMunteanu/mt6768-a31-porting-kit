@@ -10,7 +10,8 @@ case "$1" in
     # The panel must keep the power that LK gave it.
     python3 "$tools/a31_66_fixed_gpio.py" "$2/drivers/regulator/fixed.c"
     tiny="$2/drivers/gpu/drm/tiny"
-    cp "$source/display/a31_lk_display.c" "$source/display/a31_brightness.h" "$tiny/"
+    cp "$source/display/a31_lk_display.c" "$source/display/a31_brightness.h" \
+      "$source/display/a31_display.h" "$tiny/"
     printf '\nobj-$(CONFIG_DRM_A31_LK)\t+= a31_lk_display.o\n' >> "$tiny/Makefile"
     cat >> "$tiny/Kconfig" <<'K'
 
