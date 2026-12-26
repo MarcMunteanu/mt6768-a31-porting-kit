@@ -6,6 +6,8 @@
 With mmc_block.a31_readonly=1 the MMC block driver rejects writes, discards, erases and raw
 commands (including RPMB) for the eMMC. All its partitions share this path. User space cannot
 turn it off. The option is off by default. SD cards are not affected.
+Root can also turn it on later through /sys/module/mmc_block/parameters/a31_readonly. Requests
+that the driver already accepted are not stopped, so run sync first.
 """
 import argparse
 from pathlib import Path
@@ -18,12 +20,32 @@ OPTION = "mmc_block.a31_readonly"
 
 QUEUE = (("static inline bool mmc_cqe_dcmd_busy(struct mmc_queue *mq)\n", """\
 static bool a31_readonly;
-module_param(a31_readonly, bool, 0444);
+
+/* User space may turn this on, never off: only a reboot does that. */
+static int a31_readonly_set(const char *val, const struct kernel_param *kp)
+{
+	bool on;
+	int ret = kstrtobool(val, &on);
+
+	if (ret)
+		return ret;
+	if (!on)
+		return READ_ONCE(a31_readonly) ? -EPERM : 0;
+	WRITE_ONCE(a31_readonly, true);
+	pr_info("A31 storage: write block is on until reboot\\n");
+	return 0;
+}
+
+static const struct kernel_param_ops a31_readonly_ops = {
+	.set = a31_readonly_set,
+	.get = param_get_bool,
+};
+module_param_cb(a31_readonly, &a31_readonly_ops, &a31_readonly, 0644);
 MODULE_PARM_DESC(a31_readonly, "Refuse every write to the internal storage");
 
 bool mmc_a31_readonly(struct mmc_card *card)
 {
-	return a31_readonly && mmc_card_mmc(card);
+	return READ_ONCE(a31_readonly) && mmc_card_mmc(card);
 }
 
 """), ("\tissue_type = mmc_issue_type(mq, req);\n\n\tspin_lock_irq(&mq->lock);\n\n\tif (mq->recovery_needed", """\

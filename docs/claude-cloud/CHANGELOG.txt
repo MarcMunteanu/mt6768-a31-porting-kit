@@ -181,4 +181,5 @@ CT-031  Audit of what Android would do to the data (Claude)
 CT-032  Block for all writes to the internal storage (Claude)
   New boot option mmc_block.a31_readonly=1, off by default. The kernel then refuses writes, discards, erases and
   raw commands (also RPMB) to the eMMC. User space cannot turn it off. SD cards are not affected.
+  Root can turn it on while running (sysfs), so it can be tested in TWRP; a reboot clears it.
   Images with an Android ramdisk always get the option; recovery images get it with --block-writes.

@@ -25,7 +25,10 @@ class StorageGuardTests(unittest.TestCase):
         self.assertLess(result.index("return BLK_STS_IOERR"), result.index("spin_lock_irq"))
 
     def test_user_space_cannot_turn_it_off(self):
-        self.assertIn("module_param(a31_readonly, bool, 0444)", tool.QUEUE[0][1])
+        code = tool.QUEUE[0][1]
+        self.assertIn("return READ_ONCE(a31_readonly) ? -EPERM : 0;", code)
+        self.assertNotIn("a31_readonly = ", code)
+        self.assertEqual(code.count("WRITE_ONCE(a31_readonly, true)"), code.count("WRITE_ONCE("))
 
     def test_packaging_uses_the_same_option(self):
         self.assertEqual(donor.BLOCK_WRITES.decode(), tool.OPTION)
