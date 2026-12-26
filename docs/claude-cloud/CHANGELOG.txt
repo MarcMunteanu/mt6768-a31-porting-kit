@@ -194,3 +194,6 @@ CT-033  First Android test image: safe ramdisk and automatic return to TWRP (Cla
   a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic. The timed restart accepts up to 600 s.
   a31_66_android_ramdisk.py mounts the eMMC partitions read-only and puts an empty /data in RAM.
   Android images are rejected if their ramdisk could format or mount the owner's data, or cannot return to recovery.
+  Tested on SM-A315G: "adb reboot recovery" on 6.6 starts the 4.14 TWRP without buttons, and the 6.6 log survives.
+  TWRP image SHA-256 6f54feefb8b270228791f15bc353412cc19437dacb2d7161958b33140d277065.
+  Android image ready and not flashed, SHA-256 3da6fc4a89080e08d75dd06f469a5f6d8c80ad334e763a0e965971f206bb1dcb.

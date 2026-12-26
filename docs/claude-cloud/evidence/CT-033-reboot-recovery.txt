@@ -1,0 +1,13 @@
+CT-033 reboot to recovery on SM-A315G, 2026-12-26
+boot = 6f54feefb8b270228791f15bc353412cc19437dacb2d7161958b33140d277065, recovery unchanged
+
+6.6 boot:
+[    0.024602] A31 diag: restart record sig 0x43474244, linux part at 0x140 (header 0x140)
+
+adb reboot recovery, then uname in the next boot:
+4.14.186 Atrocious Kernel V:6-public0
+
+console-ramoops read from 4.14 (262132 bytes):
+[   26.415563] LUXURY_MARK_20
+[   26.510408] reboot: Restarting system with command 'recovery'
+[   26.510426] A31 diag: next boot is recovery (0x12345674)

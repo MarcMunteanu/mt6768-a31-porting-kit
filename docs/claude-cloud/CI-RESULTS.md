@@ -55,3 +55,7 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 28a3372 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973877357) | superseded by the 98f4e0d push | not finished |
 | 98f4e0d | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973939507) | success | 59 s |
 | 98f4e0d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51973939458) | success, bundle kept | 8 min 35 s |
+| 8074dd4 | [ELF audit](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731477) | success | 18 s |
+| 8074dd4 | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731455) | success | 26 s |
+| 8074dd4 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731452) | success | 48 s |
+| 8074dd4 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51976731454) | success, bundle kept | 7 min 58 s |
