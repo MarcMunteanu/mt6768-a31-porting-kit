@@ -16,7 +16,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-018 firmware clocks and DRAM supply](steps/20261226T013000Z-CT-018-firmware-clocks-dram-supply.md): SSPM and SPM clocks, vdram2 and va09 stay on; works on hardware.
 - [CT-019 stable 6.6](steps/20261226T015500Z-CT-019-stable-6.6.md): still up at 176 s; the display is the main blocker.
 - [CT-020 first display driver](steps/20261226T023000Z-CT-020-lk-display.md): DRM driver on top of the bootloader display; sends frames, screen black.
-- [CT-021 panel power](steps/20261226T032000Z-CT-021-panel-power.md): Linux cut the panel supplies at boot; fix not tested.
+- [CT-021 panel power](steps/20261226T032000Z-CT-021-panel-power.md): Linux cut the panel supplies at boot; with the fix TWRP is visible on 6.6.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

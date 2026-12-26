@@ -123,4 +123,6 @@ CT-021  Keep the panel powered at boot (Claude)
   Linux 6.6 ignored that mark and drove the pins low at 0.2 s, so the panel lost the setup done by the bootloader.
   The fixed regulator driver now leaves marked pins as they are, like the stock kernel. Not tested on hardware.
   Built 4920e6f in fork run 51878698191 and packaged the image.
-  Image SHA-256 d08da2afd9fa648b0a76a0f364af7ae543ebc1f638b370c2c7bdc745d1041d30. Not flashed yet.
+  Image SHA-256 d08da2afd9fa648b0a76a0f364af7ae543ebc1f638b370c2c7bdc745d1041d30. Tested on 2026-12-26.
+  Hardware: the display works. The owner sees TWRP on the screen while the phone runs Linux 6.6.144.
+  Still missing: touch, brightness control and charging.

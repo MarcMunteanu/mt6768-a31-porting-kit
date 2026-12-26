@@ -27,7 +27,7 @@
     "CT-017",
     "CT-018"
   ],
-  "waiting_for": "owner approval to flash the CT-021 image",
+  "waiting_for": "nothing; next is the touch controller",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -140,6 +140,30 @@
       "display": false,
       "userspace_reached": "second stage init and adbd, recovery crashes without a display",
       "ends_with": "still running at 176 s"
+    },
+    {
+      "image": "CT-020",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "TWRP runs, screen black",
+      "ends_with": "still running after several minutes"
+    },
+    {
+      "image": "CT-021",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": true,
+      "userspace_reached": "TWRP visible on the screen",
+      "ends_with": "still running at 208 s"
     }
   ],
   "continuation": {

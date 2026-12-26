@@ -1,11 +1,12 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 3e739d7, built in fork run 51852802079.
-- Best hardware result: the CT-015 image runs eMMC, second-stage recovery init, USB and an adb shell (CT-016).
+- Last kernel tested on hardware: 4920e6f, built in fork run 51878698191 (release claude-turbo-20261226-ct021-panel-power).
+- Best hardware result: TWRP is visible on the screen under 6.6.144, with eMMC, USB and an adb shell (CT-021).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
-- Main blocker: there is no display. The recovery program crashes because of it.
-- When adb connects, run "adb shell stop recovery" first: TWRP could mount /data with 6.6.
-- CT-020 image on hardware: TWRP runs on 6.6 and frames are sent, but the screen is black. Linux drove the panel power pins low at 0.2 s.
-- Next: flash the CT-021 image (d08da2afd9fa, release claude-turbo-20261226-ct021-panel-power; skip-gpio-request in the fixed regulator driver), once the owner approves. If it is still black, read the panel status over DSI.
+- Main blocker: no touch input. There is no input device at all. Brightness control and charging are also missing.
+- Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
+- Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
+- "adb reboot recovery" returned to 6.6 while TWRP was running. Use Volume Up + Power.
+- Next: port the touch controller.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - Do not test the Android ramdisk: it can format /data.

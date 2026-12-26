@@ -1,0 +1,17 @@
+CT-021 image d08da2afd9fa, selected kernel log lines
+[    0.000000] Linux version 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty (ML@LUXURY-KERNEL) (Ubuntu clang version 18.1.3 (1ubuntu1), Ubuntu LLD 18.1
+[    0.200302] probe of fixed_regulator_lcd_en_3p0_ldo returned 0 after 0 usecs
+[    0.200307] reg-fixed-voltage lcd_fixed_regulator:__gpio_lcd_1P8_en: nonexclusive access to GPIO for (null)
+[    0.200320] probe of fixed_regulator_lcd_en_1p8_ldo returned 0 after 0 usecs
+[    0.200395] reg-fixed-voltage lcd_fixed_regulator:__gpio_lcd_3P0_en: nonexclusive access to GPIO for (null)
+[    0.200412] probe of lcd_fixed_regulator:__gpio_lcd_rst returned 0 after 0 usecs
+[    0.200503] probe of lcd_fixed_regulator:__gpio_lcd_1P8_en returned 0 after 0 usecs
+[    0.200582] probe of lcd_fixed_regulator:__gpio_lcd_3P0_en returned 0 after 0 usecs
+[    0.367655] A31 display: using ovl0.3 mutex0, framebuffer [mem 0x77720000-0x799fffff]
+[    0.368047] A31 display: registered 1080x2400
+[    5.545262] A31 display: frame 1 AR24 little-endian (0x34325241) sent
+[    5.578497] A31 display: frame 2 AR24 little-endian (0x34325241) sent
+[    5.596410] A31 display: frame 3 XR24 little-endian (0x34325258) sent
+[    5.604690] init: Service 'recovery' (pid 128) received signal 11
+[   31.713397] vgpu: disabling
+[   31.713475] vsram_gpu: disabling
