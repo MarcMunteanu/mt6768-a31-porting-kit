@@ -14,6 +14,12 @@ class MaliTests(unittest.TestCase):
                 self.assertNotEqual(old, new)
                 self.assertGreater(count, 0)
 
+    def test_the_list_of_external_images_has_no_fixed_length(self):
+        edits = {name: new for name, _, new, _ in tool.EDITS}
+        self.assertIn("ext_res[];", edits["mali_base_kernel.h"])
+        # The size of the structure no longer includes the first element.
+        self.assertNotIn("count - 1", edits["mali_kbase_softjobs.c"])
+
     def test_the_power_is_fixed(self):
         text = (ROOT / "kernel/a31-6.6/gpu/a31_gpu_power.c").read_text(encoding="utf-8")
         self.assertIn("700000", text)

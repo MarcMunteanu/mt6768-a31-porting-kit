@@ -197,6 +197,10 @@ EDITS = [
     ("backend/gpu/mali_kbase_time.c", "= arch_counter_get_cntvct()", "= __arch_counter_get_cntvct()", 1),
     ("backend/gpu/mali_kbase_jm_rb.c", "				[katom->slot_nr]);\n\n	case KBASE_ATOM_GPU_RB_READY:",
      "				[katom->slot_nr]);\n		fallthrough;\n	case KBASE_ATOM_GPU_RB_READY:", 1),
+    # 6.6 stops the kernel at the second element of an array that is declared with one.
+    ("mali_base_kernel.h", "	struct base_external_resource ext_res[1];", "	struct base_external_resource ext_res[];", 1),
+    ("mali_kbase_softjobs.c", "sizeof(struct base_external_resource) * (count - 1);",
+     "sizeof(struct base_external_resource) * count;", 1),
     ("mali_kbase_dummy_job_wa.c", "in_range(", "blob_in_range(", 5),
     ("mali_kbase_hwcnt_reader.h", "#include <stddef.h>", "#include <linux/stddef.h>", 1),
     ("mali_kbase_sync.h", "ksys_close(fd)", "close_fd(fd)", 1),
