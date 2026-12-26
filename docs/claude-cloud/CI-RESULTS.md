@@ -35,6 +35,13 @@
 | 4920e6f | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51878698119) | success | 29 s |
 | 4920e6f | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51878698131) | success | 44 s |
 | 4920e6f | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51878698191) | success, bundle kept | 10 min 27 s |
+| 108335e | [DTBO contract](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51943245270) | success | not recorded |
+| 108335e | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51943245271) | success | not recorded |
+| 108335e | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51943245280) | failure, type error in a31_lk_display.c | 2 min 54 s |
+| c279876 | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51943875696) | success | 38 s |
+| c279876 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51943875615) | failure, old author name in the kernel name check | 13 min 1 s |
+| 0bba86f | [Parallel gates](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51945405170) | success | 41 s |
+| 0bba86f | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51945405248) | success, bundle kept | 9 min 42 s |
 
 The runs API listed the 00a896a and d6dfd44 runs late; results were read from the run pages.
 

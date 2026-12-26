@@ -1,174 +1,174 @@
 {
-  "schema": 1,
-  "branch": "a31-6.6-claude-turbo",
-  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
-  "last_verified_build": {
-    "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-    "commit": "4920e6fe6334f4f40fda1a8618db16fae0aa59fd",
-    "run_id": 51878698191
+ "schema": 1,
+ "branch": "a31-6.6-claude-turbo",
+ "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
+ "last_verified_build": {
+  "repository": "MarcMunteanu/mt6768-a31-porting-kit",
+  "commit": "4920e6fe6334f4f40fda1a8618db16fae0aa59fd",
+  "run_id": 51878698191
+ },
+ "completed": [
+  "CT-001",
+  "CT-002",
+  "CT-003",
+  "CT-004",
+  "CT-005",
+  "CT-006",
+  "CT-007",
+  "CT-008",
+  "CT-009",
+  "CT-010",
+  "CT-011",
+  "CT-012",
+  "CT-013",
+  "CT-014",
+  "CT-015",
+  "CT-016",
+  "CT-017",
+  "CT-018"
+ ],
+ "waiting_for": "nothing; next is the touch controller",
+ "physical_boot_verified": false,
+ "physical_results": [
+  {
+   "image": "v3",
+   "linux_reached": false
   },
-  "completed": [
-    "CT-001",
-    "CT-002",
-    "CT-003",
-    "CT-004",
-    "CT-005",
-    "CT-006",
-    "CT-007",
-    "CT-008",
-    "CT-009",
-    "CT-010",
-    "CT-011",
-    "CT-012",
-    "CT-013",
-    "CT-014",
-    "CT-015",
-    "CT-016",
-    "CT-017",
-    "CT-018"
-  ],
-  "waiting_for": "nothing; next is the touch controller",
-  "physical_boot_verified": false,
-  "physical_results": [
-    {
-      "image": "v3",
-      "linux_reached": false
-    },
-    {
-      "image": "CT-001",
-      "linux_reached": false
-    },
-    {
-      "image": "CT-002",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "userspace_reached": null
-    },
-    {
-      "image": "CT-004",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": false,
-      "userspace_reached": "first stage only"
-    },
-    {
-      "image": "CT-011",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "usb": false,
-      "display": false,
-      "userspace_reached": "second stage init, recovery crashes"
-    },
-    {
-      "image": "CT-012",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "usb": "controller only, not seen by PC",
-      "display": false,
-      "userspace_reached": "second stage init, recovery crashes"
-    },
-    {
-      "image": "CT-013",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "controller only, not seen by PC",
-      "display": false,
-      "userspace_reached": "second stage init, recovery crashes"
-    },
-    {
-      "image": "CT-014",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
-      "display": false,
-      "userspace_reached": "second stage init, recovery crashes"
-    },
-    {
-      "image": "CT-015",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": false,
-      "userspace_reached": "second stage init and adbd, recovery crashes"
-    },
-    {
-      "image": "CT-016",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": false,
-      "userspace_reached": "second stage init and adbd, recovery crashes",
-      "ends_with": "SSPM reset after about 21 s"
-    },
-    {
-      "image": "CT-017",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": false,
-      "userspace_reached": "second stage init and adbd, recovery crashes",
-      "ends_with": "freeze at about 30 s, hardware watchdog reset"
-    },
-    {
-      "image": "CT-018",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": false,
-      "userspace_reached": "second stage init and adbd, recovery crashes without a display",
-      "ends_with": "still running at 176 s"
-    },
-    {
-      "image": "CT-020",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": false,
-      "userspace_reached": "TWRP runs, screen black",
-      "ends_with": "still running after several minutes"
-    },
-    {
-      "image": "CT-021",
-      "linux_reached": true,
-      "cpus_online": 8,
-      "init_started": true,
-      "storage": true,
-      "i2c": true,
-      "usb": "works, adb shell on 6.6.144",
-      "display": true,
-      "userspace_reached": "TWRP visible on the screen",
-      "ends_with": "still running at 208 s"
-    }
-  ],
-  "continuation": {
-    "stage": "CT-021",
-    "author": "Claude",
-    "journal": "steps/20261226T032000Z-CT-021-panel-power.md"
+  {
+   "image": "CT-001",
+   "linux_reached": false
+  },
+  {
+   "image": "CT-002",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "userspace_reached": null
+  },
+  {
+   "image": "CT-004",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": false,
+   "userspace_reached": "first stage only"
+  },
+  {
+   "image": "CT-011",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "usb": false,
+   "display": false,
+   "userspace_reached": "second stage init, recovery crashes"
+  },
+  {
+   "image": "CT-012",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "usb": "controller only, not seen by PC",
+   "display": false,
+   "userspace_reached": "second stage init, recovery crashes"
+  },
+  {
+   "image": "CT-013",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "controller only, not seen by PC",
+   "display": false,
+   "userspace_reached": "second stage init, recovery crashes"
+  },
+  {
+   "image": "CT-014",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
+   "display": false,
+   "userspace_reached": "second stage init, recovery crashes"
+  },
+  {
+   "image": "CT-015",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": false,
+   "userspace_reached": "second stage init and adbd, recovery crashes"
+  },
+  {
+   "image": "CT-016",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": false,
+   "userspace_reached": "second stage init and adbd, recovery crashes",
+   "ends_with": "SSPM reset after about 21 s"
+  },
+  {
+   "image": "CT-017",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": false,
+   "userspace_reached": "second stage init and adbd, recovery crashes",
+   "ends_with": "freeze at about 30 s, hardware watchdog reset"
+  },
+  {
+   "image": "CT-018",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": false,
+   "userspace_reached": "second stage init and adbd, recovery crashes without a display",
+   "ends_with": "still running at 176 s"
+  },
+  {
+   "image": "CT-020",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": false,
+   "userspace_reached": "TWRP runs, screen black",
+   "ends_with": "still running after several minutes"
+  },
+  {
+   "image": "CT-021",
+   "linux_reached": true,
+   "cpus_online": 8,
+   "init_started": true,
+   "storage": true,
+   "i2c": true,
+   "usb": "works, adb shell on 6.6.144",
+   "display": true,
+   "userspace_reached": "TWRP visible on the screen",
+   "ends_with": "still running at 208 s"
   }
+ ],
+ "continuation": {
+  "stage": "CT-027",
+  "author": "Claude",
+  "journal": "steps/20261226T122000Z-CT-027-touch.md"
+ }
 }
