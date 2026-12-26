@@ -22,6 +22,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-028 battery monitor](steps/20261226T124500Z-CT-028-battery-monitor.md): read-only level, voltage, current, temperature and charger state, readings work on SM-A315F.
 - [CT-029 charging](steps/20261226T131500Z-CT-029-charging.md): keeps the bootloader's 500 mA charging alive within limits, works on SM-A315F.
 - [CT-030 brightness](steps/20261226T170000Z-CT-030-brightness.md): screen brightness control with Samsung's table, works on SM-A315F.
+- [CT-031 Android data audit](steps/20261226T180000Z-CT-031-android-data-audit.md): what a first Android boot could wipe, and the way back to 4.14.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

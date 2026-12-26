@@ -170,3 +170,10 @@ CT-030  Screen brightness control (Claude)
   Image SHA-256 ece24a40d51b5bff06626f3b01f03b59a30b8411b19f5a28a2cdbf3fcf3e37ce. Tested on 2026-12-26.
   Hardware result: works on SM-A315F. TWRP sets the level by itself, 104 changes gave no errors, and the phone uses
   about 29 mA more at the highest level than at the lowest one. Nobody has looked at the screen yet.
+
+CT-031  Audit of what Android would do to the data (Claude)
+  Read only, no kernel change, nothing written to the phone.
+  Without the Trustonic driver Android cannot unlock /data on 6.6 and would probably ask TWRP to wipe it.
+  IMEI and calibration partitions can be formatted too if they look empty. They do not look empty now.
+  Found the 4.14 boot image of the installed LumiROM, SHA-256 844c53c51fbf6c9c5bf0f2cd039d15144d99c48e2cf470434ebfada6acf7f283.
+  Before any Android boot: block all eMMC writes in the kernel and back up the IMEI partitions.

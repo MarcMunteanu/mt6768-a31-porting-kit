@@ -29,9 +29,10 @@
   "CT-027",
   "CT-028",
   "CT-029",
-  "CT-030"
+  "CT-030",
+  "CT-031"
  ],
- "waiting_for": "nothing; next is the Android ramdisk data safety audit",
+ "waiting_for": "nothing; next is the eMMC write block (CT-032)",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -196,8 +197,8 @@
   }
  ],
  "continuation": {
-  "stage": "CT-030",
+  "stage": "CT-031",
   "author": "Claude",
-  "journal": "steps/20261226T170000Z-CT-030-brightness.md"
+  "journal": "steps/20261226T180000Z-CT-031-android-data-audit.md"
  }
 }

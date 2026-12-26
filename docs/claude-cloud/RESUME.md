@@ -10,10 +10,11 @@
 - CT-028 tested: readings are correct, charging stops after 80 seconds because of the charger watchdog.
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
-- Next: audit what the Android ramdisk does to /data before any Android boot test. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Next: CT-032, block all eMMC writes in the kernel and test that in TWRP (see CT-031). Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
-- Do not test the Android ramdisk: it can format /data.
+- Do not test the Android ramdisk: without the Trustonic driver Android would probably have /data wiped (CT-031).
+- Way back to Android: 4.14 boot image 844c53c5, from the backup of 2026-12-06. Not tested again since then.
 - Open: 4 GB and 6 GB memory validation, stock pinctrl nodes for S2MU106, Freebuff pstore work not reviewed.
 - A complete boot, display and Android are not verified.
 - Read every step in steps/ and update CHANGELOG.txt with each change.
