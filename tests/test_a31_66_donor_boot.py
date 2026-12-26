@@ -101,8 +101,15 @@ class DonorBootTests(unittest.TestCase):
         for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "brd.rd_size=1048576"):
             self.assertIn(option, command)
         self.assertNotIn("initcall_debug", command)
+        self.assertNotIn("a31_disp_mgr.enable=1", command)
         with self.assertRaisesRegex(ValueError, "cannot restart into recovery"):
             tool.build(donor(b"init\0"), image(), DTB, "boot")
+
+    def test_only_android_gets_the_stock_display_devices(self, _):
+        for ramdisk, kind, count in ((b"init\0", "boot", 1), (RECOVERY, "recovery", 0)):
+            ready = image() + tool.RESTART + tool.TO_RECOVERY + tool.DISPLAY
+            command = tool.build(donor(ramdisk), ready, DTB, kind)[1]["cmdline"].split()
+            self.assertEqual(command.count("a31_disp_mgr.enable=1"), count)
 
     def test_unused_clocks_are_kept_only_on_request(self, _):
         self.assertNotIn("clk_ignore_unused", tool.build(donor(RECOVERY), image(), DTB, "recovery")[1]["cmdline"])

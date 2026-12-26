@@ -44,6 +44,7 @@
 #include <drm/drm_rect.h>
 
 #include "a31_brightness.h"
+#include "a31_display.h"
 
 #define PWR_STATUS		0x180
 #define PWR_STATUS_2ND		0x184
@@ -132,6 +133,9 @@ struct a31_display {
 	unsigned int frames;
 	bool stuck;
 };
+
+/* Set at the end of a successful probe. */
+static struct a31_display *a31_registered;
 
 static struct a31_display *to_a31(struct drm_device *drm)
 {
@@ -385,6 +389,23 @@ static bool a31_ready(struct a31_display *a31)
 	return !a31->stuck;
 }
 
+int a31_display_present(u32 fourcc, a31_draw_fn draw, const void *data)
+{
+	struct a31_display *a31 = smp_load_acquire(&a31_registered);
+	int ret = -EIO;
+
+	if (!a31)
+		return -ENODEV;
+	mutex_lock(&a31->dsi_lock);
+	if (a31_ready(a31)) {
+		draw(a31->screen.vaddr, a31->pitch, data);
+		a31_send_frame(a31, fourcc);
+		ret = 0;
+	}
+	mutex_unlock(&a31->dsi_lock);
+	return ret;
+}
+
 static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *state)
 {
 	struct drm_plane_state *new = drm_atomic_get_new_plane_state(state, plane);
@@ -616,7 +637,7 @@ static int a31_check_hardware(struct device *dev, struct a31_display *a31)
 	};
 	a31->base = fb.start;
 	a31->pitch = ALIGN(a31->mode.hdisplay, 32) * 4;
-	if (a31->mode.hdisplay != 1080 || a31->mode.vdisplay != 2400 ||
+	if (a31->mode.hdisplay != A31_WIDTH || a31->mode.vdisplay != A31_HEIGHT ||
 	    resource_size(&fb) < a31->pitch * a31->mode.vdisplay)
 		return dev_err_probe(dev, -ENODEV, "unexpected size %ux%u in %pR\n",
 				     a31->mode.hdisplay, a31->mode.vdisplay, &fb);
@@ -735,6 +756,7 @@ static int a31_display_probe(struct platform_device *pdev)
 		return ret;
 	pr_info("registered %ux%u\n", a31->mode.hdisplay, a31->mode.vdisplay);
 	a31_register_backlight(dev, a31);
+	smp_store_release(&a31_registered, a31);
 	return 0;
 }
 

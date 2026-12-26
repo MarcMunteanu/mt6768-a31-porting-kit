@@ -1,0 +1,40 @@
+name: A31 quick compile of the graphics drivers
+
+# Compiles only the graphics folders, to find porting errors in minutes. It builds no Image.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['a31-6.6-gfx-quick']
+
+concurrency:
+  group: a31-gfx-quick-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install --yes -qq clang llvm lld flex bison device-tree-compiler libelf-dev libssl-dev dwarves
+          python3 tools/a31_66_sources.py --manifest sources/a31-6.6.lock.json \
+            --destination source-bundle --out reports/sources.json
+      - run: |
+          set -o pipefail
+          kernel="$PWD/source-bundle/kernel-6.6"
+          make -s -C "$kernel" ARCH=arm64 LLVM=1 gki_defconfig
+          "$kernel/scripts/kconfig/merge_config.sh" -m -O "$kernel" "$kernel/.config" \
+            configs/a31_6.6_{ebpf,boot,storage}.fragment
+          "$kernel/scripts/config" --file "$kernel/.config" -e DMABUF_HEAPS -e DMABUF_HEAPS_SYSTEM
+          bash tools/a31_66_display.sh configure "$kernel"
+          status=0
+          for tool in mali ion disp; do
+            test -f "tools/a31_66_$tool.py" || continue
+            python3 "tools/a31_66_$tool.py" configure "$kernel" "$PWD/source-bundle/a31-stock" > "$tool.log" 2>&1 || status=1
+            grep -nE -A6 'error:|warning:|Error |undeclared|Traceback|ValueError' "$tool.log" | head -c 60000 || tail -30 "$tool.log"
+          done
+          exit $status

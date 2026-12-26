@@ -665,6 +665,9 @@ jobs:
           bash tools/a31_66_touch.sh configure "$kernel"
           bash tools/a31_66_battery.sh configure "$kernel"
           python3 tools/a31_66_tee.py configure "$kernel" "$PWD/source-bundle/a31-stock"
+          for part in mali ion disp; do
+            python3 "tools/a31_66_$part.py" configure "$kernel" "$PWD/source-bundle/a31-stock"
+          done
           python3 tools/a31_66_storage_guard.py configure "$kernel"
           git -C "$kernel" diff -- drivers/mmc/core > reports/a31-storage-guard.patch
           bash tools/a31_66_native_storage.sh configure
@@ -703,6 +706,7 @@ jobs:
           bash tools/a31_66_usb.sh dtb reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_always_on.sh reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_display.sh dtb reports/mt6768-a315f-reserved.dtb
+          python3 tools/a31_66_mali.py dtb reports/mt6768-a315f-reserved.dtb
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json
@@ -757,6 +761,9 @@ jobs:
           bash tools/a31_66_battery.sh verify "$kernel"
           python3 tools/a31_66_storage_guard.py verify "$kernel"
           python3 tools/a31_66_tee.py verify "$kernel"
+          for part in mali ion disp; do
+            python3 "tools/a31_66_$part.py" verify "$kernel"
+          done
           bash tools/a31_66_native_storage.sh verify
           bash tools/a31_66_boot_readiness.sh verify "$kernel"
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"

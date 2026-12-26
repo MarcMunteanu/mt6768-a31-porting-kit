@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Supplies of the Mali-G52. The values come from the stock mali and gpufreq nodes. The
+ * reg order matches the enum in a31_gpu_power.c. The GPU interrupts go through SYSIRQ as
+ * active-low, as in the stock tree.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	a31-gpu-power {
+		compatible = "luxury,a31-gpu-power";
+		reg = <0 0x13000000 0 0x1000>,	/* mfgcfg */
+		      <0 0x10006000 0 0x1000>,	/* spm */
+		      <0 0x10001000 0 0x1000>;	/* infracfg_ao */
+		clocks = <&topckgen 84>, <&topckgen 38>, <&topckgen 6>, <&apmixed 4>;
+		clock-names = "mux", "main", "sub", "pll";
+		vgpu-supply = <&mt_pmic_vgpu_buck_reg>;
+		vsram-supply = <&mt_pmic_vsram_gpu_ldo_reg>;
+	};
+};
+
+&mali {
+	compatible = "luxury,a31-mali", "arm,mali-bifrost";
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 274 8>, <0 275 8>, <0 276 8>, <0 277 8>, <0 278 8>;
+};
