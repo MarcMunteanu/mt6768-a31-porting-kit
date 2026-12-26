@@ -37,6 +37,7 @@
 #define OPPS			16
 #define VOLT_STEP_UV		6250
 #define VSRAM_MIN_UV		850000
+#define SETTLE_READS		20
 
 #define FHCTL			0xe00
 #define FHCTL_HP_EN		(FHCTL + 0x04)
@@ -248,7 +249,8 @@ static int set_pll(struct a31_pll *pll, unsigned int index)
 
 static int set_supply(struct a31_supply *supply, int uv)
 {
-	int ret, vproc, vsram, delta = abs(uv - supply->uv);
+	int ret, vproc = 0, vsram = 0, delta = abs(uv - supply->uv);
+	unsigned int i;
 
 	if (!delta)
 		return 0;
@@ -257,14 +259,35 @@ static int set_supply(struct a31_supply *supply, int uv)
 		return ret;
 	/* 7.5 mV per microsecond, plus the time of the command. */
 	udelay(delta / 7500 + 6);
-	vproc = regulator_get_voltage(supply->vproc);
-	vsram = regulator_get_voltage(supply->vsram);
+	/* The PMIC reports the voltage of this moment. It can still be on its way up. */
+	for (i = 0; i < SETTLE_READS; i++) {
+		vproc = regulator_get_voltage(supply->vproc);
+		vsram = regulator_get_voltage(supply->vsram);
+		if (vproc >= uv && vsram >= VSRAM_MIN_UV && vsram >= vproc)
+			break;
+		udelay(5);
+	}
 	if (vproc < uv || vsram < VSRAM_MIN_UV || vsram < vproc) {
 		pr_err("%s: wanted %d uV, got %d, memory %d\n", supply->name, uv, vproc, vsram);
 		return -EIO;
 	}
 	supply->uv = uv;
 	return 0;
+}
+
+/*
+ * After an error nothing watches the temperature, so go back to the speed that LK uses.
+ * A lower clock is safe at every voltage; the voltage stays as it is.
+ */
+static void slow_down(void)
+{
+	static const u8 lk_index[PLLS] = { 7, 12, 7 };
+	unsigned int i;
+
+	for (i = 0; i < PLLS; i++)
+		if (pll_khz(&plls[i]) > plls[i].opp[lk_index[i]].mhz * 1000 &&
+		    set_pll(&plls[i], lk_index[i]))
+			pr_err("%s does not slow down\n", plls[i].name);
 }
 
 static int set_opps(unsigned int small, unsigned int big)
@@ -291,6 +314,7 @@ static int set_opps(unsigned int small, unsigned int big)
 			ret = set_supply(&a31.supply[i], uv[i]);
 	if (ret) {
 		a31.broken = true;
+		slow_down();
 		pr_err("stopped after an error %d: %u %u %u kHz, %d %d uV\n", ret,
 		       pll_khz(&plls[PLL_LL]), pll_khz(&plls[PLL_L]), pll_khz(&plls[PLL_CCI]),
 		       a31.supply[0].uv, a31.supply[1].uv);

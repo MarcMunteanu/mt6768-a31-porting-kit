@@ -84,6 +84,19 @@ class CpufreqTests(unittest.TestCase):
         # LK leaves 0 and 4.14 writes 8; both mean "divide by 1" there.
         self.assertIn("CKDIV_DIVIDER(v) == 0 || CKDIV_DIVIDER(v) == 8", DRIVER)
 
+    def test_an_error_goes_back_to_the_speed_of_the_bootloader(self):
+        # Values that LK left on the phone: 1175, 1087 and 822 MHz at 0.8 V.
+        index = re.search(r"lk_index\[PLLS\] = \{ (\d+), (\d+), (\d+) \}", DRIVER).groups()
+        steps = [plls()[name][4][int(i)] for name, i in zip(("small", "big", "bus"), index)]
+        self.assertEqual([step[0] for step in steps], [1175, 1087, 821])
+        self.assertLessEqual(max(step[2] for step in steps), 800000)
+        body = DRIVER.split("static int set_opps(")[1].split("\n}")[0]
+        self.assertIn("a31.broken = true;\n\t\tslow_down();", body)
+
+    def test_the_voltage_is_read_until_it_arrives(self):
+        body = DRIVER.split("static int set_supply(")[1].split("\n}")[0]
+        self.assertRegex(body, r"i < SETTLE_READS[^}]*regulator_get_voltage[^}]*udelay\(5\)")
+
     def test_the_calibration_never_reaches_the_log(self):
         for line in re.findall(r"(?:pr_|dev_)\w+\([^;]*;", TEMP):
             self.assertNotRegex(line, r"\bcal\.|offset\[|\bw[0-3]\b")
