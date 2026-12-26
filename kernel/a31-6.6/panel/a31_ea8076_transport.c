@@ -12,15 +12,7 @@
 #include <drm/drm_mipi_dsi.h>
 #include "ea8076-command-data.h"
 
-struct a31_ea8076_ops {
-	int (*read_calibration)(struct mipi_dsi_device *dsi, void *ctx);
-	int (*set_brightness)(struct mipi_dsi_device *dsi, void *ctx);
-};
-
-int a31_ea8076_init_commands(struct mipi_dsi_device *dsi,
-			      const struct a31_ea8076_ops *ops, void *ctx);
-int a31_ea8076_display_on(struct mipi_dsi_device *dsi);
-int a31_ea8076_sleep(struct mipi_dsi_device *dsi);
+#include "a31_ea8076.h"
 
 static int a31_tx(struct mipi_dsi_device *dsi, const unsigned char *data,
 		  size_t len)
