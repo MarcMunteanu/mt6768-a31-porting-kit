@@ -1,0 +1,19 @@
+CT-017 clock test image (clk_ignore_unused) on SM-A315G. Raw logs are kept offline because they hold device identifiers.
+
+== uptime read over adb, kernel 6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty
+11.13  12.80  20.86  28.89   then adb closed before the next read, 8 s later
+
+== clk_summary on 6.6: enable count 0, hardware enabled Y (these are gated without clk_ignore_unused)
+mainpll > syspll_d2 > syspll1_d2 > sspm_sel > sspm_ck   273000000
+mainpll > syspll_d2 > syspll1_d8 > spm_sel               68250000
+
+== next preloader, 110 s after the previous one
+CT-016 image: STA 0x10000     g_rgu_status 0x400  (SSPM_RST)
+this image:   STA 0xA0000000  g_rgu_status 0x5    (HWWDT_RST | IRQWDT_RST)
+
+== regulators
+4.14 live:  vdram2 state=enabled users=0 uV=600000
+            va09   state=enabled users=0 uV=900000
+6.6 DTB:    ldo_vdram2 has neither regulator-always-on nor regulator-boot-on
+            ldo_va09 has regulator-boot-on only
+            /dramc@1022a000 vdram2-supply = ldo_vdram2

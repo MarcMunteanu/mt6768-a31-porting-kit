@@ -95,6 +95,8 @@ for src in clk-mt6768 clk-mtk clk-gate clk-mux clk-pll; do
   cp "$clock/$src.c" "$clk_stage/"
 done
 cp "$clock/"*.h "$clk_stage/"
+python3 tools/a31_66_always_on.py "$clk_stage/clk-mt6768.c"
+diff -u "$clock/clk-mt6768.c" "$clk_stage/clk-mt6768.c" > reports/native-storage/clock-always-on.patch || test $? = 1
 printf '%s\n' 'obj-y := clk-mt6768.o clk-mtk.o clk-gate.o clk-mux.o clk-pll.o' > "$clk_stage/Makefile"
 python3 - "$clk_parent" <<'PY'
 import sys

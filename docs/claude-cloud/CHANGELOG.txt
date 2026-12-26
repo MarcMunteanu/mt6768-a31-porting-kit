@@ -95,4 +95,10 @@ CT-017  The SSPM coprocessor resets the phone (Claude)
   The reset status names the SSPM power coprocessor, not the Linux watchdog. This corrects CT-004.
   a31_66_donor_boot.py: new test option --keep-unused-clocks (clk_ignore_unused), with a unit test.
   Packaged a test image to find out whether an unused clock turned off by Linux stops the SSPM. No new kernel build.
-  Image SHA-256 ebe06a7ac212fa0f844dfa7c5cadbab91510a7de4f5c7a16476b0097a75cf215. Not flashed yet.
+  Image SHA-256 ebe06a7ac212fa0f844dfa7c5cadbab91510a7de4f5c7a16476b0097a75cf215. Tested in CT-018.
+
+CT-018  Keep the firmware clocks and the DRAM supply on (Claude)
+  Hardware: with unused clocks kept on, the phone passed 21 s. It then froze at about 30 s for another reason.
+  Linux was turning off sspm_sel, the clock of the SSPM coprocessor. sspm_sel and spm_sel now stay on.
+  Linux also turns off unused regulators at 30 s. vdram2 (DRAM) and va09 now stay on, as in 4.14.
+  Not tested on hardware.

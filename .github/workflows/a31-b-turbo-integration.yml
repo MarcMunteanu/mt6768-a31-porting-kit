@@ -695,6 +695,7 @@ jobs:
           mv reports/mt6768-a315f-first-stage-legacy.dtb "$first"
           python3 tools/a31_66_a315f_reserved.py
           bash tools/a31_66_usb.sh dtb reports/mt6768-a315f-reserved.dtb
+          bash tools/a31_66_always_on.sh reports/mt6768-a315f-reserved.dtb
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json

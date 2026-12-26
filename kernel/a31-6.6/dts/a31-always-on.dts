@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Supplies that 4.14 leaves on without any user. Linux 6.6 turns off unused
+ * regulators 30 s after boot; vdram2 feeds the DRAM, so the phone would freeze.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&mt_pmic_vdram2_ldo_reg {
+	regulator-always-on;
+};
+
+&mt_pmic_va09_ldo_reg {
+	regulator-always-on;
+};

@@ -23,9 +23,10 @@
     "CT-013",
     "CT-014",
     "CT-015",
-    "CT-016"
+    "CT-016",
+    "CT-017"
   ],
-  "waiting_for": "owner approval to flash the CT-017 clock test image",
+  "waiting_for": "CT-018 integration build, then owner approval to flash",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -114,11 +115,23 @@
       "display": false,
       "userspace_reached": "second stage init and adbd, recovery crashes",
       "ends_with": "SSPM reset after about 21 s"
+    },
+    {
+      "image": "CT-017",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes",
+      "ends_with": "freeze at about 30 s, hardware watchdog reset"
     }
   ],
   "continuation": {
-    "stage": "CT-017",
+    "stage": "CT-018",
     "author": "Claude",
-    "journal": "steps/20261226T003000Z-CT-017-sspm-reset.md"
+    "journal": "steps/20261226T013000Z-CT-018-firmware-clocks-dram-supply.md"
   }
 }
