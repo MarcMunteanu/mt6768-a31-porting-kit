@@ -38,9 +38,10 @@
   "CT-036",
   "CT-037",
   "CT-038",
-  "CT-039"
+  "CT-039",
+  "CT-040"
  ],
- "waiting_for": "permission to write the second CT-039 image",
+ "waiting_for": "the phone in TWRP and permission to write the CT-040 image",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -278,11 +279,20 @@
    "gpu": true,
    "userspace_reached": "setup wizard displayed; boot pictures confirmed by eye",
    "ends_with": "Android restarts: checkpoint commit failed (write block)"
+  },
+  {
+   "image": "CT-039 Android, empty checkpoint directory",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "userspace_reached": "sys.boot_completed=1, setup wizard resumed",
+   "ends_with": "left USB at about 395 s, probably an ordered power off at battery 0 %"
   }
  ],
  "continuation": {
-  "stage": "CT-039",
+  "stage": "CT-040",
   "author": "Claude",
-  "journal": "steps/20261226T211500Z-CT-039-bpf-label.md"
+  "journal": "steps/20261226T210500Z-CT-040-boot-completed.md"
  }
 }

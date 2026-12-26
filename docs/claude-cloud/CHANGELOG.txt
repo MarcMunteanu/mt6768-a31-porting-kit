@@ -250,3 +250,10 @@ CT-039  Android 16 opens its setup wizard on 6.6 (Claude)
   Then Android restarted: it could not remove /metadata/vold/checkpoint because of our write block.
   tools/a31_66_android_ramdisk.py now puts an empty RAM directory there. New image with the same kernel ready and not
   flashed, SHA-256 d0383eea3def9e16d4d508f03dafd4f3867480d8a990303482d829d6a523093c.
+
+CT-040  Android 16 completes its boot on 6.6 (Claude)
+  Tested image d0383eea on SM-A315G: sys.boot_completed=1, the setup wizard was opening its language page.
+  Then the phone left USB. Android saw a battery of 0 % without a charger, so it very likely turned the phone off.
+  a31_battery.c: the battery is now below the stock device, where Android may read it; new present, health and usb/online.
+  configs/a31_6.6_boot.fragment: zram and zsmalloc built in. Android turns on 2 GB of zram by itself.
+  Built df8217d in fork run 52006618406, 14 min 15 s. New image ready and not flashed, SHA-256 d0abfd6cc57aaf31bfbcbcfa9bf23dc502e0d08bce4558e60ece127353bb06e8.

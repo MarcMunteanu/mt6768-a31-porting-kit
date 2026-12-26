@@ -31,6 +31,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-037 Android services](steps/20261226T185500Z-CT-037-android-services.md): zygote, surfaceflinger and adb start on 6.6; the display, ION and Mali interfaces are missing.
 - [CT-038 graphics interfaces](steps/20261226T200000Z-CT-038-graphics-interfaces.md): Mali, ION, GED and the display manager work on 6.6; Android 16 draws its boot picture.
 - [CT-039 one label for BPF files](steps/20261226T211500Z-CT-039-bpf-label.md): system_server restarts solved; Android 16 opens its setup wizard and then restarts because of the write block.
+- [CT-040 boot completed](steps/20261226T210500Z-CT-040-boot-completed.md): Android 16 reaches boot_completed on 6.6; battery path and zram fixed, not flashed.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

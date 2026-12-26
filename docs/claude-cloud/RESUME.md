@@ -13,8 +13,8 @@
 - CT-029 built from 7f4a33a and packaged (release claude-turbo-20261226-ct029-charging).
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
 - IMEI and calibration partitions are backed up on the owner's computer (nine partitions, verified). Never publish them.
-- Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file.
-- Next: write the second CT-039 image (d0383eea, ready, empty /metadata/vold) with permission and save logcat and screenshots over adb. The image in boot is 34bde8a4 and returns to TWRP by itself. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file. In CT-040 the boot completes, and Android very likely turns the phone off because it reads a battery of 0 %.
+- Next: read console-ramoops of the CT-040 test if it is still there, then write the CT-040 image (d0abfd6c, ready, battery and zram) with permission and save logcat and screenshots over adb. The image in boot is d0383eea; it turns off after about 6 minutes, use Volume Up + Power for TWRP. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".
