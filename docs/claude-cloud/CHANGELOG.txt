@@ -263,3 +263,10 @@ CT-041  Android 16 desktop and Settings on 6.6 (Claude)
   Battery 99 % and USB power are right in Android, zram is on, SELinux is Enforcing. 17 partitions equal after the test.
   Correction of CT-040: the phone had gone to sleep and could not wake up; it did not turn itself off.
   Open: very slow, no buttons, no wake up, no modem, Wi-Fi or sound. No new kernel in this step.
+
+CT-042  Buttons, and no suspend in the Android test (Claude)
+  Power and volume down: upstream mtk-pmic-keys. Volume up: new kernel/a31-6.6/input/a31_keypad.c. Overlay a31-keys.dts.
+  The overlay keeps the volume down + power reset of 4.14, which the base DT would have turned off.
+  New option a31_diag_restart.stay_awake=1, used by the Android test image.
+  Build 1669aa9 failed (wrong include), 2d9afbd is good: fork run 52011662588, 16 min 33 s.
+  Tested image 8f37f6fa on SM-A315G: all three buttons and touch work in Android 16.

@@ -40,7 +40,8 @@
   "CT-038",
   "CT-039",
   "CT-040",
-  "CT-041"
+  "CT-041",
+  "CT-042"
  ],
  "waiting_for": "choice of the next driver",
  "physical_boot_verified": false,
@@ -298,11 +299,22 @@
    "gpu": true,
    "userspace_reached": "desktop and Settings of Android 16 in screenshots",
    "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+  },
+  {
+   "image": "CT-042 Android, buttons and no suspend",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "buttons": true,
+   "touch_in_android": true,
+   "userspace_reached": "setup wizard used by hand",
+   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
   }
  ],
  "continuation": {
-  "stage": "CT-041",
+  "stage": "CT-042",
   "author": "Claude",
-  "journal": "steps/20261226T211600Z-CT-041-android-desktop.md"
+  "journal": "steps/20261226T220000Z-CT-042-buttons.md"
  }
 }

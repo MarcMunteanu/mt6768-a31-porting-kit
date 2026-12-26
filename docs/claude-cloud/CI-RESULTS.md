@@ -69,3 +69,5 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | bde8587 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/51997928877) | success, bundle kept | 9 min 19 s |
 | c6e9f49 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52002068826) | success, bundle kept | 8 min 47 s |
 | df8217d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52006618406) | success, bundle kept | 14 min 15 s |
+| 1669aa9 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52010608872) | failure: pm_wakeup.h included directly | 8 min 20 s |
+| 2d9afbd | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52011662588) | success, bundle kept | 16 min 33 s |

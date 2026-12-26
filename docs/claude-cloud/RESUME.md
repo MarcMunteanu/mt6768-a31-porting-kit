@@ -14,7 +14,7 @@
 - CT-029 tested: charging continues past 80 seconds. The boot partition can be written from 6.6 (read back equal).
 - IMEI and calibration partitions are backed up on the owner's computer (nine partitions, verified). Never publish them.
 - Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file. In CT-040 the boot completes and the phone falls asleep without waking up. In CT-041 the desktop and Settings work, slowly, while adb keeps the phone awake.
-- Next: add the PMIC buttons and block suspend until waking up works with permission and save logcat and screenshots over adb. The image in boot is d0abfd6c; it returns to TWRP by itself after 600 s if it stays awake (`svc power stayon true` over adb). Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Next: CPU frequency control (CT-042 made the buttons work and blocks suspend), then write a new image with permission and save logcat and screenshots over adb. The image in boot is 8f37f6fa; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

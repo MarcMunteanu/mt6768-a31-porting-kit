@@ -33,6 +33,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-039 one label for BPF files](steps/20261226T211500Z-CT-039-bpf-label.md): system_server restarts solved; Android 16 opens its setup wizard and then restarts because of the write block.
 - [CT-040 boot completed](steps/20261226T210500Z-CT-040-boot-completed.md): Android 16 reaches boot_completed on 6.6; battery path and zram fixed, not flashed.
 - [CT-041 desktop](steps/20261226T211600Z-CT-041-android-desktop.md): Android 16 desktop and Settings seen on 6.6; slow, no buttons, no wake up from sleep.
+- [CT-042 buttons](steps/20261226T220000Z-CT-042-buttons.md): power, volume and touch work in Android 16 on 6.6; the test image no longer suspends.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
