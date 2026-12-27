@@ -378,3 +378,8 @@ CT-049 (continued)
   Image 46 (bcb1baab): the mode was not enough. vold reads the fstab, but everything started after post-fs-data (nvram_daemon,
   kcmdlinectrl, misctrl) is still refused. Likely cause: init moves to a second mount namespace in post-fs-data and the labelled copy
   stays in the first one. The test script mounts it again there and logs the mounts before and after, to confirm it.
+  Image 47 (5fa2416f): confirmed, the second mount was needed. nvram_daemon says Ready and THE MODEM RUNS: firmware
+  MOLY.LR12A.R3.TC10.6M.PR.GBL.SP.V3.P31, HS1 68 ms after power on, HS2 (state READY) after 0.57 s, it reads its calibration through
+  ccci_fsd from the copies in RAM, and vendor.mtk.md1.status becomes "ready". It stops answering less than 1.6 s later (CCIF channel 1
+  stays busy), and its own watchdog fires 40 s after READY; the vendor service starts it again. Cause not known yet. Image 48 keeps the
+  log port open to get the driver's register dump, and adds clk_ignore_unused to rule out clocks that Linux turns off.

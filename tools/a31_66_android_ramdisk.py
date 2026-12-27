@@ -94,6 +94,8 @@ on property:debug.a31.wifi=3
                            for pair in WIFI_REPLACES.items()).encode()).replace(
     b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
 # Optional modem modules, by hand after the boot until they pass that test:
+# Step 2 keeps the modem log port open: the driver then polls the modem and, if it does not answer, writes its registers and
+# exception data to /proc/ccci_dump instead of only resetting it (image 47).
 #   setprop debug.a31.modem 1   loads the modules, only if the copies of the radio partitions are in place
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 #   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
@@ -112,6 +114,7 @@ on property:debug.a31.modem=1
 
 on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "sleep 550 < /dev/ccci_ccb_dhl"
     start vendor.ccci_rpcd
     start ccci_mdinit
 
