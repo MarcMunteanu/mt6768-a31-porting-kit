@@ -53,6 +53,29 @@ if new not in text:
     open(path, "w").write(text.replace(old, new))
 PY
 grep -q 'of_find_node_by_path("/chosen")' "$info"
+# The dump buffers of 512 KB to 2 MB no longer fit in one piece when the driver loads after the boot: without them the
+# registers of a modem that does not start are lost. Nothing needs them to be physically contiguous here (no mrdump).
+# The firmware (ATF) of this phone only has the older call for the modem's debug registers, as the 4.14 kernel uses it.
+# And the ADC driver gives millivolts only; 4.14 also tells the modem the 12 bit value (1500 mV full range).
+python3 - "$drivers" <<'PY'
+import sys
+from pathlib import Path
+
+
+def change(name, old, new):
+    path = Path(sys.argv[1]) / name
+    text = path.read_text()
+    if new not in text:
+        assert text.count(old) == 1, f"unexpected {name}"
+        path.write_text(text.replace(old, new))
+
+
+change("ccci_util/ccci_private_log.c", "ptr->buffer = kmalloc(node_ptr->init_size,", "ptr->buffer = kvzalloc(node_ptr->init_size,")
+change("eccci/fsm/ap_md_reg_dump.c", "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, MD_DBGSYS_REG_DUMP, reg_id,\n\t\tvalue, 0, 0, 0, 0, &res);",
+       "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_GET_INFO, reg_id, value,\n\t\t0, 0, 0, 0, 0, &res);")
+change("eccci/ccci_auxadc.c", "\tret = iio_read_channel_raw(md_channel, &val);\n",
+       "\tret = iio_read_channel_processed(md_channel, &mV);\n\tval = ret < 0 ? 0 : mV * 4096 / 1500;\n")
+PY
 # The device tree has more firmware calls in its copy of this header; it must win over the copy in the kernel.
 sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h
 grep -q 'define MTK_SIP_KERNEL_CCCI_CONTROL' "$sip"

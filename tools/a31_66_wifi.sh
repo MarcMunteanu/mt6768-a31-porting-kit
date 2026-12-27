@@ -46,6 +46,7 @@ dtb)
     test "$(fdtget "$dtb.wifi" /consys@18002000 $supply-supply)" = "$(fdtget "$dtb.wifi" $pmic/ldo_vcn33 phandle)"
   done
   test "$(fdtget "$dtb.wifi" /mddriver power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle) 1"
+  test "$(fdtget "$dtb.wifi" /md-auxadc io-channels)" = "$(fdtget "$dtb" /auxadc@11001000 phandle) 0"
   test "$(fdtget -t x "$dtb.wifi" $mem size)" = '0 440000'
   test "$(fdtget "$dtb.wifi" /consys@18002000 memory-region)" = "$(fdtget "$dtb.wifi" $mem phandle)"
   # Suppliers without a driver keep the modem in deferred probe for ever: the clock is our power domain now, and the

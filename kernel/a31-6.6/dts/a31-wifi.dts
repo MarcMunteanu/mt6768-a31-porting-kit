@@ -62,3 +62,8 @@
 &consys_mem {
 	size = <0 0x440000>;
 };
+
+/* The voltage that tells the modem the board: channel 0 in the stock tree of this phone, 2 in the base DT. */
+&{/md-auxadc} {
+	io-channels = <&auxadc 0>;
+};

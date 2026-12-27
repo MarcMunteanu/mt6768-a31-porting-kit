@@ -402,9 +402,18 @@ CT-049 (continued)
   Change: a31_ccci_compat starts it before the modem, only if the ATF says that it is loaded and it does not run yet, with the flags 4.14
   uses when DVFSRC is off: no change of the core voltage and none of the memory speed. The read-only parameter "spm" shows its registers;
   the test script logs them together with "rails".
+  Run 52064554377 (c2f54b1) is green. Image 50 (38c828ca): the SPM program starts (state 0 -> 0xa8e) and boot_completed comes as before, but
+  the modem still does not reach HS2 (HS1 at 322.15 s, failure at 364.34 s). So the SPM alone was not the cause. The start stays: 4.14 does
+  the same. New facts: right after the runtime data the modem asks 12 times for its SIM detect pins, gets the same answers as in 4.14 and
+  then stays silent. Differences to 4.14 found by reading: the ADC value sent to the modem is -1 (the ADC driver of 6.6 has no raw values)
+  and it is read from channel 2 instead of 0. Both are corrected; whether they matter is not known.
+  To see where the modem hangs instead of guessing: the driver's register dump (with the modem's program counter history) had no memory,
+  and used a firmware call that this ATF refuses. It gets both now. a31_ccci_compat also logs all registers of the PMIC before the start,
+  to compare them with the same dump taken in TWRP (4.14.186).
 
 CT-050 (sound, first step: only compiled, nothing is loaded yet)
   tools/a31_66_sound.sh builds as modules the pinned donor's MT6768 audio front end, MT6358 codec and sound card, and Samsung's SMA1303
   speaker amplifier. tools/a31_66_sma1303.py converts Samsung's 4.14 driver to snd_soc_component; limits and register values stay the same.
   Checked by reading: the donor has 113 of the 117 mixer controls that this phone's audio_device.xml uses. The other four are the FM radio
   volume ("HW_GAIN2_IN_CH1/2 CONNSYS_I2S_CH1/2", "UL3_CH1/2 GAIN2_OUT_CH1/2"). One name (Audio_Speaker_class_Switch) is missing in 4.14 too.
+  Run 52065671348 (12b80bb): all seven sound modules build and link, no symbol is missing. Not loaded on the phone yet.

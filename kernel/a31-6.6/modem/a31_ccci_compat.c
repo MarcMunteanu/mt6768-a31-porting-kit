@@ -71,6 +71,9 @@ static const u16 a31_spm_shown[] = {
 	0x158, 0x178, 0x17c, 0x194, 0x1c8, 0x320, 0x430, 0x43c, 0x600, 0x658,
 };
 
+/* The same range as the dump of the 4.14 driver. */
+#define A31_PMIC_END	0x2600
+
 static void __iomem *a31_spm;
 static struct regmap *a31_pmic;
 
@@ -106,6 +109,26 @@ static int a31_spm_get(char *buffer, const struct kernel_param *kp)
 
 static const struct kernel_param_ops a31_spm_ops = { .get = a31_spm_get };
 module_param_cb(spm, &a31_spm_ops, NULL, 0444);
+
+/* Read only: every register of the PMIC before the modem starts, to compare with the 4.14 kernel. */
+static void a31_pmic_dump(void)
+{
+	u32 value[16];
+	unsigned int reg;
+	int i;
+
+	for (reg = 0; reg < A31_PMIC_END; reg += 2 * ARRAY_SIZE(value)) {
+		char line[ARRAY_SIZE(value) * 5 + 1];
+		int len = 0;
+
+		for (i = 0; i < ARRAY_SIZE(value); i++) {
+			if (regmap_read(a31_pmic, reg + 2 * i, &value[i]))
+				return;
+			len += scnprintf(line + len, sizeof(line) - len, " %04x", value[i]);
+		}
+		pr_info("A31 PMIC %04x:%s\n", reg, line);
+	}
+}
 
 static long a31_smc(unsigned long function, unsigned long a, unsigned long b)
 {
@@ -201,6 +224,7 @@ static int __init a31_ccci_compat_init(void)
 		return ret;
 	}
 	a31_pmic = map;
+	a31_pmic_dump();
 	a31_spm_start();
 	return 0;
 }
