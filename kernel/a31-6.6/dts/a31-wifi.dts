@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Connectivity chip. As in the stock tree, its interrupts go through SYSIRQ as active-low
+ * Connectivity chip and modem. As in the stock tree, its interrupts go through SYSIRQ as active-low
  * (the base DT sends them straight to the GIC as active-high) and its firmware gets 4.25 MiB.
- * Its power domain has its own driver, a31_conn_power.c: first the SPM registers, then infracfg_ao.
+ * The power domains have their own driver, a31_conn_power.c: first the SPM registers, then infracfg_ao.
  */
 
 /dts-v1/;
@@ -12,7 +12,7 @@
 	a31_conn_power: a31-conn-power {
 		compatible = "luxury,a31-conn-power";
 		reg = <0 0x10006000 0 0x1000>, <0 0x10001000 0 0x1000>;
-		#power-domain-cells = <0>;
+		#power-domain-cells = <1>;
 	};
 };
 
@@ -24,12 +24,24 @@
 &consys {
 	interrupt-parent = <&sysirq>;
 	interrupts = <0 284 8>, <0 78 8>, <0 287 1>;
-	power-domains = <&a31_conn_power>;
+	power-domains = <&a31_conn_power 0>;
 };
 
 &wifi {
 	interrupt-parent = <&sysirq>;
 	interrupts = <0 285 8>;
+};
+
+&{/md_ccif0@1020a000} {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 164 8>, <0 165 8>;
+};
+
+/* The first interrupt is the watchdog of the modem, a falling edge. */
+&{/mddriver} {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 75 2>, <0 164 8>, <0 165 8>;
+	power-domains = <&a31_conn_power 1>;
 };
 
 &consys_mem {
