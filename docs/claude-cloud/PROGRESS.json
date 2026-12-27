@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-053: the owner joins Wi-Fi with image 70. Then CT-052: longer window for sleep started by Android, power button",
+  "waiting_for": "CT-054: recover the phone (black, no answer, image 70). No new image before that",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -464,6 +464,12 @@
       "gpu": true,
       "wifi": "not joined yet; no BPF refusals at start",
       "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-054 image 70, hang",
+      "linux_reached": true,
+      "init_started": true,
+      "userspace_reached": "setup wizard, then black screen without adb; not recovered yet"
     }
   ],
   "continuation": {
