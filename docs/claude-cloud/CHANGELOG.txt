@@ -475,3 +475,10 @@ CT-049 (quick series, images 47, 55, 58; change for image 59)
   Found: 4.14 does not switch off unused clocks on the MT6768 (drivers/clk/clk.c), 6.6 does. Not the cause of this failure.
   a31_ccci_compat: watch_vmodem=1 logs every change of the modem voltage, 2 also puts 0.75 V back (what LK and 4.14 set). Tests only, off by
   default. Test ramdisk: debug.a31.modem 5, 6 and 7 use it.
+
+CT-049 (image 59, change for image 60)
+  Run 52102612188 (b79b3b4) is green, 15 min 26 s. Image 59: 72c1d418e3f370fb0b037add535dee137aa9ec64173ea92da3ab906571f7687a.
+  Image 58 ended with READY in 1 of 6: clocks are not the cause.
+  Image 59, watch_vmodem=2: READY, and the modem still works 54 s later. First start that survives the 40 s. VMODEM fell to 0 (0.5 V) once,
+  3 ms after HS1. The control boot failed as before. One boot each so far; the series goes on.
+  a31_ccci_compat: the test also logs the table in the SPM from which the modem takes its voltages, and only a 0 is corrected.

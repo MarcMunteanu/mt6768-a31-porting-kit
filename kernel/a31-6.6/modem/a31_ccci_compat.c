@@ -76,8 +76,9 @@ static bool dump_pmic;
 module_param(dump_pmic, bool, 0444);
 
 /*
- * The voltage of the modem's core, only for tests. The register falls to 0 (0.5 V) within a second after the modem
- * starts, and Linux does not write it. 1 writes every change to the log, 2 also puts the first value back.
+ * The voltage of the modem's core, only for tests. The modem writes 0 (0.5 V) to the register 3 ms after its first
+ * message, and most starts then hang. 1 writes every change to the log, 2 also puts the voltage of LK back after a 0.
+ * The modem chooses its voltages from a table that it fills in the SPM (SPM_DVFS_CMD16 to 23), shown with each change.
  */
 static int watch_vmodem;
 module_param(watch_vmodem, int, 0444);
@@ -93,7 +94,10 @@ static const u16 a31_spm_shown[] = {
 };
 
 static void __iomem *a31_spm;
+static void __iomem *a31_spm_md;
 static struct regmap *a31_pmic;
+/* SPM_DVFS_CMD16 to 23 and eight spare words, which only the modem writes. */
+#define A31_SPM_MD_WORDS	16
 
 static int a31_rails_get(char *buffer, const struct kernel_param *kp)
 {
@@ -122,6 +126,8 @@ static int a31_spm_get(char *buffer, const struct kernel_param *kp)
 		return -ENODEV;
 	for (i = 0; i < ARRAY_SIZE(a31_spm_shown); i++)
 		len += sysfs_emit_at(buffer, len, "%x=%x ", a31_spm_shown[i], readl(a31_spm + a31_spm_shown[i]));
+	for (i = 0; a31_spm_md && i < A31_SPM_MD_WORDS; i++)
+		len += sysfs_emit_at(buffer, len, "md%x=%x ", 4 * i, readl(a31_spm_md + 4 * i));
 	return len + sysfs_emit_at(buffer, len, "\n");
 }
 
@@ -175,6 +181,19 @@ static void a31_pmic_dump(void)
 #define A31_WATCH_CHANGES	200
 #define A31_WATCH_SECONDS	600
 
+static void a31_vmodem_show_table(void)
+{
+	u32 word[A31_SPM_MD_WORDS];
+	int i;
+
+	if (!a31_spm_md)
+		return;
+	for (i = 0; i < A31_SPM_MD_WORDS; i++)
+		word[i] = readl(a31_spm_md + 4 * i);
+	pr_info("A31 VMODEM table: %*ph\n", 32, word);
+	pr_info("A31 VMODEM spare: %*ph\n", 32, word + 8);
+}
+
 static int a31_vmodem_thread(void *unused)
 {
 	ktime_t end = ktime_add_ms(ktime_get(), A31_WATCH_SECONDS * MSEC_PER_SEC);
@@ -186,15 +205,17 @@ static int a31_vmodem_thread(void *unused)
 		if (ret)
 			break;
 		value &= A31_VMODEM_MASK;
-		if (value != last && changes++ < A31_WATCH_CHANGES)
-			pr_info("A31 VMODEM: %#x -> %#x\n", last, value);
-		last = value;
-		if (watch_vmodem == 2 && value != A31_VMODEM_LK) {
+		if (watch_vmodem == 2 && !value) {
+			/* First the voltage, then the log: the modem hangs within a few milliseconds. */
 			ret = regmap_update_bits(a31_pmic, A31_VMODEM_VOSEL, A31_VMODEM_MASK, A31_VMODEM_LK);
 			if (ret)
 				break;
-			last = A31_VMODEM_LK;
 		}
+		if (value != last && changes++ < A31_WATCH_CHANGES) {
+			pr_info("A31 VMODEM: %#x -> %#x\n", last, value);
+			a31_vmodem_show_table();
+		}
+		last = watch_vmodem == 2 && !value ? A31_VMODEM_LK : value;
 		usleep_range(100, 200);
 	}
 	pr_info("A31 VMODEM: %d changes, end %d\n", changes, ret);
@@ -203,8 +224,13 @@ static int a31_vmodem_thread(void *unused)
 
 static void a31_vmodem_watch(void)
 {
+	struct device_node *node = of_find_compatible_node(NULL, NULL, "mediatek,sleep_reg_md");
 	struct task_struct *task;
 	u32 value;
+
+	a31_spm_md = node ? of_iomap(node, 0) : NULL;
+	of_node_put(node);
+	a31_vmodem_show_table();
 
 	if (regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value) || (value & A31_VMODEM_MASK) != A31_VMODEM_LK) {
 		pr_warn("A31 VMODEM: unexpected voltage, not watched\n");
