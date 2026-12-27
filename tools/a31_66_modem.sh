@@ -10,12 +10,14 @@ out=$root/reports/a31-modem-loadable
 mkdir -p "$out"
 grep -qx 'CONFIG_PAGE_POOL=y' "$kernel/.config"
 symbols=
-for part in ccci_util ccmni eccci; do
+failed=
+# rps is the packet steering helper that ccmni calls. A part that fails does not hide the errors of the next ones.
+for part in rps ccci_util ccmni eccci; do
   test -s "$drivers/$part/Makefile"
   make -C "$kernel" ARCH=arm64 LLVM=1 -j"$(nproc)" -k M="$drivers/$part" DEVICE_MODULES_PATH="$device" \
     CONFIG_MTK_CCCI_DEVICES=y CONFIG_MTK_ECCCI_DRIVER=m CONFIG_MTK_ECCCI_CLDMA=m CONFIG_MTK_ECCCI_CCIF=m \
-    CONFIG_MTK_NET_CCMNI=m KBUILD_EXTRA_SYMBOLS="$symbols" modules 2>&1 | tee "$out/$part-build.log"
-  symbols="$symbols $drivers/$part/Module.symvers"
+    CONFIG_MTK_NET_CCMNI=m CONFIG_MTK_NET_RPS=m KBUILD_EXTRA_SYMBOLS="$symbols" modules 2>&1 | tee "$out/$part-build.log" || failed="$failed $part"
+  [ ! -s "$drivers/$part/Module.symvers" ] || symbols="$symbols $drivers/$part/Module.symvers"
   find "$drivers/$part" -name '*.ko' -exec cp -t "$out" {} +
 done
 for file in "$out"/*.ko; do
@@ -24,3 +26,4 @@ for file in "$out"/*.ko; do
   grep -Fq "vermagic: $(cat "$kernel/include/config/kernel.release") " "$file.txt"
 done
 (cd "$out" && sha256sum ./*.ko > SHA256SUMS)
+if [ -n "$failed" ]; then echo "failed:$failed"; exit 1; fi

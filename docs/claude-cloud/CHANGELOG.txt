@@ -335,3 +335,8 @@ CT-048 (continued)
   Cause: "supply vcn33_bt not found, using dummy regulator". The 6.6 MT6358 driver has a single regulator ldo_vcn33 and the DT only has the
   two stock nodes ldo_vcn33_bt and ldo_vcn33_wifi, so the 3.3 V of the radio were never switched on. a31-wifi.dts adds ldo_vcn33 and
   connects both supplies of the chip to it.
+
+CT-049 (continued)
+  Run 52037463587 (9e54f95): ccci_util_lib.ko builds. ccmni fails at the link: "set_rps_map" is in the donor's small rps module, which was
+  not built. eccci did not run because the script stopped there. tools/a31_66_modem.sh builds rps first and continues after a failed part,
+  so that one run shows all errors; the exit code is still 1 if any part failed.
