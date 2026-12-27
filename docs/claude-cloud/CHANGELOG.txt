@@ -383,3 +383,12 @@ CT-049 (continued)
   ccci_fsd from the copies in RAM, and vendor.mtk.md1.status becomes "ready". It stops answering less than 1.6 s later (CCIF channel 1
   stays busy), and its own watchdog fires 40 s after READY; the vendor service starts it again. Cause not known yet. Image 48 keeps the
   log port open to get the driver's register dump, and adds clk_ignore_unused to rule out clocks that Linux turns off.
+  Image 48 (1c435501, kernel of run 52052760239, bf46f80): not a clean comparison. The open log port made the driver wait 42 s before the
+  start, and that start failed waiting for HS2. Its dump shows md-vmodem = 500000 uV although the driver had set 750000. Image 47 had the
+  same: at its second start the voltage was rising again from 500000. In TWRP (4.14.186, registers only read) VMODEM is under software
+  control alone (0x1590=1) and stays at 750000; VFE28, VRF18 and VRF12 follow the modem's clock request SRCLKEN1 (0x5). The 4.14 kernel sets
+  this at boot in PMIC_LP_INIT_SETTING, nothing does in 6.6. Hypothesis, not proven yet: VMODEM drops to its sleep voltage when the modem
+  releases its clock request, and the modem does not wake up again.
+  Change: a31_ccci_compat (the first modem module) sets those four supplies like 4.14, logs their old and new values, and refuses to load
+  without the PMIC. Its read-only parameter "rails" shows the registers; the test script logs them for a minute after the start. The log
+  port is not held open any more.
