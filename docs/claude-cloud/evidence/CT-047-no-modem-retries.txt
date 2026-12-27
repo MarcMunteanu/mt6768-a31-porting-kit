@@ -1,0 +1,3 @@
+CT-047 image 36, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+07-14 02:37:33.217   625  6089 I SurfaceFlinger: Boot is finished (247372 ms)

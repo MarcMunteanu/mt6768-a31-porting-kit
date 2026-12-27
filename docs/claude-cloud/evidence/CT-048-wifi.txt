@@ -1,0 +1,19 @@
+CT-048 image 40, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+01-01 00:00:14.386   337   337 W a31_conn_power: loading out-of-tree module taints kernel.
+01-01 00:00:14.386   337   337 D         : calling  init_module+0x0/0xfe4 [a31_conn_power] @ 337
+01-01 00:00:14.387   337   337 D         : probe of 10006000.a31-conn-power returned 0 after 419 usecs
+01-01 00:00:14.388   337   337 D         : initcall init_module+0x0/0xfe4 [a31_conn_power] returned 0 after 1302 usecs
+01-01 00:00:28.276   348   348 I mtk_wmt 18002000.consys: there is not valid maps for state default
+01-01 00:00:28.296   348   348 I         : set current consys chipid (0x6768)
+01-01 00:00:28.572   659   659 E [WMT-CONSYS-HW][E]polling_consys_chipid(926): Read CONSYS version id(0x00000000)
+01-01 00:00:28.597   659   659 I [WMT-CONSYS-HW][I]polling_consys_chipid: retry(8)consys version id(0x10020501)
+01-01 00:00:28.597   659   659 I [WMT-CONSYS-HW][I]polling_consys_chipid: consys HW version id(0x8a00)
+01-01 00:00:28.597   659   659 I [WMT-CONSYS-HW][I]polling_consys_chipid: consys FW version id(0x8a00)
+01-01 00:00:28.640   659   659 I [WMT-CONSYS-HW][I]polling_consys_chipid: consys configuration id(0x1)
+01-01 00:00:28.721   659   659 I [WMT-CONSYS-HW][I]consys_read_irq_info_from_dts: get irq id(215) and irq trigger flag(8) from DT
+01-01 00:00:28.749   659   659 W [STP-BTIF][I]mtk_wcn_consys_stp_btif_tx: recovered,len(1000),retry_left(8)
+01-01 00:00:31.093   599   643 D BatteryDump: wait_for_battery_event : occurred : remove@/devices/virtual/devlink/platform:10006000.a31-conn-power--platform:18002000.consys
+07-14 02:37:25.906   641   729 I SurfaceFlinger: Boot is finished (239489 ms)
+07-14 02:37:31.347  6370  6370 W         : Modules linked in: wlan_drv_gen4m_6768(O) wmt_chrdev_wifi(O) wmt_drv(O) mtk_disp_notify(O) btif_drv(O) connadp(O) a31_conn_power(O)
+07-14 02:38:01.109  8000  8000 I wpa_supplicant: wlan0: CTRL-EVENT-REGDOM-CHANGE init=USER type=COUNTRY alpha2=ES

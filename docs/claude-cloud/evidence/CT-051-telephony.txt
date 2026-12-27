@@ -1,0 +1,4 @@
+CT-051 image 63, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+01-01 00:00:30.827   726   726 D ccci_lib: [modem en]:1-0-0-0-0
+07-14 02:37:23.308   723  1171 I SurfaceFlinger: Boot is finished (238061 ms)

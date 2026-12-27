@@ -1,0 +1,24 @@
+CT-052 image 64, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+[  300.483292] A31 sleep test freezer
+[  300.490383] PM: suspend entry (s2idle)
+[  300.518826] A31 diag: sleep test, restart in 25 s
+[  300.591612] PM: suspend debug: Waiting for 5 second(s).
+[  305.604262] PM: suspend exit
+[  305.604324] A31 sleep test end
+[  305.668721] suspend_stats/success:1
+[  305.669465] suspend_stats/fail:0
+[  319.539339] A31 sleep test devices
+[  319.539859] PM: suspend entry (s2idle)
+[  319.555095] A31 diag: sleep test, restart in 25 s
+[  319.643059] PM: suspend debug: Waiting for 5 second(s).
+[  324.672724] PM: suspend exit
+[  324.672846] A31 sleep test end
+[  324.695039] suspend_stats/success:2
+[  324.695100] suspend_stats/fail:0
+[  338.026614] A31 sleep test platform
+[  338.026932] PM: suspend entry (s2idle)
+[  338.042171] A31 diag: sleep test, restart in 25 s
+[  338.108638] PM: suspend debug: Waiting for 5 second(s).
+[  339.194394] PM: pm_system_irq_wakeup: 196 triggered musb-hdrc
+[  339.271746] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0

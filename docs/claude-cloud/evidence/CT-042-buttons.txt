@@ -1,0 +1,17 @@
+CT-042 image 30, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+  name:     "mtk-pmic-keys"
+[     442.587128] /dev/input/event1: EV_KEY       KEY_VOLUMEUP         DOWN
+[     442.759857] /dev/input/event1: EV_KEY       KEY_VOLUMEUP         UP
+[     444.839195] /dev/input/event0: EV_KEY       KEY_VOLUMEDOWN       DOWN
+[     444.955768] /dev/input/event0: EV_KEY       KEY_VOLUMEDOWN       UP
+[     449.072062] /dev/input/event0: EV_KEY       KEY_POWER            DOWN
+[     449.244332] /dev/input/event0: EV_KEY       KEY_POWER            UP
+01-01 00:00:00.000     0     0 I         : Kernel command line: console=ttynull stack_depot_disable=on cgroup_disable=pressure kasan.stacktrace=off kvm-arm.mode=protected bootconfig ioremap_guard cons
+01-01 00:00:00.414     1     1 I input   : mtk-pmic-keys as /devices/platform/1000d000.pwrap/1000d000.pwrap:mt6358-pmic/mt6358-keys/input/input0
+01-01 00:00:00.503     1     1 D         : calling  a31_stay_awake_init+0x0/0xa0 @ 1
+01-01 00:00:00.503     1     1 D         : initcall a31_stay_awake_init+0x0/0xa0 returned 0 after 71 usecs
+07-14 02:33:57.830  1286  1755 D EventHub: No input device configuration file found for device 'mtk-pmic-keys'.
+07-14 02:33:57.839  1286  1755 I EventHub: New device: id=2, fd=307, path='/dev/input/event0', name='mtk-pmic-keys', classes=KEYBOARD, bus=25, vid:pid=0001:0001, configuration='', keyLayout='/system/u
+07-14 02:33:57.868  1286  1755 I InputReader: Device added: id=3, eventHubId=2, name='mtk-pmic-keys', descriptor='485d69228e24f5e46da1598745890b214130dbc4',sources=KEYBOARD
+07-14 02:38:38.413   617   702 I SurfaceFlinger: Boot is finished (326732 ms)

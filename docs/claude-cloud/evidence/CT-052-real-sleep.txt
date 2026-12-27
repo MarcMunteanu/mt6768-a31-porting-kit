@@ -1,0 +1,27 @@
+CT-052 image 65, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+[  600.031158][    C0] A31 diag: timed restart, system_state=3, online=0-7
+[  600.037121][    C0] A31 diag: end of report
+[  600.037159][    C0] A31 diag: next boot is recovery (0x12345674)
+[  328.318221] A31 sleep test alarm
+[  328.497578] PM: suspend entry (s2idle)
+[  328.505898] A31 diag: sleep test, restart in 25 s
+[  328.541447] Freezing user space processes completed (elapsed 0.035 seconds)
+[  328.546593] Freezing remaining freezable tasks completed (elapsed 0.005 seconds)
+[  329.649908] PM: pm_system_irq_wakeup: 196 triggered musb-hdrc
+[  329.676680] PM: suspend exit
+[  329.676781] A31 sleep test end
+[  329.779918] suspend_stats/success:2
+[  329.779986] suspend_stats/fail:0
+[  350.991028] A31 sleep test alarm
+[  351.107332] PM: suspend entry (s2idle)
+[  351.110934] A31 diag: sleep test, restart in 25 s
+[  351.122000] Freezing user space processes completed (elapsed 0.011 seconds)
+[  351.127263] Freezing remaining freezable tasks completed (elapsed 0.005 seconds)
+[  351.556638] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  351.576533] PM: suspend exit
+[  351.576597] A31 sleep test end
+[  351.703286] suspend_stats/success:3
+[  351.703350] suspend_stats/fail:0
+[  373.657684] A31 sleep test alarm
+[  373.738008] PM: suspend entry (s2idle)

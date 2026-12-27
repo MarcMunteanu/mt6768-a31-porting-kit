@@ -1,0 +1,17 @@
+CT-045 image 33, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+[  588.932393][  T558] A31 cpufreq: 48300 millidegrees, limit 0, 1049 1999 1014 MHz
+01-01 00:00:00.431     1     1 D         : calling  a31_cpufreq_platform_init+0x0/0x2c @ 1
+01-01 00:00:00.432     1     1 I A31 cpufreq: MT6768, bin 4
+01-01 00:00:00.432     1     1 I A31 cpufreq: small from LK: 1174999 kHz, con1 8116989d, divider 03010a00
+01-01 00:00:00.432     1     1 I A31 cpufreq: small: 1174999 kHz set, 1167719 kHz measured
+01-01 00:00:00.432     1     1 I A31 cpufreq: big from LK: 1086999 kHz, con1 0114e762, divider 03000aff
+01-01 00:00:00.432     1     1 I A31 cpufreq: big: 1086999 kHz set, 1086161 kHz measured
+01-01 00:00:00.432     1     1 I A31 cpufreq: bus from LK: 821999 kHz, con1 821f9d89, divider 83000a00
+01-01 00:00:00.432     1     1 I A31 cpufreq: hopping from LK: 00000000
+01-01 00:00:00.432     1     1 I A31 cpufreq: vproc12 from LK: 800000 uV, memory 900000 uV, tracking 6 1000 6338
+01-01 00:00:00.505     1     1 D         : probe of 1000c000.a31-cpufreq returned 0 after 73771 usecs
+01-01 00:00:00.505     9     9 I A31 cpufreq: 31900 millidegrees, limit 0, 1699 849 855 MHz
+01-01 00:00:00.506     1     1 D         : initcall a31_cpufreq_platform_init+0x0/0x2c returned 0 after 74363 usecs
+07-14 02:34:11.742   107   107 I A31 cpufreq: limit 0 -> 1 at 80000 millidegrees
+07-14 02:37:29.887   618   704 I SurfaceFlinger: Boot is finished (245071 ms)

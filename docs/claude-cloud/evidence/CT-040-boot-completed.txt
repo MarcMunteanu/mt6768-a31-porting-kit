@@ -1,0 +1,8 @@
+CT-040 image 28, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+07-14 02:37:54.330  1230  1592 W NandswapManager: Writeback is not enabled on /sys/block/zram0/backing_dev
+07-14 02:37:54.330  1230  1592 E NandswapManager: Failed to read stats from /sys/block/zram0/bd_stat
+07-14 02:37:54.340   304   304 W E/NandswapManager( 1230): Failed to read stats from /sys/block/zram0/bd_stat
+07-14 02:38:18.365   887   953 E BootAnimation: !@BootAnimation : service.bootanim.exit = 1
+07-14 02:38:18.377   304   304 W E/BootAnimation( 887): !@BootAnimation : service.bootanim.exit = 1
+07-14 02:38:18.448   622   709 I SurfaceFlinger: Boot is finished (305293 ms)

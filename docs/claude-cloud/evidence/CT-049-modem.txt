@@ -1,0 +1,13 @@
+CT-049 image 61, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+[   29.918636] (7)[385:ccci_fsm][0]get regulator(md-vmodem=750000 750000) successfully
+[   29.918705] (7)[385:ccci_fsm][1]modem image ready, bypass load
+01-01 00:00:15.333   356   356 D         : calling  init_module+0x0/0xf18 [a31_ccci_compat] @ 356
+01-01 00:00:15.361   356   356 D         : initcall init_module+0x0/0xf18 [a31_ccci_compat] returned 0 after 27913 usecs
+01-01 00:00:29.889   385   385 I         : [ccci1/fsm]md_state change from 0 to 2
+01-01 00:00:29.918   385   385 I         : [ccci0/mcd][POWER ON]pmic set_voltage md-vmodem=750000 uV
+01-01 00:00:29.918   385   385 I         : [ccci0/mcd][POWER ON]pmic get_voltage md-vmodem=750000 uV
+01-01 00:00:30.063   357   357 I A31 VMODEM: 0x28 -> 0x0, put back
+01-01 00:00:30.063   357   357 I         : A31 VMODEM table: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 00 46 1b 03 00 08 14 03 00 88 1b
+01-01 00:00:30.063   357   357 I         : A31 VMODEM spare: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+07-14 02:37:28.845  9571  9571 W         : Modules linked in: wlan_drv_gen4m_6768(O) wmt_chrdev_wifi(O) wmt_drv(O) mt6768_mt6358(O) snd_soc_mt6768_afe(O) sma1303(O) snd_soc_mt6358_a31(O) mtk_sp_spk_am

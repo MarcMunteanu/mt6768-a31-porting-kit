@@ -1,6 +1,7 @@
 # Claude cloud engineering journal
 Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 
+- **[Permanent sync rule](SYNC-POLICY.md)**, [audit of 2026-12-27](AUDIT-20261227.md), [image manifest](evidence/image-manifest.json).
 - [CT-001 Stock DTBO merge and test images](steps/20261224T232427Z-CT-001-stock-dtbo-merge.md): five missing labels fixed; physical boot untested.
 - [CT-002 LK reservation halt](steps/20261225T110047Z-CT-002-lk-reservation-halt.md): first physical result; ramoops moved out of LK's way, retest reached Linux, see CT-003.
 - [CT-003 First Linux 6.6 entry](steps/20261225T111121Z-CT-003-first-linux-entry.md): all 8 CPUs came up on hardware; later boot stages unknown.
@@ -41,7 +42,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): stays alive since its core voltage is held at 0.75 V (5 of 5 starts; 0 of 38 without) and starts by itself with Android.
 - [CT-050 sound](steps/20261227T081000Z-CT-050-sound.md): Android plays through the speaker path at full speed without errors, at volume 0; nobody has listened yet.
 - [CT-051 telephony](steps/20261227T131500Z-CT-051-telephony.md): Samsung's telephony service now talks to the modem; the phone receives a real GSM network (emergency calls only). SIM reading not proved: both slots report no card.
-- [CT-052 sleep](steps/20261227T160000Z-CT-052-sleep.md): programs, devices and interrupts sleep and wake up (5 s tests). Real sleep with an alarm: not tested yet.
+- [CT-052 sleep](steps/20261227T160000Z-CT-052-sleep.md): programs, devices and interrupts sleep and wake up (5 s tests). Real sleep works for up to about 1 s, then USB or the modem ends it; the alarm is not proven yet.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

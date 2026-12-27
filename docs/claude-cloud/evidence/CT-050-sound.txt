@@ -1,0 +1,47 @@
+CT-050 image 60, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+[  486.088563][T15883] sma1303.0-001e
+[  486.088563][T15883] mt6358-sound
+[  538.773415][T16434] sma1303 0-001e: sma1303_dai_hw_params_amp : rate = 48000 : bit size = 16 : channel =2
+[  538.773429][T16434] sma1303 0-001e: sma1303_setup_pll : BCLK = 1536000Hz
+[  538.775307][T16434] sma1303 0-001e: sma1303_clk_supply_event : PRE_PMU
+[  538.775394][T16434] sma1303 0-001e: sma1303_dac_event : PRE_PMU
+[  538.775403][T16434] sma1303 0-001e: sma1303_startup : TRM_BST_6.0V, FLT_VDD_3.1V
+[  538.776336][T16434] sma1303 0-001e: sma1303_dac_event : POST_PMU
+[  538.776431][T16434] sma1303 0-001e: sma1303_dai_mute_stream : UNMUTE
+[  539.778174][  T124] sma1303 0-001e: Please check AMP status
+[  539.778226][  T124] sma1303 0-001e: STATUS1=0xC0 : STATUS2=0x08
+01-01 00:00:00.679     1     1 D         : calling  snd_soc_init+0x0/0xb0 @ 1
+01-01 00:00:00.680     1     1 D         : initcall snd_soc_init+0x0/0xb0 returned 0 after 802 usecs
+01-01 00:00:00.764     1     1 I         : ALSA device list:
+01-01 00:00:15.284   363   363 D         : calling  init_module+0x0/0xfa8 [a31_snd_devices] @ 363
+01-01 00:00:15.285   363   363 D         : initcall init_module+0x0/0xfa8 [a31_snd_devices] returned 0 after 1180 usecs
+01-01 00:00:15.449   369   369 D         : calling  init_module+0x0/0xfe4 [snd_soc_mt6358_a31] @ 369
+01-01 00:00:15.450   369   369 I         : mt6358-sound mt6358-sound: mt6358_parse_dt() vow_dmic_lp node not exist, default off.
+01-01 00:00:15.451   369   369 I         : mt6358-sound mt6358-sound: mt6358_parse_dt(), get pull_down_stay_enable fail, default 0
+01-01 00:00:15.451   369   369 I         : mt6358-sound mt6358-sound: mt6358_platform_driver_probe(), dev name mt6358-sound
+01-01 00:00:15.451   369   369 D         : probe of mt6358-sound returned 0 after 674 usecs
+01-01 00:00:15.451   369   369 D         : initcall init_module+0x0/0xfe4 [snd_soc_mt6358_a31] returned 0 after 1683 usecs
+01-01 00:00:15.468   370   370 D         : calling  init_module+0x0/0xfd8 [sma1303] @ 370
+01-01 00:00:15.468   370   370 I sma1303 0-001e: sma1303_i2c_probe is here. Driver version REV010_PS
+01-01 00:00:15.468   370   370 W sma1303 0-001e: No cache used with register defaults set!
+01-01 00:00:15.468   370   370 I sma1303 0-001e: init_vol is 0x31 from DT
+01-01 00:00:15.468   370   370 I sma1303 0-001e: Mono for one chip solution
+01-01 00:00:15.468   370   370 I sma1303 0-001e: Boost control setting is possible
+01-01 00:00:15.468   370   370 I sma1303 0-001e: Take an BCLK(SCK) and covert it to an internal PLL for use
+01-01 00:00:15.468   370   370 I sma1303 0-001e: chip version 0x11
+01-01 00:00:15.469   370   370 D         : initcall init_module+0x0/0xfd8 [sma1303] returned 0 after 474 usecs
+01-01 00:00:15.487   371   371 D         : calling  init_module+0x0/0xfe4 [snd_soc_mt6768_afe] @ 371
+01-01 00:00:15.490   371   371 D         : initcall init_module+0x0/0xfe4 [snd_soc_mt6768_afe] returned 0 after 3156 usecs
+01-01 00:00:15.525   372   372 I         : mt6358-sound mt6358-sound: mt6358_codec_probe()
+01-01 00:00:15.525   372   372 I         : mt6358-sound mt6358-sound: get_hp_current_calibrate_val(), efuse: 0
+01-01 00:00:15.525   372   372 I sma1303 0-001e: sma1303_probe
+01-01 00:00:15.525   372   372 I sma1303 0-001e: sma1303_reset
+01-01 00:00:15.526   372   372 I sma1303 0-001e: SMA1303 Trimming Version 1
+01-01 00:00:15.526   372   372 I sma1303 0-001e: SMA1303 OTP Status Successful
+01-01 00:00:15.529   372   372 I sma1303 0-001e: sma1303_reset init_vol is 0x31
+01-01 00:00:15.536   372   372 I sma1303 0-001e: sma1303_dai_set_fmt_amp : I2S slave mode
+01-01 00:00:15.539   373   373 I         : mt6358-sound mt6358-sound: get_hp_trim_offset(), Start DCtrim Calibrating
+01-01 00:00:15.539   373   373 I         : mt6358-sound mt6358-sound: set_lr_trim_code(), Start DCtrim Calibrating, AUDDEC_ELR_0 = 0x1c99
+01-01 00:00:15.539   373   373 I         : mt6358-sound mt6358-sound: set_lr_trim_code(), AUDDEC_ELR_0 = 0x1000
+01-01 00:00:15.539   373   373 I         : mt6358-sound mt6358-sound: start_trim_hardware(), ++

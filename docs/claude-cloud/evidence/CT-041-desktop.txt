@@ -1,0 +1,12 @@
+CT-041 image 29, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+01-01 00:00:00.398     1     1 D         : calling  zram_init+0x0/0x12c @ 1
+01-01 00:00:00.398     1     1 I zram    : Added device: zram0
+01-01 00:00:00.398     1     1 D         : initcall zram_init+0x0/0x12c returned 0 after 390 usecs
+07-14 02:38:35.575   894   966 E BootAnimation: !@BootAnimation : service.bootanim.exit = 1
+07-14 02:38:35.586   297   297 W E/BootAnimation( 894): !@BootAnimation : service.bootanim.exit = 1
+07-14 02:38:35.931   617   695 I SurfaceFlinger: Boot is finished (325364 ms)
+07-14 02:38:42.126     1     1 I init    : [libfstab] zramsize and zram_backingdev_size are selected by UX setting
+07-14 02:38:42.167     1     1 I zram0   : detected capacity change from 0 to 8388608
+07-14 02:38:42.255     1     1 I         : Adding 4194300k swap on /dev/block/zram0.  Priority:-2 extents:1 across:4194300k SS
+07-14 02:41:48.745  1289  1289 D NandswapManager: zram backing_dev is not set

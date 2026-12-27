@@ -1,0 +1,13 @@
+CT-046 image 34, SM-A315G, sanitized excerpt of the device logs. Boot SHA-256 and build: image-manifest.json
+
+01-01 00:00:00.401     1     1 I zram    : Added device: zram1
+01-01 00:00:13.431   296   296 I zram1   : detected capacity change from 0 to 4194304
+01-01 00:00:14.395     1     1 I init    : [libfs_mgr] superblock s_max_mnt_count:36,/dev/block/zram1
+01-01 00:00:14.400     1     1 I EXT4-fs (zram1): mounted filesystem 4aa9d98d-b9c6-4d36-a973-3744e04fee49 r/w with ordered data mode. Quota mode: none.
+01-01 00:00:14.400     1     1 I init    : [libfs_mgr] __mount(source=/dev/block/zram1,target=/data,type=ext4)=0: Success
+01-01 00:00:14.400     1     1 I init    : [libfs_mgr] __mount return 0(source=zram1,target=/data,type=ext4,flags=406,options=discard): Success
+01-01 00:00:24.174   419   419 W apexd   : Failed to read /sys/class/block/zram1/mq/0/nr_tags: No such file or directory
+07-14 02:37:48.139   619   955 I SurfaceFlinger: Boot is finished (263718 ms)
+07-14 02:38:20.069   690   704 D installd: Found storage mount /dev/block/zram1 at /mnt/pass_through/0/emulated
+07-14 02:39:21.048  1262 11685 I BootReceiver: fs_stat, partition:zram1 stat:0x1
+01-01 00:00:14.476     1     1 I EXT4-fs (zram1): mounted filesystem d8042e86-43cd-42eb-9e07-f42329b6bcaa r/w with ordered data mode. Quota mode: none.

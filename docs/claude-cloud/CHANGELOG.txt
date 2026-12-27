@@ -530,3 +530,15 @@ CT-052 result (image 64) and next step
   All three steps passed on SM-A315G: programs, devices, device interrupts. Three sleeps of 5 s, no failure, modem and screen fine after them.
   New tools/a31_66_rtc.sh: RTC driver of the MT6358 (RTC_DRV_MT6397) with the alarm correction of a31_66_rtc_alarm.py.
   debug.a31.sleep 4: a real "freeze" that the alarm ends after 10 s. The deep CPU states are off during it; they need the SPM.
+
+CT-052 real sleep (image 65)
+  Run 52129398868 (e7c371a) is green, 16 min 38 s. Image 65: b2482705d2d44d9e9a8ec9b9d028d6b60d3bd6472bf3c48e83335801b7ec88bc. Written to boot, 17 partitions equal.
+  First real s2idle on SM-A315G: it slept and woke up twice. USB traffic ended the first sleep after 1.1 s, the modem the second after 0.4 s.
+  Third try: refused with -16 by the alarm timer, probably an Android alarm due within 2 s. The RTC works; its alarm has not ended a sleep yet.
+  Image 65 was given to a tester for other variants on 2026-12-27. No result yet.
+  debug.a31.sleep 4 now unbinds USB during the test and goes back to sleep until the RTC alarm fires. Not tested yet.
+
+Source sync audit (2026-12-27)
+  SYNC-POLICY.md: permanent rule of the owner. Every step goes to both repositories; no hosted Actions on the main one ([skip ci]).
+  AUDIT-20261227.md, evidence/image-manifest.json (images 1 to 65 with build, hashes and modules), excerpts for CT-040 to CT-052,
+  and scripts/device/ with the local test scripts, which were only on the test computer before.
