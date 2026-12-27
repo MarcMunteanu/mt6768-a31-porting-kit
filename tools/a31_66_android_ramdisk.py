@@ -86,6 +86,7 @@ on property:debug.a31.wifi=3
 # Optional modem modules, by hand after the boot until they pass that test:
 #   setprop debug.a31.modem 1   puts copies in RAM over the four radio partitions, then loads the modules
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
+#   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
 # kernel write block. If a copy fails, nothing is loaded.
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
@@ -99,6 +100,9 @@ on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
     start vendor.ccci_rpcd
     start ccci_mdinit
+
+on property:debug.a31.modem=3
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())

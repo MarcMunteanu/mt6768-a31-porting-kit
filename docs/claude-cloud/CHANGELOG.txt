@@ -365,3 +365,6 @@ CT-049 (continued)
   returned -517" (deferred), so there is no /dev/ccci_* and the vendor's services exit. Its DT names two suppliers that never get a driver
   here: scpsys_clk and dvfsrc-vcore (DVFSRC is off on purpose). Both are removed from that node: the clock is our power domain, and the
   driver only logs that the vcore regulator is missing. The voltage of vcore stays as LK set it.
+  Run 52049841753 (a4b81e0) is green. Image 43 (c55e567f): mddriver probes now and the "md1" power domain switches on and off (status bit 0,
+  no timeout), then "modem is not enabled, exit": the driver reads ccci,modem_info_v2 only from its own node, but this LK writes it to
+  /chosen. The build takes it from there now. LK does load the modem with 6.6 (256 MiB at 0xae000000 and 22 MiB at 0x70000000 reserved).

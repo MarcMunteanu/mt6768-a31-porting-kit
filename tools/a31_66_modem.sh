@@ -30,6 +30,29 @@ if new not in text:
     open(path, "w").write(text)
 PY
 grep -A3 'md_gen == 6293) {' "$platform" | grep -q pm_runtime_enable
+# LK of the A31 describes the loaded modem in /chosen; this newer driver looks only in the modem's own node. The fields
+# are the same, LK's structure only has more entries at the end.
+info=$drivers/ccci_util/ccci_util_lib_fo.c
+python3 - "$info" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = """	raw_ptr = (unsigned int *)of_get_property(node, "ccci,modem_info_v2",
+			NULL);
+"""
+new = """	if (!of_find_property(node, "ccci,modem_info_v2", NULL)) {
+		struct device_node *chosen = of_find_node_by_path("/chosen");
+		int size = 0;
+
+		if (of_get_property(chosen, "ccci,modem_info_v2", &size) && size >= (int)sizeof(struct _ccci_lk_info_v2))
+			node = chosen;
+	}
+""" + old
+if new not in text:
+    assert text.count(old) == 1, "unexpected ccci_util_lib_fo.c"
+    open(path, "w").write(text.replace(old, new))
+PY
+grep -q 'of_find_node_by_path("/chosen")' "$info"
 # The device tree has more firmware calls in its copy of this header; it must win over the copy in the kernel.
 sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h
 grep -q 'define MTK_SIP_KERNEL_CCCI_CONTROL' "$sip"
