@@ -82,6 +82,17 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertIn("&& [ -s /dev/a31_vintf/m ] &&", command)
         self.assertEqual(re.findall(rb"^on [a-z-]+$", tool.NO_MODEM_RC[:tool.NO_MODEM_RC.index(b"bin/sed")], re.M), [b"on early-init"])
 
+    def test_sleep_always_ends_by_itself_and_has_a_guard(self):
+        lines = [line for line in tool.SLEEP_RC.decode().split("\n") if "exec" in line]
+        self.assertEqual(len(lines), 3)
+        for line, step in zip(lines, tool.SLEEP_STEPS):
+            command = shlex.split(line)[-1]
+            self.assertIn("sleep_guard && echo %s > pm_test && echo freeze > state;" % step, command)
+            # Deep sleep needs firmware work that 6.6 does not do yet.
+            self.assertNotIn("mem", command)
+            self.assertEqual(command.count("> state"), 1)
+        self.assertNotIn("none", tool.SLEEP_STEPS)
+
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()
         for name in ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon"):

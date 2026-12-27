@@ -10,6 +10,8 @@ describes in /chosen/ram_console. The record layout and the values come from Sam
 sec_reboot.c and sec_debug.h; the offset was checked in the 4.14 boot image of the phone.
 a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic or a timed one.
 a31_diag_restart.stay_awake=1 keeps the phone out of suspend, from which 6.6 did not come back.
+a31_diag_restart.sleep_guard=SECONDS (off by default, at most 25) guards a sleep test: the phone restarts with a report if it is
+not awake again in time, and the hardware watchdog stays on during the sleep for a hang that stops the timer too.
 """
 import argparse
 from pathlib import Path
@@ -19,6 +21,21 @@ else:
     from a31_66_rtc_dedup import check
 
 NAME = "a31_diag_restart"
+WATCHDOG = "drivers/watchdog/mtk_wdt.c"
+WATCHDOG_OLD = """	if (watchdog_active(&mtk_wdt->wdt_dev))
+		mtk_wdt_stop(&mtk_wdt->wdt_dev);
+
+	return 0;
+"""
+WATCHDOG_NEW = """	extern unsigned int a31_sleep_guard;
+
+	if (a31_sleep_guard)
+		mtk_wdt_ping(&mtk_wdt->wdt_dev);
+	else if (watchdog_active(&mtk_wdt->wdt_dev))
+		mtk_wdt_stop(&mtk_wdt->wdt_dev);
+
+	return 0;
+"""
 RULE = "obj-y += " + NAME + ".o\n"
 SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 /* Restart into recovery, and an opt-in timed restart that preserves ramoops. */
@@ -38,6 +55,7 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 #include <linux/rcupdate.h>
 #include <linux/sched/debug.h>
 #include <linux/string.h>
+#include <linux/suspend.h>
 
 static unsigned int restart_after;
 module_param(restart_after, uint, 0444);
@@ -47,6 +65,11 @@ module_param(to_recovery, bool, 0444);
 
 static bool stay_awake;
 module_param(stay_awake, bool, 0444);
+
+/* Also read by mtk_wdt.c. The watchdog resets the phone after 31 s, so the report must come first. */
+#define SLEEP_GUARD_MAX		25
+unsigned int a31_sleep_guard;
+module_param_named(sleep_guard, a31_sleep_guard, uint, 0644);
 
 /* Header of the SRAM record shared with LK, in 32-bit words. */
 enum { RR_SIG, RR_OFF_LK = 4, RR_OFF_LAST_LK, RR_SIZE_LK, RR_OFF_LINUX = 11 };
@@ -165,6 +188,33 @@ static int __init a31_diag_restart_init(void)
 }
 early_initcall(a31_diag_restart_init);
 
+static struct hrtimer sleep_timer;
+
+static int a31_sleep_event(struct notifier_block *nb, unsigned long event, void *data)
+{
+	unsigned int limit = min_t(unsigned int, READ_ONCE(a31_sleep_guard), SLEEP_GUARD_MAX);
+
+	if (event == PM_SUSPEND_PREPARE && limit) {
+		pr_info("sleep test, restart in %u s\n", limit);
+		hrtimer_start(&sleep_timer, ktime_set(limit, 0), HRTIMER_MODE_REL_HARD);
+	} else if (event == PM_POST_SUSPEND) {
+		hrtimer_cancel(&sleep_timer);
+	}
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block a31_sleep_nb = { .notifier_call = a31_sleep_event };
+
+static int __init a31_sleep_guard_init(void)
+{
+	if (!of_machine_is_compatible("samsung,a31"))
+		return 0;
+	hrtimer_init(&sleep_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_HARD);
+	sleep_timer.function = a31_diag_expired;
+	return register_pm_notifier(&a31_sleep_nb);
+}
+late_initcall(a31_sleep_guard_init);
+
 /* The restart timer does not run in suspend either, so the phone would need its buttons. */
 static int __init a31_stay_awake_init(void)
 {
@@ -190,6 +240,10 @@ def patch(kernel):
     text = makefile.read_text()
     check(NAME not in text and not target.exists(), "diagnostic restart already added")
     check("reboot.o" in text and text.endswith("\n"), "unexpected kernel/Makefile")
+    watchdog = kernel / WATCHDOG
+    code = watchdog.read_text()
+    check(code.count(WATCHDOG_OLD) == 1, "unexpected " + WATCHDOG)
+    watchdog.write_text(code.replace(WATCHDOG_OLD, WATCHDOG_NEW))
     target.write_text(SOURCE)
     makefile.write_text(text + RULE)
 
@@ -199,8 +253,9 @@ def verify(kernel):
     check(b"A31 diag: " in image and b"timed restart, system_state" in image, "restart code absent from Image")
     check((NAME + ".restart_after").encode() in image, "restart parameter absent from Image")
     check((NAME + ".stay_awake").encode() in image, "stay awake parameter absent from Image")
+    check((NAME + ".sleep_guard").encode() in image, "sleep guard parameter absent from Image")
     symbols = {line.split()[-1] for line in (kernel / "System.map").read_text().splitlines()}
-    check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init"} <= symbols, "restart handler not linked")
+    check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init", "a31_sleep_event"} <= symbols, "restart handler not linked")
 
 
 if __name__ == "__main__":

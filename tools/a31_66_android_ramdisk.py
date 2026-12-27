@@ -67,6 +67,14 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     seclabel u:r:magisk:s0
     disabled
 """.replace(b"@FSTAB@", FSTAB.encode())
+# Sleep in steps ("freeze" with pm_test): the kernel wakes up by itself after 5 s. No step may run without the guard.
+#   setprop debug.a31.sleep 1   stops the programs, 2 also the devices, 3 also their interrupts
+SLEEP_STEPS = ("freezer", "devices", "platform")
+SLEEP_RC = "".join("""
+on property:debug.a31.sleep=%d
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test %s; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo 1 > pm_print_times; echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo %s > pm_test && echo freeze > state; echo A31 sleep test end; echo none > pm_test; echo 0 > pm_print_times; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; grep . suspend_stats/success suspend_stats/fail suspend_stats/last_failed_dev suspend_stats/last_failed_step; setprop debug.a31.sleep 0"
+""" % (number, step, step) for number, step in enumerate(SLEEP_STEPS, 1)).encode()
+RC += SLEEP_RC
 NO_MODEM_RC = b"""
 on early-init
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
@@ -106,7 +114,7 @@ on property:debug.a31.wifi=3
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
 # /efs (sec_efs) holds the region code of the telephony service. Android mounts it only for writing, which the write block
-# refuses; without the code rild restarts the modem (image 62). It gets a copy in RAM too, already in "fs".
+# refuses. It gets a copy in RAM too, already in "fs".
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 EFS = "/dev/block/platform/bootdevice/by-name/sec_efs"
 RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")

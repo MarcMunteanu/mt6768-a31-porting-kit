@@ -12,11 +12,15 @@ class DiagRestartTests(unittest.TestCase):
         (self.kernel / "kernel").mkdir()
         self.makefile = self.kernel / "kernel/Makefile"
         self.makefile.write_text("obj-y = fork.o reboot.o\n")
+        self.watchdog = self.kernel / tool.WATCHDOG
+        self.watchdog.parent.mkdir(parents=True)
+        self.watchdog.write_text("{\n" + tool.WATCHDOG_OLD + "}\n")
 
     def test_adds_one_source_and_one_rule(self):
         tool.patch(self.kernel)
         self.assertEqual(self.makefile.read_text(), "obj-y = fork.o reboot.o\n" + tool.RULE)
         self.assertEqual((self.kernel / "kernel/a31_diag_restart.c").read_text(), tool.SOURCE)
+        self.assertEqual(self.watchdog.read_text(), "{\n" + tool.WATCHDOG_NEW + "}\n")
         with self.assertRaisesRegex(ValueError, "already added"):
             tool.patch(self.kernel)
 
@@ -25,6 +29,20 @@ class DiagRestartTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected kernel/Makefile"):
             tool.patch(self.kernel)
         self.assertFalse((self.kernel / "kernel/a31_diag_restart.c").exists())
+
+    def test_unknown_watchdog_is_rejected_unchanged(self):
+        self.watchdog.write_text("other\n")
+        with self.assertRaisesRegex(ValueError, "mtk_wdt"):
+            tool.patch(self.kernel)
+        self.assertNotIn(tool.NAME, self.makefile.read_text())
+        self.assertFalse((self.kernel / "kernel/a31_diag_restart.c").exists())
+
+    def test_sleep_guard_is_off_by_default_and_faster_than_the_watchdog(self):
+        self.assertIn("unsigned int a31_sleep_guard;", tool.SOURCE)
+        self.assertIn("#define SLEEP_GUARD_MAX\t\t25", tool.SOURCE)
+        self.assertIn("event == PM_SUSPEND_PREPARE && limit", tool.SOURCE)
+        # Without a guard the driver stops the watchdog as before.
+        self.assertIn("else if (watchdog_active(&mtk_wdt->wdt_dev))\n\t\tmtk_wdt_stop", tool.WATCHDOG_NEW)
 
     def test_is_off_by_default_and_limited_to_the_a31(self):
         self.assertIn('if (!of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
@@ -51,9 +69,9 @@ class DiagRestartTests(unittest.TestCase):
     def test_verify_needs_code_parameter_and_symbol(self):
         boot = self.kernel / "arch/arm64/boot"
         boot.mkdir(parents=True)
-        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0a31_diag_restart.stay_awake\0"
+        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0a31_diag_restart.stay_awake\0a31_diag_restart.sleep_guard\0"
         (boot / "Image").write_bytes(good)
-        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\nffff t a31_stay_awake_init\n")
+        (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\nffff t a31_stay_awake_init\nffff t a31_sleep_event\n")
         tool.verify(self.kernel)
         (boot / "Image").write_bytes(good.replace(b"restart_after", b"x"))
         with self.assertRaisesRegex(ValueError, "parameter absent"):

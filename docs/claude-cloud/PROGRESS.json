@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-051: is a SIM inserted? Test SIM reading with a card known to work",
+  "waiting_for": "CT-052: image 64, sleep in steps (pm_test). Later: SIM test with a card known to work",
   "physical_boot_verified": false,
   "physical_results": [
     {

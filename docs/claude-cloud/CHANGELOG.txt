@@ -515,3 +515,12 @@ CT-051 result (image 63)
   The modem comes back after each restart that rild asks for. Android shows the baseband version, both IMEI queries are answered, and the
   phone receives a real GSM network (emergency calls only, level 4 of 4). SIM state: ABSENT in both slots.
   Not known yet: whether a SIM was in the phone. The modem gets the tray data of slot 1 from the stock DTBO, equal to 4.14.
+
+CT-051 note: no SIM was in the phone during image 63, so ABSENT was right. Reading a SIM is still to be tested (later, owner's choice).
+
+CT-052  Sleep, first step: tests with a guard (Claude)
+  Why the phone never woke up (CT-041): "deep" gives everything to the firmware (PSCI), which needs the SPM setup of 4.14.
+  "freeze" (s2idle) does not use the firmware. The kernel can test it in steps and wakes up by itself after 5 s (pm_test).
+  tools/a31_66_diag_restart.py: a31_diag_restart.sleep_guard. Restart with a report after 25 s, and mtk_wdt.c keeps the hardware watchdog on.
+  tools/a31_66_android_ramdisk.py: debug.a31.sleep 1/2/3 = freezer/devices/platform. Never "mem".
+  Missing for real sleep: an alarm clock (RTC driver is off), wake up by buttons, then no block on suspend.
