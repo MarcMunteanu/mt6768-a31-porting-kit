@@ -22,6 +22,8 @@ dtb)
   dtb=$2
   here=$(cd "$(dirname "$0")" && pwd)
   mem=/reserved-memory/consys-reserve-memory
+  pmic=/pwrap@1000d000/mt6358-pmic/mt6358regulator
+  for old in ldo_vcn33_bt ldo_vcn33_wifi; do fdtget "$dtb" $pmic/$old phandle > /dev/null; done
   test "$(fdtget -t s "$dtb" /pwrap@1000d000/mt6358-pmic/mt6358_consys compatible)" = mediatek,mt6358-consys
   # Only the routing changes: the interrupt numbers of the base DT must be the stock ones already.
   for want in '/btif@1100c000 133 115 141' '/consys@18002000 284 78 287' '/wifi@18000000 285' \
@@ -40,6 +42,9 @@ dtb)
     test "$(fdtget "$dtb.wifi" $node interrupt-parent)" = "$(fdtget "$dtb" /mmc@11230000 interrupt-parent)"
   done
   test "$(fdtget "$dtb.wifi" /consys@18002000 power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle) 0"
+  for supply in vcn33_bt vcn33_wifi; do
+    test "$(fdtget "$dtb.wifi" /consys@18002000 $supply-supply)" = "$(fdtget "$dtb.wifi" $pmic/ldo_vcn33 phandle)"
+  done
   test "$(fdtget "$dtb.wifi" /mddriver power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle) 1"
   test "$(fdtget -t x "$dtb.wifi" $mem size)" = '0 440000'
   test "$(fdtget "$dtb.wifi" /consys@18002000 memory-region)" = "$(fdtget "$dtb.wifi" $mem phandle)"

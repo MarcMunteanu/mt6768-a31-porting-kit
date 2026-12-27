@@ -327,3 +327,11 @@ CT-049 (started) Modem
   a31_conn_power.ko now also provides "md1" with the stock sequence. The DT gives the modem driver that domain, and the CCIF and watchdog
   interrupts get the stock routing (SYSIRQ, active-low): the base DT had the same fault as for I2C, GPU and Wi-Fi. Nothing loads it yet.
   Run 52036445818 (93e9352) stopped at the DT check: the CCIF node is ccifdriver@10209000. Corrected.
+
+CT-048 (continued)
+  Physical test of image 38 (30820e1): a31_conn_power switches the domain (from LK off, then "on: 0"), the chip answers with id 0x6768 and
+  version 0x8a00, takes its ROM patch and RAM firmware and exchanges messages over BTIF. Android's own init scripts load wmt_chrdev_wifi and
+  wlan_drv_gen4m; /dev/stpwmt and /dev/wmtWifi exist. The RF calibration does not answer (timeout 2 s, retried), so there is no wlan0.
+  Cause: "supply vcn33_bt not found, using dummy regulator". The 6.6 MT6358 driver has a single regulator ldo_vcn33 and the DT only has the
+  two stock nodes ldo_vcn33_bt and ldo_vcn33_wifi, so the 3.3 V of the radio were never switched on. a31-wifi.dts adds ldo_vcn33 and
+  connects both supplies of the chip to it.

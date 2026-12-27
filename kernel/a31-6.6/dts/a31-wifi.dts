@@ -16,6 +16,19 @@
 	};
 };
 
+/*
+ * The 3.3 V supply of the radio. The 6.6 driver has one regulator for the two enable bits and
+ * looks for this name; with the two stock nodes the chip got a dummy supply.
+ */
+&{/pwrap@1000d000/mt6358-pmic/mt6358regulator} {
+	a31_vcn33: ldo_vcn33 {
+		regulator-name = "vcn33";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3500000>;
+		regulator-enable-ramp-delay = <270>;
+	};
+};
+
 &{/btif@1100c000} {
 	interrupt-parent = <&sysirq>;
 	interrupts = <0 133 8>, <0 115 8>, <0 141 8>;
@@ -25,6 +38,8 @@
 	interrupt-parent = <&sysirq>;
 	interrupts = <0 284 8>, <0 78 8>, <0 287 1>;
 	power-domains = <&a31_conn_power 0>;
+	vcn33_bt-supply = <&a31_vcn33>;
+	vcn33_wifi-supply = <&a31_vcn33>;
 };
 
 &wifi {
