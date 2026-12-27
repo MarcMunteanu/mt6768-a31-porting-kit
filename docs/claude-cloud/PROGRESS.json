@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-052: image 64, sleep in steps (pm_test). Later: SIM test with a card known to work",
+  "waiting_for": "CT-052: image 65, real s2idle ended by the RTC alarm. Later: SIM test with a card known to work",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -406,6 +406,16 @@
       "modem_ready": true,
       "telephony": "GSM network received, emergency calls only",
       "sim": "ABSENT in both slots, card presence not known",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-052 image 64, sleep in steps",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "modem_ready": true,
+      "sleep": "pm_test freezer, devices and platform pass; no real sleep yet",
       "userspace_reached": "setup wizard"
     }
   ],

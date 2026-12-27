@@ -84,7 +84,7 @@ class AndroidRamdiskTests(unittest.TestCase):
 
     def test_sleep_always_ends_by_itself_and_has_a_guard(self):
         lines = [line for line in tool.SLEEP_RC.decode().split("\n") if "exec" in line]
-        self.assertEqual(len(lines), 3)
+        self.assertEqual(len(lines), 4)
         for line, step in zip(lines, tool.SLEEP_STEPS):
             command = shlex.split(line)[-1]
             self.assertIn("sleep_guard && echo %s > pm_test && echo freeze > state;" % step, command)
@@ -92,6 +92,12 @@ class AndroidRamdiskTests(unittest.TestCase):
             self.assertNotIn("mem", command)
             self.assertEqual(command.count("> state"), 1)
         self.assertNotIn("none", tool.SLEEP_STEPS)
+        # The real sleep needs an alarm, the guard, and no deep CPU state.
+        command = shlex.split(lines[3])[-1]
+        self.assertIn("! cat %s | grep -q 0 && echo +10 > %s && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard"
+                      " && echo freeze > state;" % (tool.CPU_STATES, tool.ALARM), command)
+        self.assertEqual(command.count("> state"), 1)
+        self.assertNotIn("$", command)
 
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()

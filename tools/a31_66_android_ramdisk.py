@@ -74,6 +74,14 @@ SLEEP_RC = "".join("""
 on property:debug.a31.sleep=%d
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test %s; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo 1 > pm_print_times; echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo %s > pm_test && echo freeze > state; echo A31 sleep test end; echo none > pm_test; echo 0 > pm_print_times; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; grep . suspend_stats/success suspend_stats/fail suspend_stats/last_failed_dev suspend_stats/last_failed_step; setprop debug.a31.sleep 0"
 """ % (number, step, step) for number, step in enumerate(SLEEP_STEPS, 1)).encode()
+# 4 = the real thing, ended by the alarm of the clock after 10 s. The deep CPU states need firmware work that is not done, and
+# "freeze" would pick the deepest one, so they are turned off first; without that, or without an alarm, it does not sleep.
+CPU_STATES = "/sys/devices/system/cpu/cpu*/cpuidle/state[1-9]/disable"
+ALARM = "/sys/class/rtc/rtc0/wakealarm"
+SLEEP_RC += ("""
+on property:debug.a31.sleep=4
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test alarm; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo none > pm_test; echo 1 | tee @STATES@ > /dev/null; cat /sys/class/rtc/rtc0/time; echo 0 > @ALARM@; ! cat @STATES@ | grep -q 0 && echo +10 > @ALARM@ && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo freeze > state; echo A31 sleep test end; cat /sys/class/rtc/rtc0/time; cat pm_wakeup_irq; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; echo 0 > @ALARM@; echo 0 | tee @STATES@ > /dev/null; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
+""".replace("@STATES@", CPU_STATES).replace("@ALARM@", ALARM)).encode()
 RC += SLEEP_RC
 NO_MODEM_RC = b"""
 on early-init

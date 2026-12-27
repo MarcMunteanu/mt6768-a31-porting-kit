@@ -524,3 +524,9 @@ CT-052  Sleep, first step: tests with a guard (Claude)
   tools/a31_66_diag_restart.py: a31_diag_restart.sleep_guard. Restart with a report after 25 s, and mtk_wdt.c keeps the hardware watchdog on.
   tools/a31_66_android_ramdisk.py: debug.a31.sleep 1/2/3 = freezer/devices/platform. Never "mem".
   Missing for real sleep: an alarm clock (RTC driver is off), wake up by buttons, then no block on suspend.
+
+CT-052 result (image 64) and next step
+  Run 52125659628 (5e4f5ae) is green, 15 min 11 s. Image 64: ab847081ad1791fe88616a97f15bf5f52701e19dbca4e65d4cc974229c31a093. Written to boot, 17 partitions equal.
+  All three steps passed on SM-A315G: programs, devices, device interrupts. Three sleeps of 5 s, no failure, modem and screen fine after them.
+  New tools/a31_66_rtc.sh: RTC driver of the MT6358 (RTC_DRV_MT6397) with the alarm correction of a31_66_rtc_alarm.py.
+  debug.a31.sleep 4: a real "freeze" that the alarm ends after 10 s. The deep CPU states are off during it; they need the SPM.
