@@ -714,6 +714,7 @@ jobs:
           bash tools/a31_66_display.sh dtb reports/mt6768-a315f-reserved.dtb
           python3 tools/a31_66_mali.py dtb reports/mt6768-a315f-reserved.dtb
           bash tools/a31_66_wifi.sh dtb reports/mt6768-a315f-reserved.dtb
+          bash tools/a31_66_sound.sh dtb reports/mt6768-a315f-reserved.dtb
           # Merge the stock overlay exactly as the bootloader must, using the packaged DTB.
           python3 tools/a31_66_lk_handoff.py reports/mt6768-a315f-reserved.dtb \
             --out reports/mt6768-a315f-lk-ready.dtb --report reports/a31-lk-handoff.json

@@ -6,6 +6,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
 ccflags-y += -DCONFIG_SND_SOC_MTK_SRAM=1 -DCONFIG_SND_SOC_MTK_SMART_PHONE=1
 
+obj-m += a31_snd_devices.o mt635x-efuse.o mt635x-auxadc.o
 obj-m += mtk-afe-external.o snd-soc-mtk-common.o mtk-sp-spk-amp.o snd-soc-mt6358-a31.o sma1303.o snd-soc-mt6768-afe.o mt6768-mt6358.o
 
 mtk-afe-external-y := mediatek/common/mtk-afe-external.o
@@ -18,5 +19,9 @@ snd-soc-mt6768-afe-y := $(addprefix mediatek/mt6768/, mt6768-afe-pcm.o mt6768-af
 	mt6768-dai-adda.o mt6768-afe-control.o mt6768-dai-i2s.o mt6768-dai-hw-gain.o mt6768-dai-pcm.o \
 	mt6768-dai-hostless.o mt6768-misc-control.o)
 mt6768-mt6358-y := mediatek/mt6768/mt6768-mt6358.o
+
+# The donor describes more PMIC registers than this kernel, under the same names.
+CFLAGS_mt635x-auxadc.o := $(foreach chip, mt6357 mt6358 mt6359p, -include $(DEVICE_MODULES_PATH)/include/linux/mfd/$(chip)/registers.h) \
+	-I$(DEVICE_MODULES_PATH)/include
 
 CFLAGS_mediatek/mt6768/mt6768-afe-clk.o := -include $(src)/a31_snd_compat.h

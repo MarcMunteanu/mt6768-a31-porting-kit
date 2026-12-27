@@ -123,6 +123,15 @@ on property:debug.a31.modem=3
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
+# Optional sound modules, by hand after the boot:
+#   setprop debug.a31.sound 1   loads them; the kernel log then shows the card and what is still missing
+SOUND_MODULES = ("a31_snd_devices", "mt635x-efuse", "mt635x-auxadc", "mtk-afe-external", "snd-soc-mtk-common", "mtk-sp-spk-amp",
+                 "snd-soc-mt6358-a31", "sma1303", "snd-soc-mt6768-afe", "mt6768-mt6358")
+SOUND_RC = b"""
+on property:debug.a31.sound=1
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; set -x; cd ${MAGISKTMP} && @LOAD@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; sleep 2; cat /proc/asound/cards /sys/kernel/debug/devices_deferred /sys/kernel/debug/asoc/components; ls /dev/snd"
+""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SOUND_MODULES).encode())
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
@@ -177,14 +186,16 @@ def unsafe_lines(ramdisk):
             and (b"formattable" in line or b" /data " in line.replace(b"\t", b" "))]
 
 
-def transform(ramdisk, modules=None, modem=None):
-    """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files, modem those in MODEM_MODULES."""
-    modules, modem = modules or {}, modem or {}
+def transform(ramdisk, modules=None, modem=None, sound=None):
+    """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files, modem and sound those in their lists."""
+    modules, modem, sound = modules or {}, modem or {}, sound or {}
     check(not modules or set(modules) == {*WIFI_DEPENDS, *WIFI_REPLACES}, "wrong set of Wi-Fi modules")
     check(not modem or set(modem) == set(MODEM_MODULES), "wrong set of modem modules")
-    check(all(body.startswith(b"\x7fELF") for body in (*modules.values(), *modem.values())), "a module is not an ELF file")
-    added = [(RC_NAME, 0o100644, RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else b""))]
-    added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in {**modules, **modem}.items()]
+    check(not sound or set(sound) == set(SOUND_MODULES), "wrong set of sound modules")
+    files = {**modules, **modem, **sound}
+    check(all(body.startswith(b"\x7fELF") for body in files.values()), "a module is not an ELF file")
+    added = [(RC_NAME, 0o100644, RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else b"") + (SOUND_RC if sound else b""))]
+    added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]
@@ -203,10 +214,10 @@ def transform(ramdisk, modules=None, modem=None):
     return result
 
 
-def rebuild(boot, modules=None, modem=None):
+def rebuild(boot, modules=None, modem=None, sound=None):
     info = parse_boot_v2(boot)
     page, start = info["page_size"], info["ramdisk_offset"]
-    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem), 9, mtime=0)
+    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem, sound), 9, mtime=0)
     header = bytearray(boot[:page])
     struct.pack_into("<I", header, 16, len(ramdisk))
     out = bytes(header) + boot[page:start] + ramdisk + bytes(-len(ramdisk) % page) + boot[info["second_offset"]:]
@@ -220,10 +231,11 @@ def main():
     parser.add_argument("out", type=Path, help="intermediate donor for a31_66_donor_boot.py, not for flashing")
     parser.add_argument("--wifi-modules", type=Path, nargs="+", metavar="KO", help="the seven Wi-Fi modules")
     parser.add_argument("--modem-modules", type=Path, nargs="+", metavar="KO", help="the eight modem modules")
+    parser.add_argument("--sound-modules", type=Path, nargs="+", metavar="KO", help="the ten sound modules")
     args = parser.parse_args()
-    modules, modem = ({path.stem: path.read_bytes() for path in paths or ()}
-                      for paths in (args.wifi_modules, args.modem_modules))
-    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem))
+    modules, modem, sound = ({path.stem: path.read_bytes() for path in paths or ()}
+                             for paths in (args.wifi_modules, args.modem_modules, args.sound_modules))
+    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem, sound))
 
 
 if __name__ == "__main__":

@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
 # Sound of the A31: build the pinned donor's MT6768 audio front end, MT6358 codec and sound card, and Samsung's SMA1303
 # speaker amplifier converted to this kernel. This loads nothing.
+#   dtb DTB   change the device tree;   without arguments: build the modules
 set -euo pipefail
+if [ "${1:-}" = dtb ]; then
+  dtb=$2 afe=/mt6768-afe-pcm@11220000
+  # The base DT must be the one this overlay was written for.
+  test "$(fdtget -t u "$dtb" $afe interrupts | cut -d' ' -f1-2)" = '0 169'
+  test "$(fdtget "$dtb" /sound mediatek,platform)" = "$(fdtget "$dtb" $afe phandle)"
+  dtc -@ -I dts -O dtb -o "$dtb.sound.dtbo" kernel/a31-6.6/dts/a31-sound.dts
+  fdtoverlay -i "$dtb" -o "$dtb.sound" "$dtb.sound.dtbo"
+  test "$(fdtget -t u "$dtb.sound" $afe interrupts)" = '0 169 8'
+  test "$(fdtget "$dtb.sound" $afe interrupt-parent)" = "$(fdtget "$dtb" /mmc@11230000 interrupt-parent)"
+  test "$(fdtget -t u "$dtb.sound" /sound mediatek,spk-i2s)" = '1 2'
+  mv "$dtb.sound" "$dtb"
+  rm "$dtb.sound.dtbo"
+  exit
+fi
 root=$PWD
 kernel=$root/source-bundle/kernel-6.6
 device=$root/source-bundle/kernel-modules-6.6
@@ -12,7 +27,8 @@ rm -rf "$tree"
 mkdir -p "$out" "$tree/codecs" "$tree/mediatek"
 # The card, its codecs and the PCM streams use ASoC of the kernel image.
 for option in SND_SOC SND_PCM IIO NVMEM; do grep -qx "CONFIG_$option=y" "$kernel/.config"; done
-cp kernel/a31-6.6/sound/{Makefile,a31_snd_compat.h} "$tree/"
+cp kernel/a31-6.6/sound/{Makefile,a31_snd_compat.h,a31_snd_devices.c} "$tree/"
+cp "$device"/drivers/nvmem/mt635x-efuse.c "$device"/drivers/iio/adc/mt635x-auxadc.c "$tree/"
 cp -r "$device"/sound/soc/mediatek/{common,mt6768} "$tree/mediatek/"
 # Not used here, and kbuild must not read the donor's own makefiles.
 rm "$tree"/mediatek/*/Makefile

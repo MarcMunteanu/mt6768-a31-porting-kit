@@ -140,6 +140,20 @@ class AndroidRamdiskTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tool.transform(archive(files), modem={"ccmni": b"\x7fELF"})
 
+    def test_sound_modules_load_by_hand_in_order(self):
+        modules = {name: b"\x7fELF" + name.encode() for name in tool.SOUND_MODULES}
+        files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
+        result = {name: body for _, name, body in tool.entries(tool.transform(archive(files), sound=modules))}
+        for name in tool.SOUND_MODULES:
+            self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()], modules[name])
+        script = result[tool.RC_NAME].decode()
+        self.assertEqual(script, (tool.RC + tool.SOUND_RC).decode())
+        self.assertEqual(re.findall(r"^on .*", tool.SOUND_RC.decode(), re.M), ["on property:debug.a31.sound=1"])
+        self.assertEqual(re.findall(r"insmod (\S+)\.ko", script), list(tool.SOUND_MODULES))
+        self.assertNotIn("$", tool.SOUND_RC.decode().replace("${MAGISKTMP}", ""))
+        with self.assertRaises(ValueError):
+            tool.transform(archive(files), sound={"sma1303": b"\x7fELF"})
+
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
 

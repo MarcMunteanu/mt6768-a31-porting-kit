@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Sound. The speaker amplifier (SMA1303) and its pins come from the stock overlay, which LK applies. The base DT lacks
+ * its two I2S ports (stock: mtk_spk_i2s_out and mtk_spk_i2s_in, which this driver reads under another name), and sends
+ * the interrupt of the audio front end straight to the GIC as active-high.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/sound} {
+	mediatek,spk-i2s = <1 2>;
+};
+
+&{/mt6768-afe-pcm@11220000} {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 169 8>;
+};

@@ -417,3 +417,8 @@ CT-050 (sound, first step: only compiled, nothing is loaded yet)
   Checked by reading: the donor has 113 of the 117 mixer controls that this phone's audio_device.xml uses. The other four are the FM radio
   volume ("HW_GAIN2_IN_CH1/2 CONNSYS_I2S_CH1/2", "UL3_CH1/2 GAIN2_OUT_CH1/2"). One name (Audio_Speaker_class_Switch) is missing in 4.14 too.
   Run 52065671348 (12b80bb): all seven sound modules build and link, no symbol is missing. Not loaded on the phone yet.
+  The stock overlay, which LK applies, already has the amplifier, its pins and its link to the card. kernel/a31-6.6/dts/a31-sound.dts adds
+  what the base DT lacks: the two I2S ports of the amplifier (1 out, 2 in, as in 4.14) and the interrupt of the audio front end through
+  SYSIRQ. The codec also wants the ADC and the eFuse of the PMIC (headphone calibration): both donor drivers are built as modules and
+  a31_snd_devices.ko creates their devices. tools/a31_66_android_ramdisk.py --sound-modules adds the ten modules; they load by hand
+  (setprop debug.a31.sound 1). Headset detection (accdet) and FM are not included yet.
