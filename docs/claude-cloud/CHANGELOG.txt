@@ -373,3 +373,5 @@ CT-049 (continued)
   read /vendor/etc/fstab.mt6768. The same file is refused to vold and kcmdlinectrl in every Android test so far: Magisk puts the changed
   fstab there before SELinux has a policy. The test script now puts a labelled copy on top, and copies the four radio partitions to RAM
   in post-fs, before nvram_daemon starts. The modem itself has not been powered to run yet.
+  Image 45 (73623363): vold reads the fstab now and the copies in RAM are in place before nvram_daemon, but that daemon runs as "system"
+  and the copy had the restricted mode of its source. ccci_mdinit still waits for vendor.service.nvram_init=Ready. The copy gets mode 0644.

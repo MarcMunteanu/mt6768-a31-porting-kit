@@ -65,6 +65,8 @@ class AndroidRamdiskTests(unittest.TestCase):
         mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
         self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
                          [("bind", tool.VINTF), ("bind", tool.FSTAB), ("tmpfs", "/metadata/vold")])
+        self.assertIn("chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f",
+                      tool.RC.decode())
 
     def test_manifest_copy_declares_no_radio(self):
         line = next(line for line in tool.RC.decode().split("\n") if "bin/sed" in line)

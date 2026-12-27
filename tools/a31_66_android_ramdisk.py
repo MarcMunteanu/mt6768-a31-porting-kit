@@ -43,12 +43,13 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # - The rescue party must not react if a persistent app fails without a radio.
 VINTF = "/vendor/etc/vintf/manifest.xml"
 # Magisk puts the changed fstab over the vendor's one before SELinux has a policy, so it ends without a usable label and
-# vold and nvram_daemon may not read it (image 44). This puts a labelled copy of the same file on top.
+# vold and nvram_daemon may not read it (image 44). This puts a labelled copy of the same file on top. nvram_daemon is not
+# root, so the copy also needs the mode of the original (image 45).
 FSTAB = "/vendor/etc/fstab.mt6768"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_fstab && cp @FSTAB@ /dev/a31_fstab/f && [ -s /dev/a31_fstab/f ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f && /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_fstab && cp @FSTAB@ /dev/a31_fstab/f && [ -s /dev/a31_fstab/f ] && chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f && /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@"
     setprop log.tag.SpeechMessengerNormal S
     setprop persist.sys.disable_rescue true
 
