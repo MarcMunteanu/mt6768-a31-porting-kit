@@ -77,6 +77,13 @@ change("eccci/ccci_auxadc.c", "\tret = iio_read_channel_raw(md_channel, &val);\n
        "\tret = iio_read_channel_processed(md_channel, &mV);\n\tval = ret < 0 ? 0 : mV * 4096 / 1500;\n")
 # Stock does not send the modem whether it runs in a phone or on a test board; the donor reads that from the ADC.
 change("eccci/fsm/ccci_fsm.c", "\t\t\t\tadc_val = ccci_get_adc_mV();\n", "\t\t\t\tadc_val = 0;\n")
+# Stock clears these two regions of the shared memory before the first start of a 6293 modem. The donor leaves in them
+# whatever the RAM holds. The 6295 table right below in the same file is like stock.
+change("eccci/fsm/ap_md_mem.c",
+       "\t{SMEM_USER_CCISM_MCU,\t\t160*1024, (720+1)*1024, SMF_NCLR_FIRST, },\n"
+       "\t{SMEM_USER_CCISM_MCU_EXP,\t881*1024, (120+1)*1024, SMF_NCLR_FIRST, },\n",
+       "\t{SMEM_USER_CCISM_MCU,\t\t160*1024, (720+1)*1024, 0 /* as in 4.14 */, },\n"
+       "\t{SMEM_USER_CCISM_MCU_EXP,\t881*1024, (120+1)*1024, 0 /* as in 4.14 */, },\n")
 # Stock (ENABLE_MD_SEC_SMEM) tells the firmware about the modem's secure shared memory right before the modem runs. The
 # donor dropped that call. Its number (10) is the one of the 4.14 kernel of this phone.
 log = '\tCCCI_NORMAL_LOG(0, TAG, "[POWER ON]set MD boot slave\\n");\n'

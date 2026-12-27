@@ -6,8 +6,8 @@
  * - the display would move its MIPI or oscillator clock when the modem reports interference; this display driver
  *   cannot do that, so the request is only logged and the reception may suffer on some bands
  * And who may switch the modem's supplies in the MT6358, only for tests: by default they stay as LK leaves them. The 4.14
- * kernel also gives the radio supplies to the clock request SRCLKEN1 at boot (PMIC_LP_INIT_SETTING). With only that part
- * of the 4.14 settings here, the modem's signal processors never started (images 49 to 52); without it they do (image 47).
+ * kernel also gives the radio supplies to the clock request SRCLKEN1 at boot (PMIC_LP_INIT_SETTING). Whether the modem
+ * needs that is not known yet: it started twice without it (image 47), but fails without it in other boots too.
  * And the program of the SPM, the power management controller. It gives the modem its clock and its memory when the
  * modem asks for them, so without it the modem cannot wake up after its first sleep. The boot loader and the ATF load
  * the program, the 4.14 kernel starts it at boot (mtk_spm_init() and mtk_spmfw_init()). Here it is started the way

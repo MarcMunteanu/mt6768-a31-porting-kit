@@ -447,3 +447,15 @@ CT-049, CT-050 (images 52 and 47 again, change for image 53)
   Test ramdisk: debug.a31.modem 4 loads the modem without the SPM program; no reads of the PMIC while the modem starts.
   Sound, image 52: the ten modules load by hand, the card registers, the amplifier answers. Now they load in post-fs, before the audio
   service, which looks for the card only when it starts. Nothing has been played yet.
+
+CT-049, CT-050 (images 53 and 54, change for image 55)
+  Run 52075629291 (67c6ef3) is green, 14 min 41 s. Image 53 (ae76f3a6): the modem fails at HS2 with the SPM program (HS1 330.19 s, failure
+  372.37 s) and in a second boot without it (339.19 s, 381.42 s). So leaving the radio supplies alone does not cure it.
+  Image 54 (28135e25, made by hand from image 47: same kernel, DTB and modem modules, plus the newer modules under other names). The newer
+  modules fail (345.43 s, 387.68 s) and, as a control, the original modules of image 47 fail too (338.65 s, 380.89 s).
+  Correction of the entry above: the change of the radio supplies was not what broke the start. The same software reaches READY in some
+  boots and not in others: 2 of 11 so far, both with image 47. Load, temperature and time since boot are the same in good and bad boots.
+  Found by comparing the shared memory tables: 4.14 fills CCISM_MCU and CCISM_MCU_EXP (842 KB) with zeros before the first start of this
+  modem generation, the donor leaves what the RAM holds. a31_66_modem.sh clears them now. To be tested with image 55.
+  Sound, image 53: loaded in post-fs, the audio service finds the card "mt6768mt6358" and opens the speaker output (48 kHz, stereo) without
+  errors about missing controls, except "BTCVSD Bypass Switch". Nothing has been played yet.
