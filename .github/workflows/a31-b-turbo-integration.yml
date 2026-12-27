@@ -666,6 +666,7 @@ jobs:
           bash tools/a31_66_battery.sh configure "$kernel"
           bash tools/a31_66_keys.sh configure "$kernel"
           bash tools/a31_66_cpufreq.sh configure "$kernel"
+          bash tools/a31_66_wifi.sh configure "$kernel"
           python3 tools/a31_66_tee.py configure "$kernel" "$PWD/source-bundle/a31-stock"
           for part in mali ion disp; do
             python3 "tools/a31_66_$part.py" configure "$kernel" "$PWD/source-bundle/a31-stock"
@@ -777,6 +778,12 @@ jobs:
           grep -aFq "A31 v4 ramoops: legacy console/pmsg layout" "$kernel/arch/arm64/boot/Image"
           grep -E "[[:space:]][tT][[:space:]]ramoops_probe$" "$kernel/System.map" > reports/a31-ramoops-linked.txt
           bash tools/a31_66_wmt_modules.sh
+          # Not needed for the boot image yet: a failure here is reported and does not stop the kernel bundle.
+          wifi=0
+          bash tools/a31_66_wifi.sh modules || wifi=$?
+          mkdir -p reports/a31-wifi-loadable
+          echo "$wifi" > reports/a31-wifi-loadable/exit-code.txt
+          test "$wifi" = 0 || echo "::warning::Wi-Fi modules failed"
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt

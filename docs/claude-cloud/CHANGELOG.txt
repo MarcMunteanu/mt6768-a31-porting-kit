@@ -296,3 +296,9 @@ CT-047  Android test without endless retries for the missing modem (Claude)
   Only the test script in the ramdisk changes: no new kernel, no partition changes.
   Image 35 (1bf19cd1): the manifest copy did not mount. Image 36 (f7195c78): a labelled file in /dev instead of a tmpfs; works.
   Result: the setup wizard has no "system is not responding" dialog and answers a tap at once. The first two minutes are still busy.
+
+CT-048  Wi-Fi, step 1: compile (Claude)
+  Findings: the MT6768 connectivity chip, its regulators, power domain and memory are already in the 6.6 DTB; the firmware is in the
+  vendor partition; connadp, btif_drv and wmt_drv already build. cfg80211 was off and the two Wi-Fi modules were not built.
+  New tools/a31_66_wifi.sh: rfkill and cfg80211 built in, modules wmt_chrdev_wifi and wlan_drv_gen4m_6768 from the pinned donor.
+  Open before any test on the phone: the 6.6 DTB reserves 4.0 MB for the chip (stock: 4.25 MB) and 4.06 MB for Wi-Fi (stock: 3 MB).
