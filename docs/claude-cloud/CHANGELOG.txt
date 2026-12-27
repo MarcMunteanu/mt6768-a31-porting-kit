@@ -433,3 +433,17 @@ CT-050 (sound, first step: only compiled, nothing is loaded yet)
   (setprop debug.a31.sound 1). Headset detection (accdet) and FM are not included yet.
   Run 52069903018 (95c3f7a) is green, but the sound step inside it failed and no image was made: the PMIC ADC driver names a chip
   (MT6359P_CHIP_ID) that this kernel does not define. It is not the chip of this phone; the Makefile gives the name the value of MT6359.
+
+CT-049, CT-050 (images 52 and 47 again, change for image 53)
+  Run 52071748585 (c71fb6a) is green, sound step included. Image 52 (7d42aa8f): the firmware accepts the secure shared memory call (size 0)
+  and the modem still fails at HS2 (HS1 319.68 s, failure 361.89 s). Not the cause.
+  2752 PMIC registers compared with TWRP (4.14.186): 111 differ, mostly ADC, clock and audio values; also the low-power users of VDRAM1, VS2
+  and some LDOs, which 4.14 sets at boot. No difference in the oscillator (DCXO).
+  Correction: the note above that the modem failure "is not the same in every boot" was wrong. Image 47 (5fa2416f), written again and
+  repeated, reaches READY again (HS1 330.30 s, READY 330.71 s, its watchdog at 370.70 s). So a later change of ours broke the start. Between
+  47 and 49 that is the change of the radio supplies' users (VFE28, VRF18, VRF12 under SRCLKEN1). Not proven until image 53 runs.
+  a31_ccci_compat: the radio supplies stay as LK leaves them (radio_users=1 sets the 4.14 users), start_spm=0 leaves the SPM program off,
+  dump_pmic=1 writes the PMIC registers. a31_66_modem.sh: the "phone or test board" flag is not sent, like in 4.14.
+  Test ramdisk: debug.a31.modem 4 loads the modem without the SPM program; no reads of the PMIC while the modem starts.
+  Sound, image 52: the ten modules load by hand, the card registers, the amplifier answers. Now they load in post-fs, before the audio
+  service, which looks for the card only when it starts. Nothing has been played yet.

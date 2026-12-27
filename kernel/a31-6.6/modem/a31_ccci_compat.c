@@ -5,8 +5,9 @@
  * - the crash dump (mrdump) and the interrupt dump only help to analyse a crash of the modem
  * - the display would move its MIPI or oscillator clock when the modem reports interference; this display driver
  *   cannot do that, so the request is only logged and the reception may suffer on some bands
- * And who may switch the modem's supplies in the MT6358. The 4.14 kernel sets this for every supply at boot
- * (PMIC_LP_INIT_SETTING); the regulator driver of this kernel does not. Only the modem's own supplies are set here.
+ * And who may switch the modem's supplies in the MT6358, only for tests: by default they stay as LK leaves them. The 4.14
+ * kernel also gives the radio supplies to the clock request SRCLKEN1 at boot (PMIC_LP_INIT_SETTING). With only that part
+ * of the 4.14 settings here, the modem's signal processors never started (images 49 to 52); without it they do (image 47).
  * And the program of the SPM, the power management controller. It gives the modem its clock and its memory when the
  * modem asks for them, so without it the modem cannot wake up after its first sleep. The boot loader and the ATF load
  * the program, the 4.14 kernel starts it at boot (mtk_spm_init() and mtk_spmfw_init()). Here it is started the way
@@ -60,6 +61,17 @@ static const u16 a31_shown[] = {
 /* sleep_def.h: the common scenario, without changes of the core voltage and of the memory speed. */
 #define A31_SPM_FLAGS			(BIT(10) | BIT(3) | BIT(4))
 #define A31_SPM_PCM_REG15		0x13c	/* not 0 while the program runs */
+
+/* The 4.14 users of the modem's supplies, see above. */
+static bool radio_users;
+module_param(radio_users, bool, 0444);
+
+static bool start_spm = true;
+module_param(start_spm, bool, 0444);
+
+/* Write the PMIC registers to the log, to compare with the 4.14 kernel. */
+static bool dump_pmic;
+module_param(dump_pmic, bool, 0444);
 
 /* Which program: 1 is for LPDDR4X at 3600, what the 4.14 kernel finds in this phone (/sys/power/spm/spmfw_version). */
 static int spm_program = 1;
@@ -224,7 +236,7 @@ static int __init a31_ccci_compat_init(void)
 		pr_err("A31 CCCI: no PMIC, the modem must not start\n");
 		return -ENODEV;
 	}
-	for (i = 0; i < ARRAY_SIZE(a31_rails) && !ret; i++) {
+	for (i = 0; radio_users && i < ARRAY_SIZE(a31_rails) && !ret; i++) {
 		ret = regmap_read(map, a31_rails[i].op_en, &en);
 		ret = ret ?: regmap_read(map, a31_rails[i].op_cfg, &cfg);
 		/* First what a clock request does, then who may do it. */
@@ -241,8 +253,10 @@ static int __init a31_ccci_compat_init(void)
 		return ret;
 	}
 	a31_pmic = map;
-	a31_pmic_dump();
-	a31_spm_start();
+	if (dump_pmic)
+		a31_pmic_dump();
+	if (start_spm)
+		a31_spm_start();
 	return 0;
 }
 module_init(a31_ccci_compat_init);

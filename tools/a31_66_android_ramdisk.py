@@ -94,9 +94,9 @@ on property:debug.a31.wifi=3
                            for pair in WIFI_REPLACES.items()).encode()).replace(
     b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
 # Optional modem modules, by hand after the boot until they pass that test:
-# Step 2 also logs the modem's supplies for a minute. Do not hold a log port (/dev/ccci_ccb_dhl) open here: before the
-# start the driver waits 42 s for it to close (image 48).
+# Do not hold a log port (/dev/ccci_ccb_dhl) open here: before the start the driver waits 42 s for it to close (image 48).
 #   setprop debug.a31.modem 1   loads the modules, only if the copies of the radio partitions are in place
+#   setprop debug.a31.modem 4   the same without the SPM program, to find out what a change does
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 #   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
@@ -112,25 +112,32 @@ on post-fs
 on property:debug.a31.modem=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD@"
 
+on property:debug.a31.modem=4
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD_NO_SPM@"
+
 on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
-    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cd /sys/module/a31_ccci_compat/parameters; cat spm rails; for i in 1 2 3 4 5 6 7 8; do sleep 1; cat spm rails; done; for i in 1 2 3 4 5; do sleep 10; cat spm rails; done"
     start vendor.ccci_rpcd
     start ccci_mdinit
 
 on property:debug.a31.modem=3
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cat /sys/module/a31_ccci_compat/parameters/spm /sys/module/a31_ccci_compat/parameters/rails > /dev/kmsg; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
+    b"@LOAD_NO_SPM@", " && ".join("/system/bin/insmod %s.ko%s" % (name, " start_spm=0" * (name == "a31_ccci_compat"))
+                                  for name in MODEM_MODULES).encode()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
-# Optional sound modules, by hand after the boot:
-#   setprop debug.a31.sound 1   loads them; the kernel log then shows the card and what is still missing
+# Optional sound modules, loaded during the boot since they passed the manual test (image 52): the audio service looks for
+# the card only once, when it starts ("early-boot"). A failure here only leaves the phone without sound.
+#   setprop debug.a31.sound 1   writes the card, its streams and its parts to the kernel log
 SOUND_MODULES = ("a31_snd_devices", "mt635x-efuse", "mt635x-auxadc", "mtk-afe-external", "snd-soc-mtk-common", "mtk-sp-spk-amp",
                  "snd-soc-mt6358-a31", "sma1303", "snd-soc-mt6768-afe", "mt6768-mt6358")
 SOUND_RC = b"""
-on property:debug.a31.sound=1
+on post-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; set -x; cd ${MAGISKTMP} && @LOAD@"
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; sleep 2; cat /proc/asound/cards /sys/kernel/debug/devices_deferred /sys/kernel/debug/asoc/components; ls /dev/snd"
+
+on property:debug.a31.sound=1
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /proc/asound/cards /proc/asound/pcm /sys/kernel/debug/devices_deferred /sys/kernel/debug/asoc/components; ls /dev/snd"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SOUND_MODULES).encode())
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")

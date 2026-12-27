@@ -75,6 +75,8 @@ change("eccci/fsm/ap_md_reg_dump.c", "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL,
        "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_GET_INFO, reg_id, value,\n\t\t0, 0, 0, 0, 0, &res);")
 change("eccci/ccci_auxadc.c", "\tret = iio_read_channel_raw(md_channel, &val);\n",
        "\tret = iio_read_channel_processed(md_channel, &mV);\n\tval = ret < 0 ? 0 : mV * 4096 / 1500;\n")
+# Stock does not send the modem whether it runs in a phone or on a test board; the donor reads that from the ADC.
+change("eccci/fsm/ccci_fsm.c", "\t\t\t\tadc_val = ccci_get_adc_mV();\n", "\t\t\t\tadc_val = 0;\n")
 # Stock (ENABLE_MD_SEC_SMEM) tells the firmware about the modem's secure shared memory right before the modem runs. The
 # donor dropped that call. Its number (10) is the one of the 4.14 kernel of this phone.
 log = '\tCCCI_NORMAL_LOG(0, TAG, "[POWER ON]set MD boot slave\\n");\n'

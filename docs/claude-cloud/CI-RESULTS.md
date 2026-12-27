@@ -81,3 +81,13 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 93e9352 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52036445818) | failure: wrong DT node name | 5 min 17 s |
 | 9e54f95 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52037463587) | success; ccmni did not link (set_rps_map) | 15 min 0 s |
 | 6c43c9e | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52039305107) | success; eccci did not build (headers) | 9 min 55 s |
+| 915e1e3 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52040544570) | success | 12 min 1 s |
+| 9d524a9 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52041948795) | success, all modem modules link | 10 min 12 s |
+| a4b81e0 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52049841753) | success | 13 min 43 s |
+| bf46f80 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52052760239) | success | 10 min 28 s |
+| 343949a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52061164418) | success | 15 min 2 s |
+| c2f54b1 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52064554377) | success | 10 min 1 s |
+| 12b80bb | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52065671348) | success, sound modules link | 12 min 28 s |
+| 15b6f21 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52068434305) | success | 12 min 29 s |
+| 95c3f7a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52069903018) | success; the sound step inside failed (MT6359P_CHIP_ID) | 14 min 53 s |
+| c71fb6a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52071748585) | success | 10 min 14 s |

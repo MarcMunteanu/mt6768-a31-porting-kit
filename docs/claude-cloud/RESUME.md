@@ -1,5 +1,5 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 6c43c9e, built in fork run 52039305107 (CT-048).
+- Last kernel tested on hardware: c71fb6a, built in fork run 52071748585 (CT-049, CT-050, image 52 7d42aa8f).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
@@ -18,7 +18,8 @@
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
 - The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
-- Next: build and test the modem modules (CT-049), the first two minutes after the boot, then write a new image with permission and save logcat and screenshots over adb. The image in boot is 85d0b6c5; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Modem (CT-049): image 47 (5fa2416f, repeated 2026-12-27, now in boot) reaches READY, 48 to 52 stop in DSP_Init. Next: image 53, without the radio supply change of image 49 and with the SPM program. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
+- Sound (CT-050): the card registers (image 52). From image 53 on it loads in post-fs, before the audio service. The image in boot returns to TWRP by itself after 600 s.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

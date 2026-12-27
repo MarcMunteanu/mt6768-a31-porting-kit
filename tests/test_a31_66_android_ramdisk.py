@@ -120,7 +120,10 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 2, 3)])
+                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 4, 2, 3)])
+        plain, no_spm = (shlex.split(line)[-1] for line in script.split("\n") if "insmod" in line)
+        self.assertEqual(no_spm.replace("a31_ccci_compat.ko start_spm=0 ", "a31_ccci_compat.ko "), plain)
+        self.assertNotEqual(no_spm, plain)
         load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", load), list(tool.MODEM_MODULES))
         command = shlex.split(next(line for line in script.split("\n") if "a31_nv &&" in line))[-1]
@@ -140,7 +143,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             tool.transform(archive(files), modem={"ccmni": b"\x7fELF"})
 
-    def test_sound_modules_load_by_hand_in_order(self):
+    def test_sound_modules_load_before_the_audio_service_in_order(self):
         modules = {name: b"\x7fELF" + name.encode() for name in tool.SOUND_MODULES}
         files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
         result = {name: body for _, name, body in tool.entries(tool.transform(archive(files), sound=modules))}
@@ -148,7 +151,7 @@ class AndroidRamdiskTests(unittest.TestCase):
             self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()], modules[name])
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.SOUND_RC).decode())
-        self.assertEqual(re.findall(r"^on .*", tool.SOUND_RC.decode(), re.M), ["on property:debug.a31.sound=1"])
+        self.assertEqual(re.findall(r"^on .*", tool.SOUND_RC.decode(), re.M), ["on post-fs", "on property:debug.a31.sound=1"])
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", script), list(tool.SOUND_MODULES))
         self.assertNotIn("$", tool.SOUND_RC.decode().replace("${MAGISKTMP}", ""))
         with self.assertRaises(ValueError):

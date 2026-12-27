@@ -49,7 +49,7 @@
   "CT-047",
   "CT-048"
  ],
- "waiting_for": "CT-049: modem modules",
+ "waiting_for": "CT-049: image 53, modem READY for more than 40 s; CT-050: the audio service uses the card",
  "physical_boot_verified": false,
  "physical_results": [
   {
