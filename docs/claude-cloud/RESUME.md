@@ -1,6 +1,6 @@
 # Resume checkpoint
 - Rule for every step: SYNC-POLICY.md (commit, journal, push to both repositories, `[skip ci]` on the main one).
-- STOP: the test phone hung with image 70 and is not recovered yet (CT-054). Do not flash images 68 to 70. Audit and required changes: CT-055.
+- STOP: the test phone hung with image 70 and is not recovered yet (CT-054). Do not flash images 68 to 70. Audit and required changes: CT-055 and CT-056 (button reset is off since image 30).
 - Last kernel tested on hardware: f78c25a, built in fork run 52144923111 (CT-053, image 70 589e7f32, no timer, for the owner; Wi-Fi to be joined). Before: 6eca83a, built in fork run 52139347174 (CT-052, image 67 9183ff4f; images 68 02ed2e89 and 69 9b20cc34 = the same kernel without the timer, for the owner; the Wi-Fi fix in 69 did not load, see CT-053). Before: 0445f64 (image 66), e7c371a (image 65), 5e4f5ae (image 64), 927e8ad (image 63), 0673525 (image 62), 7d33f0f (image 61 c9387d4c).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.

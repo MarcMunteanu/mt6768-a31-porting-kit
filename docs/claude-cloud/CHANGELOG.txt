@@ -582,3 +582,7 @@ CT-054 phone black and not answering with image 70; NOT RECOVERED YET
 CT-055 read-only source and log audit after the hang; cause still unknown, no code change
   Android stops the hardware watchdog at boot and images 68 to 70 have no timer, so a complete hang is never ended.
   The deep CPU idle states are in the DT, but by the 6.6.144 source the menu governor does not choose them. Not measured.
+
+CT-056 volume down + power reset is turned off by the 6.6 key driver; confirmed in the source, not fixed yet
+  mtk-pmic-keys uses the wrong bits of TOP_RST_MISC for the MT6358. In every image since 30. Corrects CT-042.
+  Memory shortage (CT-055) is a weaker suspect than written there. No code change.

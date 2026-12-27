@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-054: recover the phone (black, no answer, image 70). No new image before that. Then the changes listed in CT-055",
+  "waiting_for": "CT-054: recover the phone (black, no answer, image 70). No new image before that. Then the changes listed in CT-055 and CT-056",
   "physical_boot_verified": false,
   "physical_results": [
     {
