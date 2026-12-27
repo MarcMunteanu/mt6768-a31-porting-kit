@@ -347,7 +347,7 @@ CT-048 (continued)
   17 entries on 2.4 and 5 GHz from -32 to -96 dBm. No crash, no reset of the chip. The phone returned to TWRP by its timer; the 17 compared
   partitions are equal. Not tested: joining a network, transfers, hotspot, Bluetooth, GPS and FM.
   tools/a31_66_android_ramdisk.py: the modules are now prepared in "on post-fs" and the vendor's own scripts load the driver during the boot.
-  Not tested yet.
+  Image 40 (6c43c9e, boot image 85d0b6c5): works. wlan0 exists when Android is ready, 18 entries after switching Wi-Fi on.
 
 CT-049 (continued)
   Run 52039305107 (6c43c9e): rps_perf.ko and ccmni.ko build. eccci stops at headers that only the device tree has (soc/mediatek/emi.h, the

@@ -1,10 +1,11 @@
 # Resume checkpoint
-- Last kernel tested on hardware: b6f9cb6, built in fork run 52021077562 (CT-045).
+- Last kernel tested on hardware: 6c43c9e, built in fork run 52039305107 (CT-048).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
 - The Trustonic driver works: the daemon starts and keymaster answers (CT-035, CT-036).
-- Missing: fast charging, Wi-Fi, sound, modem and the rest of the Android boot.
+- Wi-Fi starts with Android and finds networks (CT-048); joining one is not tested.
+- Missing: fast charging, sound, modem and the rest of the Android boot.
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - From CT-033, "adb reboot recovery" on 6.6 starts the 4.14 TWRP with the log preserved. Older images returned to 6.6.
@@ -17,7 +18,7 @@
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
 - The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
-- Next: the first two minutes after the boot, then write a new image with permission and save logcat and screenshots over adb. The image in boot is f7195c78; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- Next: build and test the modem modules (CT-049), the first two minutes after the boot, then write a new image with permission and save logcat and screenshots over adb. The image in boot is 85d0b6c5; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

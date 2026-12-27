@@ -46,9 +46,10 @@
   "CT-044",
   "CT-045",
   "CT-046",
-  "CT-047"
+  "CT-047",
+  "CT-048"
  ],
- "waiting_for": "next step: Wi-Fi, sound or the modem",
+ "waiting_for": "CT-049: modem modules",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -345,11 +346,22 @@
    "cpufreq": true,
    "userspace_reached": "setup wizard, answers an adb tap",
    "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+  },
+  {
+   "image": "CT-048 Android with Wi-Fi",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "cpufreq": true,
+   "wifi_scan": true,
+   "wifi_connection": "not tested",
+   "userspace_reached": "setup wizard"
   }
  ],
  "continuation": {
-  "stage": "CT-047",
+  "stage": "CT-048",
   "author": "Claude",
-  "journal": "steps/20261227T040000Z-CT-047-no-modem-retries.md"
+  "journal": "steps/20261227T020500Z-CT-048-wifi.md"
  }
 }
