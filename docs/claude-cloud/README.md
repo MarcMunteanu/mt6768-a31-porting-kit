@@ -38,8 +38,9 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-046 compressed /data](steps/20261227T020000Z-CT-046-compressed-data.md): the Android test has about 400 MB more memory; the missing modem is the next limit.
 - [CT-047 no modem retries](steps/20261227T040000Z-CT-047-no-modem-retries.md): the setup wizard opens without error dialogs and answers taps.
 - [CT-048 Wi-Fi](steps/20261227T020500Z-CT-048-wifi.md): starts with Android and finds networks. Joining one is not tested.
-- [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): stays alive since its core voltage is held at 0.75 V (5 of 5 starts; 0 of 38 without). Android's telephony is the next test; no SIM yet.
+- [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): stays alive since its core voltage is held at 0.75 V (5 of 5 starts; 0 of 38 without) and starts by itself with Android.
 - [CT-050 sound](steps/20261227T081000Z-CT-050-sound.md): Android plays through the speaker path at full speed without errors, at volume 0; nobody has listened yet.
+- [CT-051 telephony](steps/20261227T131500Z-CT-051-telephony.md): Samsung's telephony service found no way to the modem; its device nodes are ported, not tested yet.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 

@@ -81,6 +81,43 @@ change("eccci/fsm/ccci_fsm.c", "\t\t\t\tadc_val = ccci_get_adc_mV();\n", "\t\t\t
 change("eccci/fsm/ccci_fsm.c", "\t\t\t\ths1_got = 1;\n", "\t\t\t\ths1_got = 1;\n\t\t\t\ta31_modem_started();\n")
 change("eccci/fsm/ccci_fsm.c", "struct md_wdt_record md_wdt_rec;\n",
        "struct md_wdt_record md_wdt_rec;\nvoid a31_modem_started(void); /* a31_ccci_compat */\n")
+# Samsung's telephony service (CONFIG_MTK_SRIL_SUPPORT in the 4.14 kernel of this phone): its own channels to the modem,
+# its device nodes (a31_sril.c), the hang-up when the modem stops, its network interface name, and ttyC0 is not muxd's.
+change("eccci/port/port_cfg.c",
+       "\t{CCCI_TCHE_TX, CCCI_TCHE_RX, DATA_TCHE_6293, DATA_TCHE_6293, 0xFF, 0xFF,\n"
+       "\t\tMD1_NORMAL_HIF, PORT_F_WITH_CHAR_NODE,\n\t\t&char_port_ops, 28, \"ttyC5\",},\n"
+       "\t{CCCI_DISP_TX, CCCI_DISP_RX, 1, 1, 0xFF, 0xFF,\n"
+       "\t\tMD1_NORMAL_HIF, PORT_F_WITH_CHAR_NODE,\n\t\t&char_port_ops, 29, \"ttyC6\",},\n",
+       "".join("\t{%s_TX, %s_RX, %s, 0xFF, 0xFF,\n\t\tMD1_NORMAL_HIF, PORT_F_WITH_CHAR_NODE,\n\t\t&char_port_ops, %d, \"%s\",},\n"
+               % (channel, channel, queues, minor, name) for channel, queues, minor, name in (
+                   ("CCCI_RIL_IPC0", "1, 1", 28, "ccci_umts_ipc0"), ("CCCI_RIL_IPC1", "1, 1", 29, "ccci_umts_ipc1"),
+                   ("CCCI_VT_CTL", "1, 1", 30, "ttyC4"), ("CCCI_TCHE", "DATA_TCHE_6293, DATA_TCHE_6293", 31, "ttyC5"),
+                   ("CCCI_DISP", "1, 1", 32, "ttyC6"))))
+change("eccci/inc/ccci_core.h", "\tCCCI_MD_DIRC_RX\t\t\t= 200,\n",
+       "\tCCCI_RIL_IPC0_RX = 193,\n\tCCCI_RIL_IPC0_TX = 194,\n\tCCCI_RIL_IPC1_RX = 195,\n\tCCCI_RIL_IPC1_TX = 196,\n"
+       "\tCCCI_VT_CTL_RX = 197,\n\tCCCI_VT_CTL_TX = 198,\n\n\tCCCI_MD_DIRC_RX\t\t\t= 200,\n")
+change("eccci/port/port_t.h", "\tspinlock_t flag_lock;\n", "\tspinlock_t flag_lock;\n\tint md_state_changed; /* a31_sril */\n")
+change("eccci/port/port_char.c", "\tunsigned long flags;\n\n\tswitch (state) {\n\tcase GATED:\n",
+       """\tunsigned long flags;
+
+	if ((port->rx_ch == CCCI_RIL_IPC0_RX || port->rx_ch == CCCI_RIL_IPC1_RX) &&
+	    (state == GATED || state == BOOT_WAITING_FOR_HS2 || state == READY || state == RESET || state == EXCEPTION)) {
+		port->md_state_changed = 1;
+		wake_up_all(&port->rx_wq);
+	}
+
+	switch (state) {
+	case GATED:
+""")
+change("eccci/port/port_proxy.c", "\tif (rx_ch == CCCI_UART2_RX)\n\t\tproxy_set_critical_user(port_proxyp, CRIT_USR_MUXD, 1);\n",
+       "\t/* A31: ttyC0 belongs to S-RIL, it does not stop a restart of the modem */\n")
+change("eccci/port/port_proxy.c", "#endif\n\n\treturn 0;\n}\n\n/*\n * This API is called by ccci_fsm,\n * and used to dump all",
+       "#endif\n\n\treturn a31_sril_init();\n}\n\n/*\n * This API is called by ccci_fsm,\n * and used to dump all")
+change("eccci/port/port_proxy.c", "int ccci_port_init(void)\n{\n", "int a31_sril_init(void);\n\nint ccci_port_init(void)\n{\n")
+change("eccci/Makefile", "ccci_md_all-$(CCCI_OBJ) += port/port_cfg.o \\\n", "ccci_md_all-$(CCCI_OBJ) += port/a31_sril.o port/port_cfg.o \\\n")
+change("ccmni/ccmni.c", "\t.name = \"ccmni\",\n", "\t.name = \"rmnet\", /* S-RIL */\n")
+change("ccci_util/ccci_util_lib_sys.c", "\t/* Add total size to tail */\n",
+       "\tcurr += scnprintf(&buf[curr], 4096 - curr, \"[MTK_SRIL_SUPPORT]:1\\n\");\n\n\t/* Add total size to tail */\n")
 # Stock clears these two regions of the shared memory before the first start of a 6293 modem. The donor leaves in them
 # whatever the RAM holds. The 6295 table right below in the same file is like stock.
 change("eccci/fsm/ap_md_mem.c",
@@ -98,6 +135,7 @@ change("eccci/fsm/md_sys1_platform.c", log, log + """
 	}
 """)
 PY
+cp kernel/a31-6.6/modem/a31_sril.c "$drivers/eccci/port/"
 # The device tree has more firmware calls in its copy of this header; it must win over the copy in the kernel.
 sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h
 grep -q 'define MTK_SIP_KERNEL_CCCI_CONTROL' "$sip"

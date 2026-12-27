@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-049: why the modem signal processors do not answer; CT-050: image 56, playback without the format error",
+  "waiting_for": "CT-051: image 62, does rild reach the modem and the SIM",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -370,11 +370,24 @@
       "speaker_playback": "runs at volume 0, not heard",
       "sim": "not tested",
       "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-051 image 61, modem starts with Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "modem_ready": true,
+      "modem_alive_s": 400,
+      "telephony": "rild exits: Modem boot failure",
+      "sim": "not recognised",
+      "userspace_reached": "setup wizard"
     }
   ],
   "continuation": {
-    "stage": "CT-049",
+    "stage": "CT-051",
     "author": "Claude",
-    "journal": "steps/20261227T080000Z-CT-049-modem.md"
+    "journal": "steps/20261227T131500Z-CT-051-telephony.md"
   }
 }

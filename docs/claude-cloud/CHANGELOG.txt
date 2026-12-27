@@ -491,3 +491,12 @@ CT-049/CT-050 (image 60, change for image 61)
   Test ramdisk: the modem modules load in post-fs, the test properties 1, 2 and 4 to 7 are gone, and the radio HAL and the modem services are only
   hidden or stopped when there are no modem modules.
   Sound: the correction of 74e6c2d works. Image 60 played a ringtone at volume 0 through the speaker amplifier, no errors that stop it.
+
+CT-051 (image 61, change for image 62)
+  Run 52109003533 (7d33f0f) is green, 15 min 50 s. Image 61: c9387d4cee38ff368c17e6d49c40313e633213b0cec42c6ce28910fa00e40d78. Written to boot, 17 partitions equal.
+  Image 61: the modem starts by itself with Android and still reports ready after 430 s. The voltage was put back once, at 30 s.
+  rild restarts every 5 s: "Boot up process timeout(err:-1, waiting ONLINE)", "Modem boot failure". Android shows no service, no SIM state.
+  Difference: 4.14 has CONFIG_MTK_SRIL_SUPPORT=y (Samsung's telephony service); the 6.6 modem driver knows nothing of it.
+  Ported: kernel/a31-6.6/modem/a31_sril.c (new) makes /dev/umts_boot0, umts_ipc0, umts_ipc1, umts_router, umts_csd and /proc/simslot_count.
+  tools/a31_66_modem.sh: channels 193 to 198, port numbers as in 4.14, hang-up when the modem stops, rmnet instead of ccmni,
+  [MTK_SRIL_SUPPORT]:1 for ccci_mdinit, and ttyC0 no longer counts as muxd. Not tested on the phone yet.
