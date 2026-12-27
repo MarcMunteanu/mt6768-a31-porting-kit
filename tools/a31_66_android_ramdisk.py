@@ -78,10 +78,13 @@ on property:debug.a31.sleep=%d
 # "freeze" would pick the deepest one, so they are turned off first; without that, or without an alarm, it does not sleep.
 CPU_STATES = "/sys/devices/system/cpu/cpu*/cpuidle/state[1-9]/disable"
 ALARM = "/sys/class/rtc/rtc0/wakealarm"
+# Traffic on the USB cable and the modem may end a sleep, as on 4.14. USB is unbound during the test, and the phone goes back to
+# sleep until the alarm has fired: the alarm file is empty from then on.
+UDC = "/config/usb_gadget/g1/UDC"
 SLEEP_RC += ("""
 on property:debug.a31.sleep=4
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test alarm; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo none > pm_test; echo 1 | tee @STATES@ > /dev/null; cat /sys/class/rtc/rtc0/time; echo 0 > @ALARM@; ! cat @STATES@ | grep -q 0 && echo +10 > @ALARM@ && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo freeze > state; echo A31 sleep test end; cat /sys/class/rtc/rtc0/time; cat pm_wakeup_irq; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; echo 0 > @ALARM@; echo 0 | tee @STATES@ > /dev/null; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
-""".replace("@STATES@", CPU_STATES).replace("@ALARM@", ALARM)).encode()
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test alarm; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo none > pm_test; echo 1 | tee @STATES@ > /dev/null; cat /sys/class/rtc/rtc0/time; echo 0 > @ALARM@; ! cat @STATES@ | grep -q 0 && echo +10 > @ALARM@ && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo > @UDC@ && for i in 1 2 3 4 5 6 7 8 9 10 11 12; do grep -q . @ALARM@ || break; echo freeze > state; cat pm_wakeup_irq; sleep 0.3; done; echo musb-hdrc > @UDC@; echo A31 sleep test end; cat /sys/class/rtc/rtc0/time; grep rtc /proc/interrupts; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; echo 0 > @ALARM@; echo 0 | tee @STATES@ > /dev/null; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
+""".replace("@STATES@", CPU_STATES).replace("@ALARM@", ALARM).replace("@UDC@", UDC)).encode()
 RC += SLEEP_RC
 NO_MODEM_RC = b"""
 on early-init

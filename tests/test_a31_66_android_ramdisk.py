@@ -95,7 +95,10 @@ class AndroidRamdiskTests(unittest.TestCase):
         # The real sleep needs an alarm, the guard, and no deep CPU state.
         command = shlex.split(lines[3])[-1]
         self.assertIn("! cat %s | grep -q 0 && echo +10 > %s && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard"
-                      " && echo freeze > state;" % (tool.CPU_STATES, tool.ALARM), command)
+                      " && echo > %s && for" % (tool.CPU_STATES, tool.ALARM, tool.UDC), command)
+        # No alarm, no sleep; and USB always comes back.
+        self.assertIn("do grep -q . %s || break; echo freeze > state;" % tool.ALARM, command)
+        self.assertLess(command.index("done;"), command.index("echo musb-hdrc > " + tool.UDC))
         self.assertEqual(command.count("> state"), 1)
         self.assertNotIn("$", command)
 
