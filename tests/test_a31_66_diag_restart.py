@@ -41,6 +41,10 @@ class DiagRestartTests(unittest.TestCase):
         self.assertIn("unsigned int a31_sleep_guard;", tool.SOURCE)
         self.assertIn("#define SLEEP_GUARD_MAX\t\t25", tool.SOURCE)
         self.assertIn("event == PM_SUSPEND_PREPARE && limit", tool.SOURCE)
+        # The clock ends a guarded sleep first; the alarm exists before the notifier can use it.
+        self.assertIn("#define SLEEP_ALARM_MARGIN\t5", tool.SOURCE)
+        self.assertLess(tool.SOURCE.index("alarm_init(&sleep_alarm"), tool.SOURCE.index("register_pm_notifier"))
+        self.assertIn("alarm_cancel(&sleep_alarm);", tool.SOURCE)
         # Without a guard the driver stops the watchdog as before.
         self.assertIn("else if (watchdog_active(&mtk_wdt->wdt_dev))\n\t\tmtk_wdt_stop", tool.WATCHDOG_NEW)
 
@@ -51,6 +55,8 @@ class DiagRestartTests(unittest.TestCase):
     def test_suspend_is_blocked_only_on_request(self):
         self.assertIn('if (!stay_awake || !of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
         self.assertLess(tool.SOURCE.index("if (!source)"), tool.SOURCE.index("__pm_stay_awake(source);"))
+        # The command line sets the parameter before the source exists.
+        self.assertIn("if (ret || !awake_source)\n\t\treturn ret;", tool.SOURCE)
 
     def test_the_wakeup_header_comes_from_device_h(self):
         # linux/pm_wakeup.h refuses to be included directly.

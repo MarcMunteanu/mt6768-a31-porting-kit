@@ -84,7 +84,7 @@ class AndroidRamdiskTests(unittest.TestCase):
 
     def test_sleep_always_ends_by_itself_and_has_a_guard(self):
         lines = [line for line in tool.SLEEP_RC.decode().split("\n") if "exec" in line]
-        self.assertEqual(len(lines), 4)
+        self.assertEqual(len(lines), 5)
         for line, step in zip(lines, tool.SLEEP_STEPS):
             command = shlex.split(line)[-1]
             self.assertIn("sleep_guard && echo %s > pm_test && echo freeze > state;" % step, command)
@@ -100,6 +100,14 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertIn("do grep -q . %s || break; echo freeze > state;" % tool.ALARM, command)
         self.assertLess(command.index("done;"), command.index("echo musb-hdrc > " + tool.UDC))
         self.assertEqual(command.count("> state"), 1)
+        # Android may sleep only after every check, and it is blocked again at the end.
+        android = shlex.split(lines[4])[-1]
+        self.assertNotIn("$", android)
+        release, block = android.index("echo N > /sys/module/a31"), android.index("echo Y > /sys/module/a31")
+        for needed in ("grep -qF [s2idle] mem_sleep &&", "grep -qx 25 ", "| grep -q 0 &&"):
+            self.assertLess(android.index(needed), release)
+        self.assertLess(release, block)
+        self.assertLess(block, android.index("echo 0 > /sys/module/a31"))
         self.assertNotIn("$", command)
 
     def test_modem_services_stop_after_the_first_failure(self):

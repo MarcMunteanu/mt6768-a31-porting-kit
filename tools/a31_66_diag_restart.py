@@ -12,6 +12,8 @@ a31_diag_restart.to_recovery=1 sends every restart to recovery, also a panic or 
 a31_diag_restart.stay_awake=1 keeps the phone out of suspend, from which 6.6 did not come back.
 a31_diag_restart.sleep_guard=SECONDS (off by default, at most 25) guards a sleep test: the phone restarts with a report if it is
 not awake again in time, and the hardware watchdog stays on during the sleep for a hang that stops the timer too.
+The clock also ends each guarded sleep 5 s before the guard, so a quiet phone does not reach the watchdog. stay_awake can be
+released and set again at run time.
 """
 import argparse
 from pathlib import Path
@@ -41,6 +43,7 @@ SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 /* Restart into recovery, and an opt-in timed restart that preserves ramoops. */
 #define pr_fmt(fmt) "A31 diag: " fmt
 
+#include <linux/alarmtimer.h>
 #include <linux/cpumask.h>
 #include <linux/device.h>
 #include <linux/hrtimer.h>
@@ -64,10 +67,32 @@ static bool to_recovery;
 module_param(to_recovery, bool, 0444);
 
 static bool stay_awake;
-module_param(stay_awake, bool, 0444);
+static struct wakeup_source *awake_source;
+
+static int a31_stay_awake_set(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_bool(val, kp);
+
+	/* No source yet while the command line is read. */
+	if (ret || !awake_source)
+		return ret;
+	if (stay_awake)
+		__pm_stay_awake(awake_source);
+	else
+		__pm_relax(awake_source);
+	return 0;
+}
+
+static const struct kernel_param_ops a31_stay_awake_ops = {
+	.set = a31_stay_awake_set,
+	.get = param_get_bool,
+};
+module_param_cb(stay_awake, &a31_stay_awake_ops, &stay_awake, 0644);
 
 /* Also read by mtk_wdt.c. The watchdog resets the phone after 31 s, so the report must come first. */
 #define SLEEP_GUARD_MAX		25
+/* The clock ends the sleep this long before the guard. */
+#define SLEEP_ALARM_MARGIN	5
 unsigned int a31_sleep_guard;
 module_param_named(sleep_guard, a31_sleep_guard, uint, 0644);
 
@@ -189,6 +214,12 @@ static int __init a31_diag_restart_init(void)
 early_initcall(a31_diag_restart_init);
 
 static struct hrtimer sleep_timer;
+static struct alarm sleep_alarm;
+
+static enum alarmtimer_restart a31_sleep_alarm(struct alarm *alarm, ktime_t now)
+{
+	return ALARMTIMER_NORESTART;
+}
 
 static int a31_sleep_event(struct notifier_block *nb, unsigned long event, void *data)
 {
@@ -197,8 +228,12 @@ static int a31_sleep_event(struct notifier_block *nb, unsigned long event, void 
 	if (event == PM_SUSPEND_PREPARE && limit) {
 		pr_info("sleep test, restart in %u s\n", limit);
 		hrtimer_start(&sleep_timer, ktime_set(limit, 0), HRTIMER_MODE_REL_HARD);
+		/* alarmtimer programs the RTC with the first alarm when the devices stop. */
+		if (limit > SLEEP_ALARM_MARGIN)
+			alarm_start_relative(&sleep_alarm, ktime_set(limit - SLEEP_ALARM_MARGIN, 0));
 	} else if (event == PM_POST_SUSPEND) {
 		hrtimer_cancel(&sleep_timer);
+		alarm_cancel(&sleep_alarm);
 	}
 	return NOTIFY_DONE;
 }
@@ -211,6 +246,7 @@ static int __init a31_sleep_guard_init(void)
 		return 0;
 	hrtimer_init(&sleep_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_HARD);
 	sleep_timer.function = a31_diag_expired;
+	alarm_init(&sleep_alarm, ALARM_BOOTTIME, a31_sleep_alarm);
 	return register_pm_notifier(&a31_sleep_nb);
 }
 late_initcall(a31_sleep_guard_init);
@@ -228,6 +264,7 @@ static int __init a31_stay_awake_init(void)
 		return 0;
 	}
 	__pm_stay_awake(source);
+	awake_source = source;
 	pr_info("suspend is blocked\n");
 	return 0;
 }

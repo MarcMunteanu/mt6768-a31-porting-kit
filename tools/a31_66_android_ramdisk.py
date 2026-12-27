@@ -85,6 +85,12 @@ SLEEP_RC += ("""
 on property:debug.a31.sleep=4
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test alarm; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo none > pm_test; echo 1 | tee @STATES@ > /dev/null; cat /sys/class/rtc/rtc0/time; echo 0 > @ALARM@; ! cat @STATES@ | grep -q 0 && echo +10 > @ALARM@ && echo 25 > /sys/module/a31_diag_restart/parameters/sleep_guard && echo > @UDC@ && for i in 1 2 3 4 5 6 7 8 9 10 11 12; do grep -q . @ALARM@ || break; echo freeze > state; cat pm_wakeup_irq; sleep 0.3; done; echo musb-hdrc > @UDC@; echo A31 sleep test end; cat /sys/class/rtc/rtc0/time; grep rtc /proc/interrupts; echo 0 > /sys/module/a31_diag_restart/parameters/sleep_guard; echo 0 > @ALARM@; echo 0 | tee @STATES@ > /dev/null; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
 """.replace("@STATES@", CPU_STATES).replace("@ALARM@", ALARM).replace("@UDC@", UDC)).encode()
+# 5 = Android sleeps by itself: screen off, nothing keeps it awake for 20 s of running time. Only "s2idle", only with the guard, whose
+# alarm ends each sleep after 20 s. Afterwards suspend is blocked again. In the background, because init must keep working.
+SLEEP_RC += ("""
+on property:debug.a31.sleep=5
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test android; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo 0 > pm_print_times; echo none > pm_test; echo s2idle > mem_sleep; echo 1 | tee @STATES@ > /dev/null; echo 25 > @DIAG@/sleep_guard; grep -qF [s2idle] mem_sleep && grep -qx 25 @DIAG@/sleep_guard && ! cat @STATES@ | grep -q 0 && input keyevent 223 && echo > @UDC@ && echo N > @DIAG@/stay_awake && sleep 10 && dumpsys power | grep _LOCK; sleep 10; echo Y > @DIAG@/stay_awake; echo musb-hdrc > @UDC@; input keyevent 224; echo A31 sleep test end; echo 0 > @DIAG@/sleep_guard; echo 0 | tee @STATES@ > /dev/null; grep rtc /proc/interrupts; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
+""".replace("@STATES@", CPU_STATES).replace("@UDC@", UDC).replace("@DIAG@", "/sys/module/a31_diag_restart/parameters")).encode()
 RC += SLEEP_RC
 NO_MODEM_RC = b"""
 on early-init
