@@ -125,8 +125,13 @@ class AndroidRamdiskTests(unittest.TestCase):
             self.assertIn(path, command)
         # Nothing is loaded unless every copy is in place.
         self.assertLess(command.rindex("-o bind"), command.index("insmod"))
-        self.assertIn("|| exit 1; done", command)
-        self.assertNotIn(";", command[command.index("done") + 4:].lstrip(" &").replace("; do", ""))
+        self.assertNotIn(";", command[command.index("mkdir"):])
+        self.assertNotIn("||", command)
+        self.assertEqual([command.count(word) for word in ("cp -a", "-o bind", "restorecon -RF")], [4, 4, 4])
+        # init expands the arguments of exec twice.
+        for line in (tool.RC + tool.WIFI_RC + tool.MODEM_RC).decode().split("\n"):
+            if line.lstrip().startswith("exec "):
+                self.assertNotIn("$", line.replace("${MAGISKTMP}", ""))
         with self.assertRaises(ValueError):
             tool.transform(archive(files), modem={"ccmni": b"\x7fELF"})
 

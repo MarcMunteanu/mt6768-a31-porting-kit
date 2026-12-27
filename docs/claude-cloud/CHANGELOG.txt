@@ -358,4 +358,6 @@ CT-049 (continued)
   display clock callbacks. kernel/a31-6.6/modem/a31_ccci_compat.c provides them; they do nothing but log. Not tested yet.
   After image 40 the phone was back in TWRP by its timer and the 17 compared partitions are equal.
   tools/a31_66_android_ramdisk.py --modem-modules adds the eight modem modules. They load by hand (setprop debug.a31.modem 1, then 2). Before that
-  nvdata, nvcfg, protect_f and protect_s are copied to RAM and the copies are mounted over them: the modem writes only to RAM. Not tested yet.
+  nvdata, nvcfg, protect_f and protect_s are copied to RAM and the copies are mounted over them: the modem writes only to RAM.
+  Run 52041948795 (9d524a9): all modem modules build and link. Image 41 (4a304763) boots, Wi-Fi as before, but init refused the command that
+  loads the modem: it expands "$" twice in "exec". Nothing was copied or loaded. The command has no shell variables now.

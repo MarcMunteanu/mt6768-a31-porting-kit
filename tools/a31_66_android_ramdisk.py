@@ -88,15 +88,19 @@ on property:debug.a31.wifi=3
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
 # kernel write block. If a copy fails, nothing is loaded.
+# init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
+RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")
 MODEM_RC = b"""
 on property:debug.a31.modem=1
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv || exit 1; for d in nvdata nvcfg protect_f protect_s; do /system/bin/cp -a /mnt/vendor/$$d /dev/a31_nv/$$d && /system/bin/mount -o bind /dev/a31_nv/$$d /mnt/vendor/$$d && /system/bin/restorecon -RF /mnt/vendor/$$d || exit 1; done && cd ${MAGISKTMP} && @LOAD@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && cd ${MAGISKTMP} && @LOAD@"
 
 on property:debug.a31.modem=2
     start vendor.ccci_rpcd
     start ccci_mdinit
-""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode())
+""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
+    b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
+                           " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
