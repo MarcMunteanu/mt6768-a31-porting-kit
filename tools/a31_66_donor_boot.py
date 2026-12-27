@@ -116,6 +116,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         else:
             options += ANDROID.split() + [TO_RECOVERY + b"=1"]
             options += [option + b"=1" for option in (DISPLAY, BPF_LABEL, STAY_AWAKE) if option in image]
+            if restart_after is None:
+                options.append(b"panic=3")  # an image for daily use must also leave a panic by itself
         if restart_after is not None:
             options += restart_options(image, restart_after).split()
             if kind == "recovery":

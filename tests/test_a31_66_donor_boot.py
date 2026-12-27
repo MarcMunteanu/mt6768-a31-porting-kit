@@ -100,6 +100,10 @@ class DonorBootTests(unittest.TestCase):
         command = tool.build(donor(b"init\0"), ready, DTB, "boot", restart_after=120)[1]["cmdline"].split()
         for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "zram.num_devices=2"):
             self.assertIn(option, command)
+        self.assertEqual(command.count("panic=3"), 1)
+        # Without the timer, a panic still ends in recovery.
+        untimed = tool.build(donor(b"init\0"), ready, DTB, "boot")[1]["cmdline"].split()
+        self.assertEqual(set(command) - set(untimed), {"a31_diag_restart.restart_after=120"})
         self.assertNotIn("initcall_debug", command)
         self.assertNotIn("a31_disp_mgr.enable=1", command)
         with self.assertRaisesRegex(ValueError, "cannot restart into recovery"):
