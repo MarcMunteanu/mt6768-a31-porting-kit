@@ -87,6 +87,28 @@ class AndroidRamdiskTests(unittest.TestCase):
             self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
         self.assertEqual(script.count("    stop "), 4)
 
+    def test_wifi_modules_are_added_and_wait_for_a_property(self):
+        names = (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)
+        modules = {name: b"\x7fELF" + name.encode() for name in names}
+        files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
+        result = {name: (fields, body) for fields, name, body in tool.entries(tool.transform(archive(files), modules))}
+        inodes = [fields[0] for path, (fields, _) in result.items() if path == tool.RC_NAME or path.endswith(b".ko")]
+        self.assertEqual(sorted(inodes), list(range(2, 9)))
+        for name in names:
+            self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()][1], modules[name])
+        script = result[tool.RC_NAME][1].decode()
+        self.assertEqual(script, (tool.RC + tool.WIFI_RC).decode())
+        self.assertEqual(re.findall(r"^on .*", tool.WIFI_RC.decode(), re.M),
+                         ["on property:debug.a31.wifi=1", "on property:debug.a31.wifi=2"])
+        self.assertNotIn("insmod", tool.RC.decode())
+        self.assertEqual(re.findall(r"insmod (\w+)\.ko", script), [*tool.WIFI_DEPENDS, "wmt_drv"])
+        command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
+        self.assertLess(command.index("chcon"), command.index("-o bind"))
+        self.assertLess(command.rindex("-o bind"), command.index("insmod"))
+        for wrong in ({"wmt_drv": b"\x7fELF"}, {**modules, "wmt_drv": b"text"}):
+            with self.assertRaises(ValueError):
+                tool.transform(archive(files), wrong)
+
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
 

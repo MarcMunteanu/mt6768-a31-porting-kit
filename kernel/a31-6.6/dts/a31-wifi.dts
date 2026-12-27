@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Connectivity chip. As in the stock tree, its interrupts go through SYSIRQ as active-low
+ * (the base DT sends them straight to the GIC as active-high) and its firmware gets 4.25 MiB.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&{/btif@1100c000} {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 133 8>, <0 115 8>, <0 141 8>;
+};
+
+&consys {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 284 8>, <0 78 8>, <0 287 1>;
+};
+
+&wifi {
+	interrupt-parent = <&sysirq>;
+	interrupts = <0 285 8>;
+};
+
+&consys_mem {
+	size = <0 0x440000>;
+};

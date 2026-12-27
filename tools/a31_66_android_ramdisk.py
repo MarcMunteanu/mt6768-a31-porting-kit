@@ -60,6 +60,22 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     disabled
 """.replace(b"@VINTF@", VINTF.encode())
 RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
+# Optional Wi-Fi modules. Nothing loads them during the boot: a crash there would repeat for ever.
+#   setprop debug.a31.wifi 1   hides the 4.14 modules behind the new ones and loads the driver of the chip
+#   setprop debug.a31.wifi 2   runs the vendor's loader, which powers the chip; init.wlan_drv.rc then loads the rest
+# The new files take the names of the old ones, because the vendor's init scripts load them by name.
+WIFI_DEPENDS = ("connadp", "btif_drv", "mtk_disp_notify")
+WIFI_REPLACES = {"wmt_drv": "wmt_drv", "wmt_chrdev_wifi": "wmt_chrdev_wifi", "wlan_drv_gen4m_6768": "wlan_drv_gen4m"}
+WIFI_RC = b"""
+on property:debug.a31.wifi=1
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; cd ${MAGISKTMP} && mkdir /dev/a31_wifi && cp @FILES@ /dev/a31_wifi && cd /dev/a31_wifi && /system/bin/chcon u:object_r:vendor_file:s0 *.ko && @BIND@ && @LOAD@"
+
+on property:debug.a31.wifi=2
+    start wmt_loader
+""".replace(b"@FILES@", " ".join(name + ".ko" for name in (*WIFI_DEPENDS, *WIFI_REPLACES)).encode()).replace(
+    b"@BIND@", " && ".join("/system/bin/mount -o bind /dev/a31_wifi/%s.ko /vendor/lib/modules/%s.ko" % pair
+                           for pair in WIFI_REPLACES.items()).encode()).replace(
+    b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in (*WIFI_DEPENDS, "wmt_drv")).encode())
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
@@ -114,14 +130,21 @@ def unsafe_lines(ramdisk):
             and (b"formattable" in line or b" /data " in line.replace(b"\t", b" "))]
 
 
-def transform(ramdisk):
+def transform(ramdisk, modules=None):
+    """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files."""
+    modules = modules or {}
+    check(not modules or set(modules) == {*WIFI_DEPENDS, *WIFI_REPLACES}, "wrong set of Wi-Fi modules")
+    check(all(body.startswith(b"\x7fELF") for body in modules.values()), "a Wi-Fi module is not an ELF file")
+    added = [(RC_NAME, 0o100644, RC + (WIFI_RC if modules else b""))]
+    added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in modules.items()]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]
     check(b"overlay.d" in names and RC_NAME not in names, "ramdisk has no Magisk overlay or is already changed")
     for fields, name, content in original:
         if name == b"TRAILER!!!":
-            items.append(([max(f[0] for f, _, _ in original) + 1, 0o100644, 0, 0, 1] + [0] * 8, RC_NAME, RC))
+            inode = max(f[0] for f, _, _ in original)
+            items += [([inode + i, mode, 0, 0, 1] + [0] * 8, path, body) for i, (path, mode, body) in enumerate(added, 1)]
         if name.split(b"/")[-1].startswith(b"fstab."):
             content = fstab(content.decode()).encode()
             changed += 1
@@ -132,10 +155,10 @@ def transform(ramdisk):
     return result
 
 
-def rebuild(boot):
+def rebuild(boot, modules=None):
     info = parse_boot_v2(boot)
     page, start = info["page_size"], info["ramdisk_offset"]
-    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]])), 9, mtime=0)
+    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules), 9, mtime=0)
     header = bytearray(boot[:page])
     struct.pack_into("<I", header, 16, len(ramdisk))
     out = bytes(header) + boot[page:start] + ramdisk + bytes(-len(ramdisk) % page) + boot[info["second_offset"]:]
@@ -147,8 +170,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boot", type=Path)
     parser.add_argument("out", type=Path, help="intermediate donor for a31_66_donor_boot.py, not for flashing")
+    parser.add_argument("--wifi-modules", type=Path, nargs="+", metavar="KO", help="the six Wi-Fi modules")
     args = parser.parse_args()
-    args.out.write_bytes(rebuild(args.boot.read_bytes()))
+    modules = {path.stem: path.read_bytes() for path in args.wifi_modules or ()}
+    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules))
 
 
 if __name__ == "__main__":

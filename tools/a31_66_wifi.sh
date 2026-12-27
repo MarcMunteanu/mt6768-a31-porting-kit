@@ -2,10 +2,32 @@
 # MT6768 Wi-Fi (CONNAC 1.0): cfg80211 in the kernel, the two Wi-Fi modules from the pinned donor.
 # a31_66_wmt_modules.sh must build connadp, btif_drv and wmt_drv first. This loads nothing.
 set -euo pipefail
-case ${1:?configure or modules} in
+case ${1:?configure, dtb or modules} in
 configure)
   # cfg80211 and rfkill are built in: MODULE_SIG_PROTECT refuses unsigned modules that export GKI symbols.
   "$2/scripts/config" --file "$2/.config" -e RFKILL -e CFG80211 -e NL80211_TESTMODE -e CFG80211_WEXT
+  ;;
+dtb)
+  dtb=$2
+  here=$(cd "$(dirname "$0")" && pwd)
+  mem=/reserved-memory/consys-reserve-memory
+  # Only the routing changes: the interrupt numbers of the base DT must be the stock ones already.
+  for want in '/btif@1100c000 133 115 141' '/consys@18002000 284 78 287' '/wifi@18000000 285'; do
+    read -r node numbers <<< "$want"
+    test "$(fdtget -t u "$dtb" "$node" interrupts | xargs -n4 | cut -d' ' -f2 | xargs)" = "$numbers"
+  done
+  dtc -@ -I dts -O dtb -o "$dtb.wifi.dtbo" "$here/../kernel/a31-6.6/dts/a31-wifi.dts"
+  fdtoverlay -i "$dtb" -o "$dtb.wifi" "$dtb.wifi.dtbo"
+  test "$(fdtget -t u "$dtb.wifi" /btif@1100c000 interrupts)" = '0 133 8 0 115 8 0 141 8'
+  test "$(fdtget -t u "$dtb.wifi" /consys@18002000 interrupts)" = '0 284 8 0 78 8 0 287 1'
+  test "$(fdtget -t u "$dtb.wifi" /wifi@18000000 interrupts)" = '0 285 8'
+  for node in /btif@1100c000 /consys@18002000 /wifi@18000000; do
+    test "$(fdtget "$dtb.wifi" $node interrupt-parent)" = "$(fdtget "$dtb" /mmc@11230000 interrupt-parent)"
+  done
+  test "$(fdtget -t x "$dtb.wifi" $mem size)" = '0 440000'
+  test "$(fdtget "$dtb.wifi" /consys@18002000 memory-region)" = "$(fdtget "$dtb.wifi" $mem phandle)"
+  mv "$dtb.wifi" "$dtb"
+  rm "$dtb.wifi.dtbo"
   ;;
 modules)
   root=$PWD
