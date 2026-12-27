@@ -118,7 +118,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on property:debug.a31.modem=1", "on property:debug.a31.modem=2"])
+                         ["on property:debug.a31.modem=%d" % step for step in (1, 2, 3)])
         command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", command), list(tool.MODEM_MODULES))
         for path in ("nvdata", "nvcfg", "protect_f", "protect_s"):
