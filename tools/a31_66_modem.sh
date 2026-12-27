@@ -9,6 +9,31 @@ drivers=$device/drivers/misc/mediatek
 out=$root/reports/a31-modem-loadable
 mkdir -p "$out"
 grep -qx 'CONFIG_PAGE_POOL=y' "$kernel/.config"
+# The donor switches the MT6768 modem with its own clock code (CONFIG_COMMON_CLK_PG_LEGACY). Here a31_conn_power is a
+# generic power domain, so the driver uses runtime PM; for gen93 it returns before it enables that, and every
+# pm_runtime_get_sync() would fail with -EACCES. Enable it without the extra reference that newer modems take.
+platform=$drivers/eccci/fsm/md_sys1_platform.c
+python3 - "$platform" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+old = """	if (md_cd_plat_val_ptr.md_gen == 6293) {
+"""
+new = old + """		pm_runtime_enable(&dev_ptr->dev);
+		dev_pm_syscore_device(&dev_ptr->dev, true);
+"""
+if new not in text:
+    start = text.index("static int md_cd_get_modem_hw_info(")
+    at = text.index(old, start)
+    assert text.index("skip dummy clk enable for md gen93", at) - at < 200
+    text = text[:at] + new + text[at + len(old):]
+    open(path, "w").write(text)
+PY
+grep -A3 'md_gen == 6293) {' "$platform" | grep -q pm_runtime_enable
+# The device tree has more firmware calls in its copy of this header; it must win over the copy in the kernel.
+sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h
+grep -q 'define MTK_SIP_KERNEL_CCCI_CONTROL' "$sip"
+flags="-include $sip -I$device/include -Wno-error=unused-function"
 symbols=
 failed=
 # rps is the packet steering helper that ccmni calls. A part that fails does not hide the errors of the next ones.
@@ -16,8 +41,15 @@ for part in rps ccci_util ccmni eccci; do
   test -s "$drivers/$part/Makefile"
   make -C "$kernel" ARCH=arm64 LLVM=1 -j"$(nproc)" -k M="$drivers/$part" DEVICE_MODULES_PATH="$device" \
     CONFIG_MTK_CCCI_DEVICES=y CONFIG_MTK_ECCCI_DRIVER=m CONFIG_MTK_ECCCI_CLDMA=m CONFIG_MTK_ECCCI_CCIF=m \
-    CONFIG_MTK_NET_CCMNI=m CONFIG_MTK_NET_RPS=m KBUILD_EXTRA_SYMBOLS="$symbols" modules 2>&1 | tee "$out/$part-build.log" || failed="$failed $part"
+    CONFIG_MTK_NET_CCMNI=m CONFIG_MTK_NET_RPS=m KCFLAGS="$flags" KBUILD_EXTRA_SYMBOLS="$symbols" modules 2>&1 | tee "$out/$part-build.log" || failed="$failed $part"
   [ ! -s "$drivers/$part/Module.symvers" ] || symbols="$symbols $drivers/$part/Module.symvers"
+  # modpost names only ten missing symbols of each module; list them all.
+  find "$drivers/$part" -name '*.mod' | while read -r mod; do
+    object=${mod%.mod}.o
+    [ -s "$object" ] || continue
+    llvm-nm -u "$object" | awk '{print $2}' | sort -u |
+      comm -23 - <(cat "$kernel/Module.symvers" $symbols 2> /dev/null | awk '{print $2}' | sort -u) | sed "s#^#$(basename "$mod" .mod): #"
+  done > "$out/$part-missing.txt"
   find "$drivers/$part" -name '*.ko' -exec cp -t "$out" {} +
 done
 for file in "$out"/*.ko; do

@@ -60,16 +60,18 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     disabled
 """.replace(b"@VINTF@", VINTF.encode())
 RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
-# Optional Wi-Fi modules. Nothing loads them during the boot: a crash there would repeat for ever.
-#   setprop debug.a31.wifi 1   hides the 4.14 modules behind the new ones and loads the driver of the chip
-#   setprop debug.a31.wifi 2   runs the vendor's loader, which powers the chip; init.wlan_drv.rc then loads the rest
+# Optional Wi-Fi modules, loaded during the boot since they passed the manual test (image 39). After a crash the phone
+# goes to recovery (a31_diag_restart.to_recovery), so it does not repeat.
+# "post-fs" comes before "boot", where init.wmt_drv.rc loads wmt_drv: the new files hide the 4.14 ones by then.
+# wmt_loader (class early_hal) powers the chip and init.wlan_drv.rc loads the rest.
+#   setprop debug.a31.wifi 2   runs wmt_loader again
 # As in 4.14, ueventd gives the firmware in /vendor/firmware to the kernel; 6.6 asks it only with force_sysfs_fallback.
 #   setprop debug.a31.wifi 3   copies the kernel log to /data/local/tmp (in RAM), where adb can read it
 # The new files take the names of the old ones, because the vendor's init scripts load them by name.
 WIFI_DEPENDS = ("a31_conn_power", "connadp", "btif_drv", "mtk_disp_notify")
 WIFI_REPLACES = {"wmt_drv": "wmt_drv", "wmt_chrdev_wifi": "wmt_chrdev_wifi", "wlan_drv_gen4m_6768": "wlan_drv_gen4m"}
 WIFI_RC = b"""
-on property:debug.a31.wifi=1
+on post-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; echo 1 > /proc/sys/kernel/firmware_config/force_sysfs_fallback && cd ${MAGISKTMP} && mkdir /dev/a31_wifi && cp @FILES@ /dev/a31_wifi && cd /dev/a31_wifi && /system/bin/chcon u:object_r:vendor_file:s0 *.ko && @BIND@ && @LOAD@"
 
 on property:debug.a31.wifi=2
@@ -80,7 +82,7 @@ on property:debug.a31.wifi=3
 """.replace(b"@FILES@", " ".join(name + ".ko" for name in (*WIFI_DEPENDS, *WIFI_REPLACES)).encode()).replace(
     b"@BIND@", " && ".join("/system/bin/mount -o bind /dev/a31_wifi/%s.ko /vendor/lib/modules/%s.ko" % pair
                            for pair in WIFI_REPLACES.items()).encode()).replace(
-    b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in (*WIFI_DEPENDS, "wmt_drv")).encode())
+    b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
 READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"

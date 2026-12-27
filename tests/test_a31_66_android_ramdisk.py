@@ -87,7 +87,7 @@ class AndroidRamdiskTests(unittest.TestCase):
             self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
         self.assertEqual(script.count("    stop "), 4)
 
-    def test_wifi_modules_are_added_and_wait_for_a_property(self):
+    def test_wifi_modules_are_ready_before_the_vendor_loads_them(self):
         names = (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)
         modules = {name: b"\x7fELF" + name.encode() for name in names}
         files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
@@ -99,9 +99,9 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME][1].decode()
         self.assertEqual(script, (tool.RC + tool.WIFI_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.WIFI_RC.decode(), re.M),
-                         ["on property:debug.a31.wifi=%d" % step for step in (1, 2, 3)])
+                         ["on post-fs", "on property:debug.a31.wifi=2", "on property:debug.a31.wifi=3"])
         self.assertNotIn("insmod", tool.RC.decode())
-        self.assertEqual(re.findall(r"insmod (\w+)\.ko", script), [*tool.WIFI_DEPENDS, "wmt_drv"])
+        self.assertEqual(re.findall(r"insmod (\w+)\.ko", script), [*tool.WIFI_DEPENDS])
         command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
         self.assertLess(command.index("chcon"), command.index("-o bind"))
         self.assertLess(command.rindex("-o bind"), command.index("insmod"))

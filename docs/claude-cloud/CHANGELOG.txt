@@ -340,3 +340,17 @@ CT-049 (continued)
   Run 52037463587 (9e54f95): ccci_util_lib.ko builds. ccmni fails at the link: "set_rps_map" is in the donor's small rps module, which was
   not built. eccci did not run because the script stopped there. tools/a31_66_modem.sh builds rps first and continues after a failed part,
   so that one run shows all errors; the exit code is still 1 if any part failed.
+
+CT-048 (continued)
+  Physical test of image 39 (9e54f95, fork run 52037463587, boot image 714586dd): WI-FI SCANS. With ldo_vcn33 connected the RF calibration
+  passes at the first attempt. wlan0, p2p0 and swlan0 exist, Android starts its Wi-Fi HAL and wpa_supplicant, and "list-scan-results" shows
+  17 entries on 2.4 and 5 GHz from -32 to -96 dBm. No crash, no reset of the chip. The phone returned to TWRP by its timer; the 17 compared
+  partitions are equal. Not tested: joining a network, transfers, hotspot, Bluetooth, GPS and FM.
+  tools/a31_66_android_ramdisk.py: the modules are now prepared in "on post-fs" and the vendor's own scripts load the driver during the boot.
+  Not tested yet.
+
+CT-049 (continued)
+  Run 52039305107 (6c43c9e): rps_perf.ko and ccmni.ko build. eccci stops at headers that only the device tree has (soc/mediatek/emi.h, the
+  longer mtk_sip_svc.h). tools/a31_66_modem.sh passes them and lists every missing symbol in <part>-missing.txt.
+  Found by reading: for gen93 the driver returned before pm_runtime_enable(), so pm_runtime_get_sync() would always fail with -EACCES with a
+  generic power domain. The build script enables it for gen93.
