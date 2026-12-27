@@ -319,3 +319,9 @@ CT-048  Wi-Fi, step 1: compile (Claude)
   -110: nothing drives the MT6768 power controller in this kernel, so the power domain of the chip has no provider.
   New a31_conn_power.ko: provider for the "conn" domain only (display and GPU domains stay untouched), with a limit in every wait. If the
   bus does not go idle the chip stays on and its bus is opened again. The DT gives consys this provider.
+
+CT-049 (started) Modem
+  Findings: with 6.6 LK still loads the modem into memory (reserved regions 0xae000000 256 MB, 0x70000000, 0x72000000 and the tag at
+  0x9fff0000) and the pinned module tree has ccci_util, ccmni and eccci with the gen93 code and a DT node for the MT6768.
+  New a31_66_modem.sh builds them in the integration run. A failure is reported and does not stop the kernel bundle.
+  Still missing: a provider for the "md1" power domain (stock sequence read from clk-mt6768-pg.c) and the comparison of the DT nodes.

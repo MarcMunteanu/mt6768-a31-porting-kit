@@ -785,6 +785,11 @@ jobs:
           mkdir -p reports/a31-wifi-loadable
           echo "$wifi" > reports/a31-wifi-loadable/exit-code.txt
           test "$wifi" = 0 || echo "::warning::Wi-Fi modules failed"
+          modem=0
+          bash tools/a31_66_modem.sh || modem=$?
+          mkdir -p reports/a31-modem-loadable
+          echo "$modem" > reports/a31-modem-loadable/exit-code.txt
+          test "$modem" = 0 || echo "::warning::modem modules failed"
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt
