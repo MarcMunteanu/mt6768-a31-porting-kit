@@ -578,3 +578,7 @@ CT-053 image 70 with the kernel fix starts, no BPF file refused
 CT-054 phone black and not answering with image 70; NOT RECOVERED YET
   Image 70 worked for at least 7 minutes, later the screen was black and adb did not answer. After key presses Windows sees only an unknown
   USB device; no logo, download mode or TWRP so far. Cause unknown. Do not flash images 68, 69 or 70.
+
+CT-055 read-only source and log audit after the hang; cause still unknown, no code change
+  Android stops the hardware watchdog at boot and images 68 to 70 have no timer, so a complete hang is never ended.
+  The deep CPU idle states are in the DT, but by the 6.6.144 source the menu governor does not choose them. Not measured.
