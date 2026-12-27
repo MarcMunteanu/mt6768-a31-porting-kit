@@ -42,9 +42,13 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # - The audio HAL tries to open the modem every 10 ms and writes two log lines each time; that tag is silent.
 # - The rescue party must not react if a persistent app fails without a radio.
 VINTF = "/vendor/etc/vintf/manifest.xml"
+# Magisk puts the changed fstab over the vendor's one before SELinux has a policy, so it ends without a usable label and
+# vold and nvram_daemon may not read it (image 44). This puts a labelled copy of the same file on top.
+FSTAB = "/vendor/etc/fstab.mt6768"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_fstab && cp @FSTAB@ /dev/a31_fstab/f && [ -s /dev/a31_fstab/f ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f && /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@"
     setprop log.tag.SpeechMessengerNormal S
     setprop persist.sys.disable_rescue true
 
@@ -58,7 +62,7 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     user root
     seclabel u:r:magisk:s0
     disabled
-""".replace(b"@VINTF@", VINTF.encode())
+""".replace(b"@VINTF@", VINTF.encode()).replace(b"@FSTAB@", FSTAB.encode())
 RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
 # Optional Wi-Fi modules, loaded during the boot since they passed the manual test (image 39). After a crash the phone
 # goes to recovery (a31_diag_restart.to_recovery), so it does not repeat.
@@ -84,17 +88,21 @@ on property:debug.a31.wifi=3
                            for pair in WIFI_REPLACES.items()).encode()).replace(
     b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
 # Optional modem modules, by hand after the boot until they pass that test:
-#   setprop debug.a31.modem 1   puts copies in RAM over the four radio partitions, then loads the modules
+#   setprop debug.a31.modem 1   loads the modules, only if the copies of the radio partitions are in place
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 #   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
-# kernel write block. If a copy fails, nothing is loaded.
+# kernel write block. If a copy fails, nothing is loaded. The copies are made in "post-fs", because nvram_daemon (class
+# core) prepares these files, and ccci_mdinit waits until it says that they are ready.
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
 RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")
 MODEM_RC = b"""
+on post-fs
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && : > /dev/a31_nv/ready"
+
 on property:debug.a31.modem=1
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && cd ${MAGISKTMP} && @LOAD@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD@"
 
 on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"

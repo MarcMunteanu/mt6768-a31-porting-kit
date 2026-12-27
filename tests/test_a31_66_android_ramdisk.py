@@ -64,7 +64,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
         mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
         self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
-                         [("bind", tool.VINTF), ("tmpfs", "/metadata/vold")])
+                         [("bind", tool.VINTF), ("bind", tool.FSTAB), ("tmpfs", "/metadata/vold")])
 
     def test_manifest_copy_declares_no_radio(self):
         line = next(line for line in tool.RC.decode().split("\n") if "bin/sed" in line)
@@ -118,15 +118,18 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on property:debug.a31.modem=%d" % step for step in (1, 2, 3)])
-        command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
-        self.assertEqual(re.findall(r"insmod (\S+)\.ko", command), list(tool.MODEM_MODULES))
+                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 2, 3)])
+        load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
+        self.assertEqual(re.findall(r"insmod (\S+)\.ko", load), list(tool.MODEM_MODULES))
+        command = shlex.split(next(line for line in script.split("\n") if "a31_nv &&" in line))[-1]
         for path in ("nvdata", "nvcfg", "protect_f", "protect_s"):
             self.assertIn(path, command)
         # Nothing is loaded unless every copy is in place.
-        self.assertLess(command.rindex("-o bind"), command.index("insmod"))
-        self.assertNotIn(";", command[command.index("mkdir"):])
-        self.assertNotIn("||", command)
+        self.assertTrue(command.endswith(" && : > /dev/a31_nv/ready"))
+        self.assertIn("; [ -e /dev/a31_nv/ready ] && cd", load)
+        for text in (command[command.index("mkdir"):], load[load.index("[ -e"):]):
+            self.assertNotIn(";", text)
+            self.assertNotIn("||", text)
         self.assertEqual([command.count(word) for word in ("cp -a", "-o bind", "restorecon -RF")], [4, 4, 4])
         # init expands the arguments of exec twice.
         for line in (tool.RC + tool.WIFI_RC + tool.MODEM_RC).decode().split("\n"):

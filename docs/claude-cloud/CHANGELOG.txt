@@ -368,3 +368,8 @@ CT-049 (continued)
   Run 52049841753 (a4b81e0) is green. Image 43 (c55e567f): mddriver probes now and the "md1" power domain switches on and off (status bit 0,
   no timeout), then "modem is not enabled, exit": the driver reads ccci,modem_info_v2 only from its own node, but this LK writes it to
   /chosen. The build takes it from there now. LK does load the modem with 6.6 (256 MiB at 0xae000000 and 22 MiB at 0x70000000 reserved).
+  Image 44 (a79e9dc6, bf46f80): the driver gets LK's information: mddriver probes, 52 modem devices appear (/dev/ccci_*, ttyC*), the
+  vendor's ccci_rpcd and ccci_mdinit open them. ccci_mdinit then waits for the NVRAM: nvram_daemon had died at 28 s, because it may not
+  read /vendor/etc/fstab.mt6768. The same file is refused to vold and kcmdlinectrl in every Android test so far: Magisk puts the changed
+  fstab there before SELinux has a policy. The test script now puts a labelled copy on top, and copies the four radio partitions to RAM
+  in post-fs, before nvram_daemon starts. The modem itself has not been powered to run yet.
