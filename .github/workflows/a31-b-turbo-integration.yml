@@ -790,6 +790,11 @@ jobs:
           mkdir -p reports/a31-modem-loadable
           echo "$modem" > reports/a31-modem-loadable/exit-code.txt
           test "$modem" = 0 || echo "::warning::modem modules failed"
+          sound=0
+          bash tools/a31_66_sound.sh || sound=$?
+          mkdir -p reports/a31-sound-loadable
+          echo "$sound" > reports/a31-sound-loadable/exit-code.txt
+          test "$sound" = 0 || echo "::warning::sound modules failed"
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt
