@@ -99,7 +99,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME][1].decode()
         self.assertEqual(script, (tool.RC + tool.WIFI_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.WIFI_RC.decode(), re.M),
-                         ["on property:debug.a31.wifi=1", "on property:debug.a31.wifi=2"])
+                         ["on property:debug.a31.wifi=%d" % step for step in (1, 2, 3)])
         self.assertNotIn("insmod", tool.RC.decode())
         self.assertEqual(re.findall(r"insmod (\w+)\.ko", script), [*tool.WIFI_DEPENDS, "wmt_drv"])
         command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]

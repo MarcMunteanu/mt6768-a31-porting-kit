@@ -64,6 +64,7 @@ RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, nam
 #   setprop debug.a31.wifi 1   hides the 4.14 modules behind the new ones and loads the driver of the chip
 #   setprop debug.a31.wifi 2   runs the vendor's loader, which powers the chip; init.wlan_drv.rc then loads the rest
 # As in 4.14, ueventd gives the firmware in /vendor/firmware to the kernel; 6.6 asks it only with force_sysfs_fallback.
+#   setprop debug.a31.wifi 3   copies the kernel log to /data/local/tmp (in RAM), where adb can read it
 # The new files take the names of the old ones, because the vendor's init scripts load them by name.
 WIFI_DEPENDS = ("connadp", "btif_drv", "mtk_disp_notify")
 WIFI_REPLACES = {"wmt_drv": "wmt_drv", "wmt_chrdev_wifi": "wmt_chrdev_wifi", "wlan_drv_gen4m_6768": "wlan_drv_gen4m"}
@@ -73,6 +74,9 @@ on property:debug.a31.wifi=1
 
 on property:debug.a31.wifi=2
     start wmt_loader
+
+on property:debug.a31.wifi=3
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; dmesg > /data/local/tmp/a31_dmesg.txt; /system/bin/chcon u:object_r:shell_data_file:s0 /data/local/tmp/a31_dmesg.txt; setprop debug.a31.wifi 0"
 """.replace(b"@FILES@", " ".join(name + ".ko" for name in (*WIFI_DEPENDS, *WIFI_REPLACES)).encode()).replace(
     b"@BIND@", " && ".join("/system/bin/mount -o bind /dev/a31_wifi/%s.ko /vendor/lib/modules/%s.ko" % pair
                            for pair in WIFI_REPLACES.items()).encode()).replace(
