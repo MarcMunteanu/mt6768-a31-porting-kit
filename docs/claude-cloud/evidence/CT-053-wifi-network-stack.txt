@@ -1,0 +1,14 @@
+CT-053 image 68, SM-A315G, sanitized excerpt. The kernel kept running (up 9 min); only Android restarted.
+
+12-27 17:14:13.394    67    67 I audit   : type=1400 audit(1798391653.386:473): avc:  denied  { read } for  pid=4711 comm="NetworkMonitor/" name="map_netd_configuration_map" dev="bpf" ino=15102 scontext=u:r:network_stack:s0 tcontext=u:object_r:fs_bpf:s0 tclass
+12-27 17:14:13.395  4711 13851 E AndroidRuntime: FATAL EXCEPTION: NetworkMonitor/100
+12-27 17:14:13.395  4711 13851 E AndroidRuntime: Caused by: java.lang.IllegalStateException: Cannot open configuration map
+12-27 17:14:13.395  4711 13851 E AndroidRuntime: Caused by: android.system.ErrnoException: nativeBpfFdGet failed: EACCES (Permission denied)
+12-27 17:14:15.755  1392  1392 E ConnectivityModuleConnector: Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.
+12-27 17:14:15.756  1392  1392 E ConnectivityModuleConnector: Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.
+12-27 17:14:15.758  1392  1425 I am_wtf  : [0,1392,system_server,-1,ConnectivityModuleConnector,Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.]
+12-27 17:14:15.784  1392  1392 E Zygote  : java.lang.IllegalStateException: Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.
+12-27 17:14:15.784  1392  1392 E AndroidRuntime: java.lang.IllegalStateException: Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.
+12-27 17:14:15.811  1392  1392 I am_crash: [1392,0,system_server,-1,java.lang.IllegalStateException,Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue
+12-27 17:14:15.870  1392  1392 E AndroidRuntime: java.lang.IllegalStateException: Lost network stack. This is not the root cause of any issue, it is a side effect of a crash that happened earlier. Earlier logs should point to the actual issue.
+12-27 17:14:16.209   662   662 E Zygote  : Exit zygote because system server (pid 1392) has terminated

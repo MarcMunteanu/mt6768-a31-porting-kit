@@ -1,0 +1,29 @@
+# CT-053 - Android restarted when Wi-Fi connected
+
+Status: cause found; fix written to the phone in image 69, **result with a Wi-Fi network still open**.
+
+## Test by the owner, image 68, SM-A315G
+- The owner joined a Wi-Fi network in the setup wizard. The connection came up and received traffic: first association on 6.6.
+- Android restarted right after that and again at each automatic connection. The kernel did not restart.
+
+## Cause
+`com.android.networkstack.process` opens `map_netd_configuration_map` when a network is validated. SELinux refused it (EACCES), the process
+stopped, and system_server stops when it loses the network stack. Excerpt: `../evidence/CT-053-wifi-network-stack.txt`.
+
+This comes from our own option `selinux.a31_one_bpf_label=1` (CT-039). It gives all BPF files the label `fs_bpf`. The policy of the ROM lets
+`network_stack` read and write `fs_bpf_net_shared`, `fs_bpf_netd_shared`, `fs_bpf_netd_readonly`, `fs_bpf_net_private` and `fs_bpf_tethering`,
+but not `fs_bpf`.
+
+## Fix
+`tools/a31_66_android_ramdisk.py` adds one rule in memory at `post-fs-data`:
+
+    allow network_stack fs_bpf file { read write getattr }
+
+Effect on security: `network_stack` can now also use the BPF files that belong to other programs, because they all share one label. It is the
+only domain that changes, nothing becomes permissive, and the policy files on the phone stay as they are.
+
+## Image 69 (script 49f5295, kernel 6eca83a)
+9b20cc341759fc3d0cbbf5da48b058ff3a18b67cfe1dd3a45f480ebae087f875. Only the script in the ramdisk differs from image 68. 17 partitions equal.
+
+## Seen after the restart of Android, not fixed
+The audio service stops with a null pointer in `adev_set_parameters`, and the thermal service with SIGABRT, when system_server dies.

@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "The owner tries image 68 (no timer). Then CT-052: longer window for sleep started by Android, power button",
+  "waiting_for": "CT-053: the owner joins Wi-Fi with image 69. Then CT-052: longer window for sleep started by Android, power button",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -445,6 +445,15 @@
       "storage": true,
       "gpu": true,
       "sleep": "Android did not start a sleep in 2 windows of 20 s",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-053 image 68, Wi-Fi by the owner",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "wifi": "associated and received traffic, then Android restarted (SELinux, network_stack)",
       "userspace_reached": "setup wizard"
     }
   ],

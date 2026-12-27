@@ -560,3 +560,9 @@ CT-052 Android does not sleep by itself yet (image 67); image 68 for use by the 
   Image 68: 02ed2e89958cc266030bc5bad9358b534c0c5e9c2eaffbb0d26bc1b2d7f9280a. Same kernel, DTB and ramdisk as 67, without the timer, so that the
   owner can use the phone. Data stays in RAM and is lost at every restart; storage is read-only; suspend is blocked.
   tools/a31_66_donor_boot.py: Android images without the timer keep panic=3 (it was only added together with the timer).
+
+CT-053 Android restarted when Wi-Fi connected (image 68, test by the owner)
+  First Wi-Fi association on 6.6: it connected and received traffic. Then Android restarted in a loop; the kernel kept running.
+  Cause: selinux.a31_one_bpf_label=1 (CT-039) puts all BPF files under fs_bpf, which the policy does not give to network_stack.
+  Fix (49f5295): a31_66_android_ramdisk.py loads one rule in memory for network_stack. No kernel change.
+  Image 69: 9b20cc341759fc3d0cbbf5da48b058ff3a18b67cfe1dd3a45f480ebae087f875, written to boot, 17 partitions equal. Result with Wi-Fi open.
