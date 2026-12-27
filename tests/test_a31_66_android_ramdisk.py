@@ -64,7 +64,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
         mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
         self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
-                         [("bind", tool.VINTF), ("bind", tool.FSTAB), ("tmpfs", "/metadata/vold")])
+                         [("bind", tool.VINTF), ("bind", tool.FSTAB), ("tmpfs", "/metadata/vold"), ("bind", tool.FSTAB)])
         self.assertIn("chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f",
                       tool.RC.decode())
 

@@ -45,6 +45,8 @@ VINTF = "/vendor/etc/vintf/manifest.xml"
 # Magisk puts the changed fstab over the vendor's one before SELinux has a policy, so it ends without a usable label and
 # vold and nvram_daemon may not read it (image 44). This puts a labelled copy of the same file on top. nvram_daemon is not
 # root, so the copy also needs the mode of the original (image 45).
+# Android has two mount namespaces: init changes to the second one in post-fs-data. Magisk's mount is private, so what is
+# put on top of it before that stays in the first one (image 46). It is mounted again there.
 FSTAB = "/vendor/etc/fstab.mt6768"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
@@ -58,6 +60,9 @@ on early-fs
     exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/zram1
     exec u:r:magisk:s0 root root -- /system/bin/mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,rootcontext=u:object_r:vold_metadata_file:s0 tmpfs /metadata/vold
     start a31_66_log
+
+on post-fs-data
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; set -x; grep fstab /proc/self/mountinfo; /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@; grep fstab /proc/self/mountinfo; ls -lZ @FSTAB@"
 
 service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b main,system,crash *:E 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"
     user root

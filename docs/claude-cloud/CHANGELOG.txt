@@ -375,3 +375,6 @@ CT-049 (continued)
   in post-fs, before nvram_daemon starts. The modem itself has not been powered to run yet.
   Image 45 (73623363): vold reads the fstab now and the copies in RAM are in place before nvram_daemon, but that daemon runs as "system"
   and the copy had the restricted mode of its source. ccci_mdinit still waits for vendor.service.nvram_init=Ready. The copy gets mode 0644.
+  Image 46 (bcb1baab): the mode was not enough. vold reads the fstab, but everything started after post-fs-data (nvram_daemon,
+  kcmdlinectrl, misctrl) is still refused. Likely cause: init moves to a second mount namespace in post-fs-data and the labelled copy
+  stays in the first one. The test script mounts it again there and logs the mounts before and after, to confirm it.
