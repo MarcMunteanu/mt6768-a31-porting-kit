@@ -16,6 +16,8 @@
 #include <linux/arm-smccc.h>
 #include <linux/delay.h>
 #include <linux/io.h>
+#include <linux/kthread.h>
+#include <linux/ktime.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
@@ -72,6 +74,13 @@ module_param(start_spm, bool, 0444);
 /* Write the PMIC registers to the log, to compare with the 4.14 kernel. */
 static bool dump_pmic;
 module_param(dump_pmic, bool, 0444);
+
+/*
+ * The voltage of the modem's core, only for tests. The register falls to 0 (0.5 V) within a second after the modem
+ * starts, and Linux does not write it. 1 writes every change to the log, 2 also puts the first value back.
+ */
+static int watch_vmodem;
+module_param(watch_vmodem, int, 0444);
 
 /* Which program: 1 is for LPDDR4X at 3600, what the 4.14 kernel finds in this phone (/sys/power/spm/spmfw_version). */
 static int spm_program = 1;
@@ -157,6 +166,52 @@ static void a31_pmic_dump(void)
 
 	for (i = 0; i < ARRAY_SIZE(a31_pmic_blocks); i++)
 		a31_pmic_dump_block(a31_pmic_blocks[i][0], a31_pmic_blocks[i][1]);
+}
+
+#define A31_VMODEM_VOSEL	0x15a6
+#define A31_VMODEM_MASK		0x7f
+/* The voltage LK leaves, 0.75 V. Nothing else is ever written. */
+#define A31_VMODEM_LK		0x28
+#define A31_WATCH_CHANGES	200
+#define A31_WATCH_SECONDS	600
+
+static int a31_vmodem_thread(void *unused)
+{
+	ktime_t end = ktime_add_ms(ktime_get(), A31_WATCH_SECONDS * MSEC_PER_SEC);
+	u32 value, last = A31_VMODEM_LK;
+	int changes = 0, ret = 0;
+
+	while (!kthread_should_stop() && ktime_before(ktime_get(), end)) {
+		ret = regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value);
+		if (ret)
+			break;
+		value &= A31_VMODEM_MASK;
+		if (value != last && changes++ < A31_WATCH_CHANGES)
+			pr_info("A31 VMODEM: %#x -> %#x\n", last, value);
+		last = value;
+		if (watch_vmodem == 2 && value != A31_VMODEM_LK) {
+			ret = regmap_update_bits(a31_pmic, A31_VMODEM_VOSEL, A31_VMODEM_MASK, A31_VMODEM_LK);
+			if (ret)
+				break;
+			last = A31_VMODEM_LK;
+		}
+		usleep_range(100, 200);
+	}
+	pr_info("A31 VMODEM: %d changes, end %d\n", changes, ret);
+	return 0;
+}
+
+static void a31_vmodem_watch(void)
+{
+	struct task_struct *task;
+	u32 value;
+
+	if (regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value) || (value & A31_VMODEM_MASK) != A31_VMODEM_LK) {
+		pr_warn("A31 VMODEM: unexpected voltage, not watched\n");
+		return;
+	}
+	task = kthread_run(a31_vmodem_thread, NULL, "a31_vmodem");
+	pr_info("A31 VMODEM: mode %d, %s\n", watch_vmodem, IS_ERR(task) ? "no thread" : "watching");
 }
 
 static long a31_smc(unsigned long function, unsigned long a, unsigned long b)
@@ -257,6 +312,8 @@ static int __init a31_ccci_compat_init(void)
 		a31_pmic_dump();
 	if (start_spm)
 		a31_spm_start();
+	if (watch_vmodem)
+		a31_vmodem_watch();
 	return 0;
 }
 module_init(a31_ccci_compat_init);

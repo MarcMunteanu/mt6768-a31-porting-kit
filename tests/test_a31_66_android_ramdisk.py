@@ -120,10 +120,12 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 4, 2, 3)])
-        plain, no_spm = (shlex.split(line)[-1] for line in script.split("\n") if "insmod" in line)
-        self.assertEqual(no_spm.replace("a31_ccci_compat.ko start_spm=0 ", "a31_ccci_compat.ko "), plain)
-        self.assertNotEqual(no_spm, plain)
+                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 4, 5, 6, 7, 2, 3)])
+        plain, *tests = (shlex.split(line)[-1] for line in script.split("\n") if "insmod" in line)
+        self.assertEqual(len(set(tests)), len(tool.MODEM_TESTS))
+        for test, options in zip(tests, tool.MODEM_TESTS.values()):
+            self.assertNotEqual(test, plain)
+            self.assertEqual(test.replace("a31_ccci_compat.ko %s " % options, "a31_ccci_compat.ko "), plain)
         load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", load), list(tool.MODEM_MODULES))
         command = shlex.split(next(line for line in script.split("\n") if "a31_nv &&" in line))[-1]

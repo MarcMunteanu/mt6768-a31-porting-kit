@@ -96,7 +96,7 @@ on property:debug.a31.wifi=3
 # Optional modem modules, by hand after the boot until they pass that test:
 # Do not hold a log port (/dev/ccci_ccb_dhl) open here: before the start the driver waits 42 s for it to close (image 48).
 #   setprop debug.a31.modem 1   loads the modules, only if the copies of the radio partitions are in place
-#   setprop debug.a31.modem 4   the same without the SPM program, to find out what a change does
+#   setprop debug.a31.modem 4 to 7   the same with other options (MODEM_TESTS), to find out what they change
 #   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 #   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
@@ -105,6 +105,15 @@ on property:debug.a31.wifi=3
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
 RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")
+# 4 without the SPM program; 5 logs every change of the modem voltage; 6 also puts it back; 7 like 6 without the program
+MODEM_TESTS = {4: "start_spm=0", 5: "watch_vmodem=1", 6: "watch_vmodem=2", 7: "start_spm=0 watch_vmodem=2"}
+
+
+def load_modem(options=""):
+    return " && ".join("/system/bin/insmod %s.ko%s" % (name, " " + options if options and name == "a31_ccci_compat" else "")
+                       for name in MODEM_MODULES).encode()
+
+
 MODEM_RC = b"""
 on post-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && : > /dev/a31_nv/ready"
@@ -112,8 +121,7 @@ on post-fs
 on property:debug.a31.modem=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD@"
 
-on property:debug.a31.modem=4
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD_NO_SPM@"
+@TESTS@
 
 on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
@@ -122,9 +130,10 @@ on property:debug.a31.modem=2
 
 on property:debug.a31.modem=3
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cat /sys/module/a31_ccci_compat/parameters/spm /sys/module/a31_ccci_compat/parameters/rails > /dev/kmsg; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
-""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
-    b"@LOAD_NO_SPM@", " && ".join("/system/bin/insmod %s.ko%s" % (name, " start_spm=0" * (name == "a31_ccci_compat"))
-                                  for name in MODEM_MODULES).encode()).replace(
+""".replace(b"@TESTS@", b"\n\n".join(
+    b"on property:debug.a31.modem=%d\n"
+    b'    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && %s"'
+    % (mode, load_modem(options)) for mode, options in MODEM_TESTS.items())).replace(b"@LOAD@", load_modem()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
 # Optional sound modules, loaded during the boot since they passed the manual test (image 52): the audio service looks for

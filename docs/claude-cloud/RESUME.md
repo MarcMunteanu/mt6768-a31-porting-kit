@@ -18,7 +18,7 @@
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
 - The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
-- Modem (CT-049): READY in 2 of 13 test boots (image 47, 5fa2416f, twice). The same kernel and modules failed in image 54, so it is not one of the changes after 47. Clearing the shared memory like 4.14 (image 55) does not cure it. It waits in DSP_Init for the USIP and SCQ16 processors. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
+- Modem (CT-049): READY in 5 of 27 test boots up to image 58 (image 47, 5fa2416f, twice). The same kernel and modules failed in image 54, so it is not one of the changes after 47. Clearing the shared memory like 4.14 (image 55) does not cure it. It waits in DSP_Init for the USIP and SCQ16 processors. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
 - Sound (CT-050): loads in post-fs since image 53; the audio service finds the card and opens the speaker output. First playback (image 55) failed: the card forced 32 bits, the amplifier takes 16 or 24. Corrected as in 4.14; test it with image 56.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.

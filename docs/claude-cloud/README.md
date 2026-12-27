@@ -38,7 +38,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-046 compressed /data](steps/20261227T020000Z-CT-046-compressed-data.md): the Android test has about 400 MB more memory; the missing modem is the next limit.
 - [CT-047 no modem retries](steps/20261227T040000Z-CT-047-no-modem-retries.md): the setup wizard opens without error dialogs and answers taps.
 - [CT-048 Wi-Fi](steps/20261227T020500Z-CT-048-wifi.md): starts with Android and finds networks. Joining one is not tested.
-- [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): starts, but reached READY in only 2 of 13 test boots; it waits for its signal processors (USIP, SCQ16). No SIM yet.
+- [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): starts, but reached READY in about one of four test boots; it waits for its signal processors (USIP, SCQ16). No SIM yet.
 - [CT-050 sound](steps/20261227T081000Z-CT-050-sound.md): the audio service of Android finds the card and opens the speaker output; the first playback failed on the sample format, corrected for image 56.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
