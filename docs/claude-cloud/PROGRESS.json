@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-052: image 67, Android sleeps by itself with the screen off. Then the power button. Later: SIM test with a card known to work",
+  "waiting_for": "The owner tries image 68 (no timer). Then CT-052: longer window for sleep started by Android, power button",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -436,6 +436,15 @@
       "gpu": true,
       "modem_ready": true,
       "sleep": "real s2idle up to 2.75 s, ended by the RTC alarm or the modem",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-052 image 67, sleep by Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "sleep": "Android did not start a sleep in 2 windows of 20 s",
       "userspace_reached": "setup wizard"
     }
   ],

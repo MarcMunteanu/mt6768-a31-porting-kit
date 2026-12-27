@@ -1,0 +1,14 @@
+CT-052 image 67, SM-A315G, sanitized excerpt. Android was allowed to sleep twice for about 20 s and did not try.
+
+[  304.167478] A31 sleep test android
+[  305.990868] A31 disp_mgr: screen off: 0
+[  325.422494] A31 sleep test end
+[  325.516170] suspend_stats/success:0
+[  325.516405] suspend_stats/fail:0
+[  325.620349] A31 disp_mgr: screen on: 0
+[  349.189450] A31 sleep test android
+[  350.005657] A31 disp_mgr: screen off: 0
+[  370.038923] A31 sleep test end
+[  370.151177] A31 disp_mgr: screen on: 0
+[  370.251708] suspend_stats/success:0
+[  370.251781] suspend_stats/fail:0

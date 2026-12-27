@@ -550,3 +550,13 @@ CT-052 the alarm works (image 66)
   7 tries were refused (counter); the 4 in the saved log with -16 by the alarm timer (an alarm less than 2 s away). Modem, screen and charging fine afterwards.
   New for image 67: a31_diag_restart.stay_awake can be released at run time; with sleep_guard the kernel also sets an alarm that ends every
   sleep after 20 s. debug.a31.sleep 5: screen off, USB unbound, and Android sleeps by itself. Not tested yet.
+
+CT-052 Android does not sleep by itself yet (image 67); image 68 for use by the owner
+  Run 52139347174 (6eca83a) is green, 10 min 14 s. Image 67: 9183ff4f05ffdf8eb42c27524792a91f14b8bf44900de752f6f2d1a5c493f003. 17 partitions equal.
+  The screen went off and on twice, but in both windows of about 20 s Android never asked for a sleep (suspend_stats 0/0).
+  Android listed wake locks of its own programs (Google services, messaging, radio, jobs) 10 s into the windows. Probable cause, not
+  proven: just after the first boot they do not leave a quiet moment within 20 s. Next: longer window, later after the boot.
+  The restart at 600 s was the timer of the test, no crash.
+  Image 68: 02ed2e89958cc266030bc5bad9358b534c0c5e9c2eaffbb0d26bc1b2d7f9280a. Same kernel, DTB and ramdisk as 67, without the timer, so that the
+  owner can use the phone. Data stays in RAM and is lost at every restart; storage is read-only; suspend is blocked.
+  tools/a31_66_donor_boot.py: Android images without the timer keep panic=3 (it was only added together with the timer).
