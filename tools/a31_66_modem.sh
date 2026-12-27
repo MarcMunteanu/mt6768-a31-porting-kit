@@ -75,6 +75,15 @@ change("eccci/fsm/ap_md_reg_dump.c", "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL,
        "arm_smccc_smc(MTK_SIP_KERNEL_CCCI_GET_INFO, reg_id, value,\n\t\t0, 0, 0, 0, 0, &res);")
 change("eccci/ccci_auxadc.c", "\tret = iio_read_channel_raw(md_channel, &val);\n",
        "\tret = iio_read_channel_processed(md_channel, &mV);\n\tval = ret < 0 ? 0 : mV * 4096 / 1500;\n")
+# Stock (ENABLE_MD_SEC_SMEM) tells the firmware about the modem's secure shared memory right before the modem runs. The
+# donor dropped that call. Its number (10) is the one of the 4.14 kernel of this phone.
+log = '\tCCCI_NORMAL_LOG(0, TAG, "[POWER ON]set MD boot slave\\n");\n'
+change("eccci/fsm/md_sys1_platform.c", log, log + """
+	if (md_cd_plat_val_ptr.md_gen == 6293) {
+		arm_smccc_smc(MTK_SIP_KERNEL_CCCI_CONTROL, 10 /* UPDATE_MD_SEC_SMEM */, 0, 0, 0, 0, 0, 0, &res);
+		CCCI_NORMAL_LOG(0, TAG, "[POWER ON]secure shared memory: size=0x%x\\n", (int)res.a0);
+	}
+""")
 PY
 # The device tree has more firmware calls in its copy of this header; it must win over the copy in the kernel.
 sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h

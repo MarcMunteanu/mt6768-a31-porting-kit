@@ -71,9 +71,6 @@ static const u16 a31_spm_shown[] = {
 	0x158, 0x178, 0x17c, 0x194, 0x1c8, 0x320, 0x430, 0x43c, 0x600, 0x658,
 };
 
-/* The same range as the dump of the 4.14 driver. */
-#define A31_PMIC_END	0x2600
-
 static void __iomem *a31_spm;
 static struct regmap *a31_pmic;
 
@@ -111,23 +108,43 @@ static const struct kernel_param_ops a31_spm_ops = { .get = a31_spm_get };
 module_param_cb(spm, &a31_spm_ops, NULL, 0444);
 
 /* Read only: every register of the PMIC before the modem starts, to compare with the 4.14 kernel. */
-static void a31_pmic_dump(void)
+/* The blocks that hold something under 4.14. The PMIC bridge refuses a read above 0x5e0 (access violation, image 51). */
+static const u16 a31_pmic_blocks[][2] = {
+	{ 0x0, 0x5e0 }, { 0x780, 0x7e0 }, { 0x900, 0x920 }, { 0x980, 0x9a0 }, { 0xa00, 0xac0 },
+	{ 0xc00, 0xca0 }, { 0xd00, 0xda0 }, { 0xe00, 0xe20 }, { 0xe80, 0xea0 }, { 0xf00, 0xfc0 },
+	{ 0x1000, 0x1020 }, { 0x1080, 0x1120 }, { 0x1180, 0x1280 }, { 0x1300, 0x13c0 }, { 0x1400, 0x1440 },
+	{ 0x1480, 0x14c0 }, { 0x1500, 0x1540 }, { 0x1580, 0x15c0 }, { 0x1600, 0x1640 }, { 0x1680, 0x16c0 },
+	{ 0x1700, 0x1740 }, { 0x1780, 0x17c0 }, { 0x1800, 0x18e0 }, { 0x1a00, 0x1a20 }, { 0x1a60, 0x1ce0 },
+	{ 0x1d00, 0x1dc0 }, { 0x1e00, 0x1ee0 }, { 0x1f00, 0x1f20 }, { 0x2200, 0x22e0 }, { 0x2300, 0x23a0 },
+	{ 0x2400, 0x2440 }, { 0x2480, 0x24a0 }, { 0x2500, 0x2560 },
+};
+
+static void a31_pmic_dump_block(unsigned int reg, unsigned int end)
 {
 	u32 value[16];
-	unsigned int reg;
 	int i;
 
-	for (reg = 0; reg < A31_PMIC_END; reg += 2 * ARRAY_SIZE(value)) {
+	for (; reg < end; reg += 2 * ARRAY_SIZE(value)) {
 		char line[ARRAY_SIZE(value) * 5 + 1];
 		int len = 0;
 
 		for (i = 0; i < ARRAY_SIZE(value); i++) {
-			if (regmap_read(a31_pmic, reg + 2 * i, &value[i]))
+			if (regmap_read(a31_pmic, reg + 2 * i, &value[i])) {
+				pr_warn("A31 PMIC %04x: no read\n", reg + 2 * i);
 				return;
+			}
 			len += scnprintf(line + len, sizeof(line) - len, " %04x", value[i]);
 		}
 		pr_info("A31 PMIC %04x:%s\n", reg, line);
 	}
+}
+
+static void a31_pmic_dump(void)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(a31_pmic_blocks); i++)
+		a31_pmic_dump_block(a31_pmic_blocks[i][0], a31_pmic_blocks[i][1]);
 }
 
 static long a31_smc(unsigned long function, unsigned long a, unsigned long b)

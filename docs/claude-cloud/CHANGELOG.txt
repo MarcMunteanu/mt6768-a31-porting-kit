@@ -410,6 +410,15 @@ CT-049 (continued)
   To see where the modem hangs instead of guessing: the driver's register dump (with the modem's program counter history) had no memory,
   and used a firmware call that this ATF refuses. It gets both now. a31_ccci_compat also logs all registers of the PMIC before the start,
   to compare them with the same dump taken in TWRP (4.14.186).
+  Run 52068434305 (15b6f21) is green. Image 51 (fb2ac7cb): HS1 at 321.19 s, HS2 fails at 363.47 s as before, so the ADC value (now 217,
+  "Phone") was not the cause either. The dump is readable now. The modem's program counter history, named with the firmware's own symbols,
+  ends 0.209 s after the start: the last thing core 0 does is a wait loop called from DSP_Init, the other cores wait too. So it is not a failed wake-up from
+  sleep: the modem waits for its signal processors. VMODEM drops to 0.5 V without a write from Linux, so most likely the modem asks for it; Linux starts it with the 0.75 V that LK left.
+  Ruled out by reading: VCORE is at 800 mV, the level 4.14 asks for during this start. The PMIC dump ended at 0x5e0: the bridge refuses the
+  next block (access violation). It reads only the blocks that hold something under 4.14 now.
+  Difference to 4.14 found by reading: right before the modem runs, 4.14 tells the firmware about the modem's secure shared memory (SMC
+  0xC2000505, request 10). The donor's driver has no such call. It is made now, only for this modem generation. Whether it is the cause is
+  not known: image 47 reached READY once without it, so the failure is not the same in every boot.
 
 CT-050 (sound, first step: only compiled, nothing is loaded yet)
   tools/a31_66_sound.sh builds as modules the pinned donor's MT6768 audio front end, MT6358 codec and sound card, and Samsung's SMA1303
@@ -422,3 +431,5 @@ CT-050 (sound, first step: only compiled, nothing is loaded yet)
   SYSIRQ. The codec also wants the ADC and the eFuse of the PMIC (headphone calibration): both donor drivers are built as modules and
   a31_snd_devices.ko creates their devices. tools/a31_66_android_ramdisk.py --sound-modules adds the ten modules; they load by hand
   (setprop debug.a31.sound 1). Headset detection (accdet) and FM are not included yet.
+  Run 52069903018 (95c3f7a) is green, but the sound step inside it failed and no image was made: the PMIC ADC driver names a chip
+  (MT6359P_CHIP_ID) that this kernel does not define. It is not the chip of this phone; the Makefile gives the name the value of MT6359.

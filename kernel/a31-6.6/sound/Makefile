@@ -22,6 +22,6 @@ mt6768-mt6358-y := mediatek/mt6768/mt6768-mt6358.o
 
 # The donor describes more PMIC registers than this kernel, under the same names.
 CFLAGS_mt635x-auxadc.o := $(foreach chip, mt6357 mt6358 mt6359p, -include $(DEVICE_MODULES_PATH)/include/linux/mfd/$(chip)/registers.h) \
-	-I$(DEVICE_MODULES_PATH)/include
+	-I$(DEVICE_MODULES_PATH)/include -DMT6359P_CHIP_ID=MT6359_CHIP_ID
 
 CFLAGS_mediatek/mt6768/mt6768-afe-clk.o := -include $(src)/a31_snd_compat.h
