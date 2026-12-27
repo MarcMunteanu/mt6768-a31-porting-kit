@@ -15,6 +15,7 @@
 #include <linux/poll.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
+#include <linux/skbuff.h>
 
 #include "ccci_config.h"
 #include "ccci_common_config.h"

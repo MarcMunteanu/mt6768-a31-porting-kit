@@ -500,3 +500,4 @@ CT-051 (image 61, change for image 62)
   Ported: kernel/a31-6.6/modem/a31_sril.c (new) makes /dev/umts_boot0, umts_ipc0, umts_ipc1, umts_router, umts_csd and /proc/simslot_count.
   tools/a31_66_modem.sh: channels 193 to 198, port numbers as in 4.14, hang-up when the modem stops, rmnet instead of ccmni,
   [MTK_SRIL_SUPPORT]:1 for ccci_mdinit, and ttyC0 no longer counts as muxd. Not tested on the phone yet.
+  Run 52112863189 (e2b0626): the modem modules did not build, a31_sril.c needs linux/skbuff.h before ccci_fsm.h. Corrected; no image made.
