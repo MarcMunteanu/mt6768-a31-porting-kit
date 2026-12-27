@@ -357,3 +357,5 @@ CT-049 (continued)
   Run 52040544570 (915e1e3): every file of eccci compiles. Four functions of other drivers are missing at the link: two dump helpers and two
   display clock callbacks. kernel/a31-6.6/modem/a31_ccci_compat.c provides them; they do nothing but log. Not tested yet.
   After image 40 the phone was back in TWRP by its timer and the 17 compared partitions are equal.
+  tools/a31_66_android_ramdisk.py --modem-modules adds the eight modem modules. They load by hand (setprop debug.a31.modem 1, then 2). Before that
+  nvdata, nvcfg, protect_f and protect_s are copied to RAM and the copies are mounted over them: the modem writes only to RAM. Not tested yet.

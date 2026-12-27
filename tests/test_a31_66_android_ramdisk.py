@@ -109,6 +109,27 @@ class AndroidRamdiskTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tool.transform(archive(files), wrong)
 
+    def test_modem_works_on_a_copy_of_the_radio_data(self):
+        modules = {name: b"\x7fELF" + name.encode() for name in tool.MODEM_MODULES}
+        files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
+        result = {name: body for _, name, body in tool.entries(tool.transform(archive(files), modem=modules))}
+        for name in tool.MODEM_MODULES:
+            self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()], modules[name])
+        script = result[tool.RC_NAME].decode()
+        self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
+        self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
+                         ["on property:debug.a31.modem=1", "on property:debug.a31.modem=2"])
+        command = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
+        self.assertEqual(re.findall(r"insmod (\S+)\.ko", command), list(tool.MODEM_MODULES))
+        for path in ("nvdata", "nvcfg", "protect_f", "protect_s"):
+            self.assertIn(path, command)
+        # Nothing is loaded unless every copy is in place.
+        self.assertLess(command.rindex("-o bind"), command.index("insmod"))
+        self.assertIn("|| exit 1; done", command)
+        self.assertNotIn(";", command[command.index("done") + 4:].lstrip(" &").replace("; do", ""))
+        with self.assertRaises(ValueError):
+            tool.transform(archive(files), modem={"ccmni": b"\x7fELF"})
+
     def test_unsafe_lines_are_found_anywhere(self):
         self.assertEqual(len(tool.unsafe_lines(FSTAB.encode())), 4)
 
