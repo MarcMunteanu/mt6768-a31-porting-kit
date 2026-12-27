@@ -25,7 +25,7 @@ dtb)
   test "$(fdtget -t s "$dtb" /pwrap@1000d000/mt6358-pmic/mt6358_consys compatible)" = mediatek,mt6358-consys
   # Only the routing changes: the interrupt numbers of the base DT must be the stock ones already.
   for want in '/btif@1100c000 133 115 141' '/consys@18002000 284 78 287' '/wifi@18000000 285' \
-              '/md_ccif0@1020a000 164 165' '/mddriver 75 164 165'; do
+              '/ccifdriver@10209000 164 165' '/mddriver 75 164 165'; do
     read -r node numbers <<< "$want"
     test "$(fdtget -t u "$dtb" "$node" interrupts | xargs -n4 | cut -d' ' -f2 | xargs)" = "$numbers"
   done
@@ -34,9 +34,9 @@ dtb)
   test "$(fdtget -t u "$dtb.wifi" /btif@1100c000 interrupts)" = '0 133 8 0 115 8 0 141 8'
   test "$(fdtget -t u "$dtb.wifi" /consys@18002000 interrupts)" = '0 284 8 0 78 8 0 287 1'
   test "$(fdtget -t u "$dtb.wifi" /wifi@18000000 interrupts)" = '0 285 8'
-  test "$(fdtget -t u "$dtb.wifi" /md_ccif0@1020a000 interrupts)" = '0 164 8 0 165 8'
+  test "$(fdtget -t u "$dtb.wifi" /ccifdriver@10209000 interrupts)" = '0 164 8 0 165 8'
   test "$(fdtget -t u "$dtb.wifi" /mddriver interrupts)" = '0 75 2 0 164 8 0 165 8'
-  for node in /btif@1100c000 /consys@18002000 /wifi@18000000 /md_ccif0@1020a000 /mddriver; do
+  for node in /btif@1100c000 /consys@18002000 /wifi@18000000 /ccifdriver@10209000 /mddriver; do
     test "$(fdtget "$dtb.wifi" $node interrupt-parent)" = "$(fdtget "$dtb" /mmc@11230000 interrupt-parent)"
   done
   test "$(fdtget "$dtb.wifi" /consys@18002000 power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle) 0"

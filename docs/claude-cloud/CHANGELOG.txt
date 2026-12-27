@@ -326,3 +326,4 @@ CT-049 (started) Modem
   New a31_66_modem.sh builds them in the integration run. A failure is reported and does not stop the kernel bundle.
   a31_conn_power.ko now also provides "md1" with the stock sequence. The DT gives the modem driver that domain, and the CCIF and watchdog
   interrupts get the stock routing (SYSIRQ, active-low): the base DT had the same fault as for I2C, GPU and Wi-Fi. Nothing loads it yet.
+  Run 52036445818 (93e9352) stopped at the DT check: the CCIF node is ccifdriver@10209000. Corrected.
