@@ -392,3 +392,13 @@ CT-049 (continued)
   Change: a31_ccci_compat (the first modem module) sets those four supplies like 4.14, logs their old and new values, and refuses to load
   without the PMIC. Its read-only parameter "rails" shows the registers; the test script logs them for a minute after the start. The log
   port is not held open any more.
+  Run 52061164418 (343949a) is green. Image 49 (55a61c44): the VMODEM hypothesis is WRONG. VMODEM was under software control in 6.6 too
+  (users 0x1 -> 0x1). Only VFE28, VRF18 and VRF12 differed (0x1 -> 0x5); that change stays, it is what 4.14 does. About 1 s after the start
+  the voltage register of VMODEM (0x15a6) goes from 0x28 to 0 without Linux writing it, and the modem never raises it again: HS1 at 320.8 s,
+  HS2 never. So the modem goes to its first sleep and does not wake up.
+  New hypothesis, not proven yet: the program of the SPM (power management controller) does not run in 6.6. It answers the modem's requests
+  for its clock and for memory. The boot loader and the ATF load it, but the kernel must start it: mtk_spm_init() and mtk_spmfw_init() in
+  4.14 (SMC 0xC200022A and 0xC2000226), nothing in 6.6.
+  Change: a31_ccci_compat starts it before the modem, only if the ATF says that it is loaded and it does not run yet, with the flags 4.14
+  uses when DVFSRC is off: no change of the core voltage and none of the memory speed. The read-only parameter "spm" shows its registers;
+  the test script logs them together with "rails".

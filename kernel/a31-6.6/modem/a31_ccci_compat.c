@@ -7,9 +7,17 @@
  *   cannot do that, so the request is only logged and the reception may suffer on some bands
  * And who may switch the modem's supplies in the MT6358. The 4.14 kernel sets this for every supply at boot
  * (PMIC_LP_INIT_SETTING); the regulator driver of this kernel does not. Only the modem's own supplies are set here.
+ * And the program of the SPM, the power management controller. It gives the modem its clock and its memory when the
+ * modem asks for them, so without it the modem cannot wake up after its first sleep. The boot loader and the ATF load
+ * the program, the 4.14 kernel starts it at boot (mtk_spm_init() and mtk_spmfw_init()). Here it is started the way
+ * that kernel does with DVFSRC off: it must not change the voltage of the chip nor the speed of the memory.
  */
+#include <linux/arm-smccc.h>
+#include <linux/delay.h>
+#include <linux/io.h>
 #include <linux/module.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
@@ -42,6 +50,28 @@ static const u16 a31_shown[] = {
 	0x788, 0x790, 0x798, 0x79c, 0x7a2, 0x7aa, 0x7b2, 0x7b8,	/* DCXO */
 };
 
+/* Calls to the ATF: mtk_secure_api.h and mtk_spm_internal.h of the 4.14 kernel. */
+#define A31_SMC_SPM_FIRMWARE_STATUS	0xc2000221
+#define A31_SMC_SPM_VCOREFS		0xc2000226
+#define A31_SMC_SPM_ARGS		0xc200022a
+#define A31_SPM_ARGS_FIRMWARE		0
+#define A31_SPM_VCOREFS_LOAD		0
+#define A31_SPM_VCOREFS_START		1
+/* sleep_def.h: the common scenario, without changes of the core voltage and of the memory speed. */
+#define A31_SPM_FLAGS			(BIT(10) | BIT(3) | BIT(4))
+#define A31_SPM_PCM_REG15		0x13c	/* not 0 while the program runs */
+
+/* Which program: 1 is for LPDDR4X at 3600, what the 4.14 kernel finds in this phone (/sys/power/spm/spmfw_version). */
+static int spm_program = 1;
+module_param(spm_program, int, 0444);
+
+/* Read only: requests and answers of the modem (REG13 and REG7), its power domain and the state of the program. */
+static const u16 a31_spm_shown[] = {
+	0x000, 0x004, 0x008, 0x00c, 0x018, 0x01c, 0x020, 0x024, 0x0b8, 0x0bc, 0x0c0, 0x0e0, 0x11c, 0x130, 0x134, 0x13c,
+	0x158, 0x178, 0x17c, 0x194, 0x1c8, 0x320, 0x430, 0x43c, 0x600, 0x658,
+};
+
+static void __iomem *a31_spm;
 static struct regmap *a31_pmic;
 
 static int a31_rails_get(char *buffer, const struct kernel_param *kp)
@@ -62,6 +92,53 @@ static int a31_rails_get(char *buffer, const struct kernel_param *kp)
 
 static const struct kernel_param_ops a31_rails_ops = { .get = a31_rails_get };
 module_param_cb(rails, &a31_rails_ops, NULL, 0444);
+
+static int a31_spm_get(char *buffer, const struct kernel_param *kp)
+{
+	int i, len = 0;
+
+	if (!a31_spm)
+		return -ENODEV;
+	for (i = 0; i < ARRAY_SIZE(a31_spm_shown); i++)
+		len += sysfs_emit_at(buffer, len, "%x=%x ", a31_spm_shown[i], readl(a31_spm + a31_spm_shown[i]));
+	return len + sysfs_emit_at(buffer, len, "\n");
+}
+
+static const struct kernel_param_ops a31_spm_ops = { .get = a31_spm_get };
+module_param_cb(spm, &a31_spm_ops, NULL, 0444);
+
+static long a31_smc(unsigned long function, unsigned long a, unsigned long b)
+{
+	struct arm_smccc_res res;
+
+	arm_smccc_smc(function, a, b, 0, 0, 0, 0, 0, &res);
+	return res.a0;
+}
+
+static void a31_spm_start(void)
+{
+	struct device_node *node = of_find_compatible_node(NULL, NULL, "mediatek,sleep");
+	long status;
+	u32 running;
+
+	a31_spm = node ? of_iomap(node, 0) : NULL;
+	of_node_put(node);
+	if (!a31_spm) {
+		pr_err("A31 CCCI: no SPM, the modem will not wake up\n");
+		return;
+	}
+	running = readl(a31_spm + A31_SPM_PCM_REG15);
+	/* -1 not initialised, 0 not loaded, 1 loaded, 2 loaded and started */
+	status = a31_smc(A31_SMC_SPM_FIRMWARE_STATUS, 0, 0);
+	pr_info("A31 CCCI: SPM program status %ld, state %#x\n", status, running);
+	if (running || status <= 0)
+		return;
+	a31_smc(A31_SMC_SPM_ARGS, A31_SPM_ARGS_FIRMWARE, spm_program);
+	a31_smc(A31_SMC_SPM_VCOREFS, A31_SPM_VCOREFS_LOAD, 0);
+	a31_smc(A31_SMC_SPM_VCOREFS, A31_SPM_VCOREFS_START, A31_SPM_FLAGS);
+	msleep(20);
+	pr_info("A31 CCCI: SPM program %d started, state %#x\n", spm_program, readl(a31_spm + A31_SPM_PCM_REG15));
+}
 
 int mrdump_mini_add_extra_file(unsigned long vaddr, unsigned long paddr, unsigned long size, const char *name);
 void mt_irq_dump_status(unsigned int irq);
@@ -124,6 +201,7 @@ static int __init a31_ccci_compat_init(void)
 		return ret;
 	}
 	a31_pmic = map;
+	a31_spm_start();
 	return 0;
 }
 module_init(a31_ccci_compat_init);

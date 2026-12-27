@@ -114,7 +114,7 @@ on property:debug.a31.modem=1
 
 on property:debug.a31.modem=2
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
-    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cd /sys/module/a31_ccci_compat/parameters; cat rails; for i in 1 2 3 4 5 6 7 8; do sleep 1; cat rails; done; for i in 1 2 3 4 5; do sleep 10; cat rails; done"
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cd /sys/module/a31_ccci_compat/parameters; cat spm rails; for i in 1 2 3 4 5 6 7 8; do sleep 1; cat spm rails; done; for i in 1 2 3 4 5; do sleep 10; cat spm rails; done"
     start vendor.ccci_rpcd
     start ccci_mdinit
 
