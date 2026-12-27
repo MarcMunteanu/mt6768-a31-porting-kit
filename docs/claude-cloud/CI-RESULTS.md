@@ -99,3 +99,4 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 7d33f0f | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52109003533) | success | 15 min 50 s |
 | e2b0626 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52112863189) | success, but the modem part failed: a31_sril.c without linux/skbuff.h | 12 min 0 s |
 | 0673525 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52114498765) | success | 13 min 20 s |
+| 927e8ad | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52117972792) | success | 12 min 46 s |

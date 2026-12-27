@@ -1,5 +1,5 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 0673525, built in fork run 52114498765 (CT-051, image 62 1f6bd91c). Before: 7d33f0f (image 61 c9387d4c).
+- Last kernel tested on hardware: 927e8ad, built in fork run 52117972792 (CT-051, image 63 ccb46cc4). Before: 0673525 (image 62), 7d33f0f (image 61 c9387d4c).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
@@ -19,7 +19,7 @@
 - The test /data is on zram1 (CT-046).
 - Without modem modules the test script hides the radio HAL and stops the modem services (CT-047). With them (from image 61) it does not.
 - Modem (CT-049): the cause of the hangs is VMODEM. The modem writes 0 (0.5 V) to 0x15a6 3 ms after HS1; a31_ccci_compat puts 0x28 (0.75 V, from LK) back. Its voltage table in the SPM (0x1000f000) has zeros in the first five entries; who fills them in 4.14 is open. Modules load in post-fs from image 61, and the modem starts by itself.
-- Telephony (CT-051): rild needs /dev/umts_* (CONFIG_MTK_SRIL_SUPPORT in 4.14). Ported in a31_sril.c and tools/a31_66_modem.sh; image 62: rild and the modem exchange messages, then rild restarts the modem and it stays off (settings file with one digit, no /efs). Next: image 63 with both corrected.
+- Telephony (CT-051): rild needs /dev/umts_* (CONFIG_MTK_SRIL_SUPPORT in 4.14). Ported in a31_sril.c and tools/a31_66_modem.sh; image 62: rild and the modem exchange messages, then rild restarts the modem and it stays off (settings file with one digit, no /efs). image 63: the modem comes back, GSM network received, SIM ABSENT in both slots. Next: test with a SIM known to work.
 - Sound (CT-050): image 60 plays through the SMA1303 (48 kHz, 16 bit) at volume 0, PCM at real speed, both temperature flags good. Next: listen to it.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.

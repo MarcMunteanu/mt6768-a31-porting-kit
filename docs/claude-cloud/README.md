@@ -40,7 +40,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-048 Wi-Fi](steps/20261227T020500Z-CT-048-wifi.md): starts with Android and finds networks. Joining one is not tested.
 - [CT-049 modem](steps/20261227T080000Z-CT-049-modem.md): stays alive since its core voltage is held at 0.75 V (5 of 5 starts; 0 of 38 without) and starts by itself with Android.
 - [CT-050 sound](steps/20261227T081000Z-CT-050-sound.md): Android plays through the speaker path at full speed without errors, at volume 0; nobody has listened yet.
-- [CT-051 telephony](steps/20261227T131500Z-CT-051-telephony.md): Samsung's telephony service now talks to the modem; it then restarts the modem, which does not come back. Correction not tested yet; SIM unknown.
+- [CT-051 telephony](steps/20261227T131500Z-CT-051-telephony.md): Samsung's telephony service now talks to the modem; the phone receives a real GSM network (emergency calls only). SIM reading not proved: both slots report no card.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
