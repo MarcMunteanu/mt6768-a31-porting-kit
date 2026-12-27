@@ -53,6 +53,8 @@ modules)
   ln -sfn "$root/source-bundle/mt6768-connectivity-6.6" "$root/source-bundle/$top"
   common=$root/source-bundle/$top/common
   test -s "$common/Module.symvers"
+  adapter=$device/drivers/misc/mediatek/connectivity
+  test -s "$adapter/Module.symvers"
   export KBUILD_BUILD_TIMESTAMP=${KBUILD_BUILD_TIMESTAMP:-}
   build() {
     local dir=$1 log=$2
@@ -79,7 +81,7 @@ P
   build "$adaptor" chrdev-build.log KBUILD_EXTRA_SYMBOLS="$common/Module.symvers"
   cp "$root/source-bundle/$top/$adaptor/wmt_chrdev_wifi.ko" "$out/"
   build "$wlan" wlan-build.log MODULE_NAME=wlan_drv_gen4m_6768 SEGMENT=SP CONFIG_MTK_COMBO_WIFI=m \
-    KBUILD_EXTRA_SYMBOLS="$common/Module.symvers $root/source-bundle/$top/$adaptor/Module.symvers"
+    KBUILD_EXTRA_SYMBOLS="$adapter/Module.symvers $common/Module.symvers $root/source-bundle/$top/$adaptor/Module.symvers"
   cp "$root/source-bundle/$top/$wlan/wlan_drv_gen4m_6768.ko" "$out/"
   for file in "$out"/*.ko; do
     llvm-strip --strip-debug "$file"
