@@ -308,3 +308,6 @@ CT-048  Wi-Fi, step 1: compile (Claude)
   Compared with stock and equal: power domain bits (13, 18, 14+16), clocks 26 and 38, interrupt numbers.
   a31_66_android_ramdisk.py --wifi-modules puts the modules in the test image. They load only after "setprop debug.a31.wifi 1"
   and "2" by hand: a crash during the boot would repeat for ever.
+  The 6.6 MFD driver of the MT6358 did not create "mt6358-consys", so wmt_drv could not set the mode of VCN18, VCN28 and VCN33.
+  a31_66_wifi.sh configure adds that cell. The 26 MHz clock of the chip (XO_WCN) needs nothing: the stock driver only reads the
+  setup of the bootloader (live values in TWRP: buffer 2 mode 3, switched by hardware).

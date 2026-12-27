@@ -6,11 +6,23 @@ case ${1:?configure, dtb or modules} in
 configure)
   # cfg80211 and rfkill are built in: MODULE_SIG_PROTECT refuses unsigned modules that export GKI symbols.
   "$2/scripts/config" --file "$2/.config" -e RFKILL -e CFG80211 -e NL80211_TESTMODE -e CFG80211_WEXT
+  # wmt_drv sets the operating mode of the Wi-Fi supplies through this child of the PMIC.
+  python3 - "$2/drivers/mfd/mt6397-core.c" <<'P'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text()
+start = "static const struct mfd_cell mt6358_devs[] = {\n"
+assert text.count(start) == 1 and "mt6358-consys" not in text, "unexpected mt6397-core.c"
+path.write_text(text.replace(start, start + '\t{ .name = "mt6358-consys", .of_compatible = "mediatek,mt6358-consys" },\n'))
+P
   ;;
 dtb)
   dtb=$2
   here=$(cd "$(dirname "$0")" && pwd)
   mem=/reserved-memory/consys-reserve-memory
+  test "$(fdtget -t s "$dtb" /pwrap@1000d000/mt6358-pmic/mt6358_consys compatible)" = mediatek,mt6358-consys
   # Only the routing changes: the interrupt numbers of the base DT must be the stock ones already.
   for want in '/btif@1100c000 133 115 141' '/consys@18002000 284 78 287' '/wifi@18000000 285'; do
     read -r node numbers <<< "$want"
