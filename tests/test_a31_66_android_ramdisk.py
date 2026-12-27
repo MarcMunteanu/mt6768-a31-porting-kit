@@ -64,7 +64,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
         mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
         self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
-                         [("tmpfs", "/dev/a31_vintf"), ("bind", tool.VINTF), ("tmpfs", "/metadata/vold")])
+                         [("bind", tool.VINTF), ("tmpfs", "/metadata/vold")])
 
     def test_manifest_copy_declares_no_radio(self):
         line = next(line for line in tool.RC.decode().split("\n") if "bin/sed" in line)
@@ -75,6 +75,7 @@ class AndroidRamdiskTests(unittest.TestCase):
             result = re.sub(old, new, name)
             self.assertEqual(result != name, changed)
             self.assertNotIn("hardware.radio", result)
+        self.assertLess(command.index("chcon"), command.index("bind"))
         # The bind mount happens only with a complete copy, and before hwservicemanager starts.
         self.assertIn("&& [ -s /dev/a31_vintf/m ] &&", command)
         self.assertLess(tool.RC.index(b"on early-init"), tool.RC.index(b"bin/sed"))

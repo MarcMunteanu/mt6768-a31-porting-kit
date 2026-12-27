@@ -16,7 +16,8 @@
 - Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file. In CT-040 the boot completes and the phone falls asleep without waking up. In CT-041 the desktop and Settings work, slowly, while adb keeps the phone awake.
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
-- Next: stop the retry loops of the audio HAL (/dev/ccci_aud) and com.android.phone, then write a new image with permission and save logcat and screenshots over adb. The image in boot is 1394d6be; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
+- The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
+- Next: the first two minutes after the boot, then write a new image with permission and save logcat and screenshots over adb. The image in boot is f7195c78; it returns to TWRP by itself after 600 s. Also look at the screen at several brightness levels, a charge up to full and a cable removal test.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

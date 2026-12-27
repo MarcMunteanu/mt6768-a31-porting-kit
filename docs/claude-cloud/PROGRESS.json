@@ -45,9 +45,10 @@
   "CT-043",
   "CT-044",
   "CT-045",
-  "CT-046"
+  "CT-046",
+  "CT-047"
  ],
- "waiting_for": "choice of the next step: retry loops caused by the missing modem",
+ "waiting_for": "next step: Wi-Fi, sound or the modem",
  "physical_boot_verified": false,
  "physical_results": [
   {
@@ -334,11 +335,21 @@
    "cpufreq": true,
    "userspace_reached": "setup wizard in screenshots",
    "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+  },
+  {
+   "image": "CT-047 Android, no modem retries",
+   "linux_reached": true,
+   "init_started": true,
+   "storage": true,
+   "gpu": true,
+   "cpufreq": true,
+   "userspace_reached": "setup wizard, answers an adb tap",
+   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
   }
  ],
  "continuation": {
-  "stage": "CT-046",
+  "stage": "CT-047",
   "author": "Claude",
-  "journal": "steps/20261227T020000Z-CT-046-compressed-data.md"
+  "journal": "steps/20261227T040000Z-CT-047-no-modem-retries.md"
  }
 }

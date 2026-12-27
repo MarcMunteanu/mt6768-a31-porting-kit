@@ -293,4 +293,6 @@ CT-046  Compressed /data in the Android test (Claude)
 CT-047  Android test without endless retries for the missing modem (Claude)
   com.android.phone waited for ever for a declared radio HAL. Android now gets a copy of the vendor manifest without it.
   ril-daemon, ril-daemon1, cass and SMD-daemon stop after the first failure. The audio HAL retry message is silent.
-  Only the test script in the ramdisk changes: no new kernel, no partition changes. Not tested yet.
+  Only the test script in the ramdisk changes: no new kernel, no partition changes.
+  Image 35 (1bf19cd1): the manifest copy did not mount. Image 36 (f7195c78): a labelled file in /dev instead of a tmpfs; works.
+  Result: the setup wizard has no "system is not responding" dialog and answers a tap at once. The first two minutes are still busy.

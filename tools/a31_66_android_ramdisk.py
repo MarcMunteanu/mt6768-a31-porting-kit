@@ -37,13 +37,14 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # No modem (remove this part when the ccci driver works):
 # - com.android.phone waits for ever for a declared radio HAL, and rild exits before it registers one. Android gets
 #   a copy of the vendor manifest without radio names. This must come before hwservicemanager reads the manifest.
+#   A tmpfs with context= does not mount this early (image 35), so the copy is a labelled file in /dev.
 # - init restarts the modem services every 5 s; they stop after the first failure.
 # - The audio HAL tries to open the modem every 10 ms and writes two log lines each time; that tag is silent.
 # - The rescue party must not react if a persistent app fails without a radio.
 VINTF = "/vendor/etc/vintf/manifest.xml"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "mkdir /dev/a31_vintf && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec,context=u:object_r:vendor_configs_file:s0 tmpfs /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && chmod 0644 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
     setprop log.tag.SpeechMessengerNormal S
     setprop persist.sys.disable_rescue true
 

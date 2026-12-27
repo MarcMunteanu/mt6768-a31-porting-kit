@@ -36,6 +36,7 @@ Branch a31-6.6-claude-turbo, based on B-Turbo cbb42aa. Newest last.
 - [CT-042 buttons](steps/20261226T220000Z-CT-042-buttons.md): power, volume and touch work in Android 16 on 6.6; the test image no longer suspends.
 - [CT-043 to CT-045 CPU frequency](steps/20261227T000000Z-CT-045-cpu-frequency.md): Android 16 changes the CPU speed up to 1.70 and 2.00 GHz, with a limit by temperature.
 - [CT-046 compressed /data](steps/20261227T020000Z-CT-046-compressed-data.md): the Android test has about 400 MB more memory; the missing modem is the next limit.
+- [CT-047 no modem retries](steps/20261227T040000Z-CT-047-no-modem-retries.md): the setup wizard opens without error dialogs and answers taps.
 
 Plain-text log of every change: [CHANGELOG.txt](CHANGELOG.txt).
 
