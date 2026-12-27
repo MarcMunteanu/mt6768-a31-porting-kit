@@ -92,3 +92,4 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | 95c3f7a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52069903018) | success; the sound step inside failed (MT6359P_CHIP_ID) | 14 min 53 s |
 | c71fb6a | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52071748585) | success | 10 min 14 s |
 | 67c6ef3 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52075629291) | success | 14 min 41 s |
+| 448a928 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52083360913) | success | 15 min 8 s |

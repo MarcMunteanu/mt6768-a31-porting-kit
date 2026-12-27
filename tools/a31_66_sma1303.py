@@ -72,6 +72,16 @@ def speaker_header(text):
 def card(text):
     # The control's text must have the position of the type: Android reads it to know that there is an amplifier.
     text = once(text, "\t\t\t\t\t\t  MTK_SPK_FOURSEMI_FS16XX_STR};", "\t\t\t\t\t\t  MTK_SPK_SILICON_SM1303_STR};")
+    # The amplifier takes 16 or 24 bits. With it, 4.14 leaves the I2S format as the stream has it instead of forcing 32.
+    fixup = "\t\t.be_hw_params_fixup = mt6768_i2s_hw_params_fixup,\n"
+    if text.count(fixup) != 4:
+        raise SystemExit("unexpected I2S links in mt6768-mt6358.c")
+    text = text.replace(fixup, "")
+    start = text.index("static int mt6768_i2s_hw_params_fixup(")
+    end = text.index("\n}\n", start) + 4
+    text = text[:start] + text[end:]
+    if "mt6768_i2s_hw_params_fixup" in text:
+        raise SystemExit("mt6768-mt6358.c still forces the I2S format")
     # Samsung's device tree has no "mediatek,speaker-codec" node; the 4.14 code named the amplifier instead.
     call = """			ret = snd_soc_of_get_dai_link_codecs(
 						&pdev->dev, spk_node, dai_link);

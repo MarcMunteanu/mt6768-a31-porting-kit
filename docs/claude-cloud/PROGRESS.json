@@ -49,7 +49,7 @@
   "CT-047",
   "CT-048"
  ],
- "waiting_for": "CT-049: image 55, modem READY in every boot; CT-050: play something",
+ "waiting_for": "CT-049: why the modem signal processors do not answer; CT-050: image 56, playback without the format error",
  "physical_boot_verified": false,
  "physical_results": [
   {

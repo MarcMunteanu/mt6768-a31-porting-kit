@@ -1,5 +1,5 @@
 # Resume checkpoint
-- Last kernel tested on hardware: 67c6ef3, built in fork run 52075629291 (CT-049, CT-050, image 53 ae76f3a6).
+- Last kernel tested on hardware: 448a928, built in fork run 52083360913 (CT-049, CT-050, image 55 36f0f042).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
@@ -18,8 +18,8 @@
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
 - The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
-- Modem (CT-049): READY in 2 of 11 test boots (image 47, 5fa2416f, twice). The same kernel and modules failed in image 54, so it is not one of the changes after 47. Next: image 55, which clears the shared memory like 4.14. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
-- Sound (CT-050): loads in post-fs since image 53; the audio service finds the card and opens the speaker output. Next: play something.
+- Modem (CT-049): READY in 2 of 13 test boots (image 47, 5fa2416f, twice). The same kernel and modules failed in image 54, so it is not one of the changes after 47. Clearing the shared memory like 4.14 (image 55) does not cure it. It waits in DSP_Init for the USIP and SCQ16 processors. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
+- Sound (CT-050): loads in post-fs since image 53; the audio service finds the card and opens the speaker output. First playback (image 55) failed: the card forced 32 bits, the amplifier takes 16 or 24. Corrected as in 4.14; test it with image 56.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

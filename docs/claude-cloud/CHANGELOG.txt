@@ -459,3 +459,10 @@ CT-049, CT-050 (images 53 and 54, change for image 55)
   modem generation, the donor leaves what the RAM holds. a31_66_modem.sh clears them now. To be tested with image 55.
   Sound, image 53: loaded in post-fs, the audio service finds the card "mt6768mt6358" and opens the speaker output (48 kHz, stereo) without
   errors about missing controls, except "BTCVSD Bypass Switch". Nothing has been played yet.
+
+CT-049, CT-050 (image 55, change for image 56)
+  Run 52083360913 (448a928) is green, 15 min 8 s. Image 55 (36f0f042): with the shared memory cleared the modem still fails at HS2 (HS1
+  320.77 s, failure 362.98 s). READY in 2 of 13 boots. The clearing stays, 4.14 does it too. Core 0 waits in the start handshake of the
+  USIP and SCQ16 signal processors, called from DSP_Init.
+  Sound: first playback, at volume 0. The amplifier refuses the format: the donor's card forces 32 bits on the I2S links and the SMA1303
+  takes 16 or 24. The 4.14 card does not force it with this amplifier. a31_66_sma1303.py removes it; tests/test_a31_66_sma1303.py is new.
