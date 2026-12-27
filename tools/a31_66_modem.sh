@@ -77,6 +77,10 @@ change("eccci/ccci_auxadc.c", "\tret = iio_read_channel_raw(md_channel, &val);\n
        "\tret = iio_read_channel_processed(md_channel, &mV);\n\tval = ret < 0 ? 0 : mV * 4096 / 1500;\n")
 # Stock does not send the modem whether it runs in a phone or on a test board; the donor reads that from the ADC.
 change("eccci/fsm/ccci_fsm.c", "\t\t\t\tadc_val = ccci_get_adc_mV();\n", "\t\t\t\tadc_val = 0;\n")
+# The modem lowers the voltage of its core right after this message and then hangs; a31_ccci_compat puts it back.
+change("eccci/fsm/ccci_fsm.c", "\t\t\t\ths1_got = 1;\n", "\t\t\t\ths1_got = 1;\n\t\t\t\ta31_modem_started();\n")
+change("eccci/fsm/ccci_fsm.c", "struct md_wdt_record md_wdt_rec;\n",
+       "struct md_wdt_record md_wdt_rec;\nvoid a31_modem_started(void); /* a31_ccci_compat */\n")
 # Stock clears these two regions of the shared memory before the first start of a 6293 modem. The donor leaves in them
 # whatever the RAM holds. The 6295 table right below in the same file is like stock.
 change("eccci/fsm/ap_md_mem.c",

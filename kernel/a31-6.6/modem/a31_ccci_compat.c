@@ -8,6 +8,7 @@
  * And who may switch the modem's supplies in the MT6358, only for tests: by default they stay as LK leaves them. The 4.14
  * kernel also gives the radio supplies to the clock request SRCLKEN1 at boot (PMIC_LP_INIT_SETTING). Whether the modem
  * needs that is not known yet: it started twice without it (image 47), but fails without it in other boots too.
+ * And the voltage of the modem's core, see hold_vmodem.
  * And the program of the SPM, the power management controller. It gives the modem its clock and its memory when the
  * modem asks for them, so without it the modem cannot wake up after its first sleep. The boot loader and the ATF load
  * the program, the 4.14 kernel starts it at boot (mtk_spm_init() and mtk_spmfw_init()). Here it is started the way
@@ -24,6 +25,8 @@
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
+#include <linux/sched.h>
+#include <linux/wait.h>
 
 /* Bits of OP_EN and OP_CFG: 0 software, 1 to 3 the clock requests SRCLKEN0 to 2. */
 #define A31_USERS	GENMASK(3, 0)
@@ -76,12 +79,13 @@ static bool dump_pmic;
 module_param(dump_pmic, bool, 0444);
 
 /*
- * The voltage of the modem's core, only for tests. The modem writes 0 (0.5 V) to the register 3 ms after its first
- * message, and most starts then hang. 1 writes every change to the log, 2 also puts the voltage of LK back after a 0.
- * The modem chooses its voltages from a table that it fills in the SPM (SPM_DVFS_CMD16 to 23), shown with each change.
+ * Keep the voltage of the modem's core. 3 ms after its first message the modem writes 0 (0.5 V) to the register, and
+ * most starts then hang (images 47 to 59: 7 of 38 starts reached READY and these died 40 s later; with the voltage
+ * put back all five lived). The modem takes its voltages from a table in the SPM (SPM_DVFS_CMD16 to 23) whose
+ * first five entries are 0 here. Who fills them under 4.14 is not known yet. 0 switches this off, only for tests.
  */
-static int watch_vmodem;
-module_param(watch_vmodem, int, 0444);
+static bool hold_vmodem = true;
+module_param(hold_vmodem, bool, 0444);
 
 /* Which program: 1 is for LPDDR4X at 3600, what the 4.14 kernel finds in this phone (/sys/power/spm/spmfw_version). */
 static int spm_program = 1;
@@ -178,8 +182,13 @@ static void a31_pmic_dump(void)
 #define A31_VMODEM_MASK		0x7f
 /* The voltage LK leaves, 0.75 V. Nothing else is ever written. */
 #define A31_VMODEM_LK		0x28
-#define A31_WATCH_CHANGES	200
-#define A31_WATCH_SECONDS	600
+#define A31_LOGGED_CHANGES	200
+/* Fast while the modem starts; after that only a slow look, which also shows whether it ever happens later. */
+#define A31_START_MS		10000
+#define A31_SLOW_MS		1000
+
+static DECLARE_WAIT_QUEUE_HEAD(a31_modem_wait);
+static atomic_t a31_modem_starts = ATOMIC_INIT(0);
 
 static void a31_vmodem_show_table(void)
 {
@@ -194,50 +203,80 @@ static void a31_vmodem_show_table(void)
 	pr_info("A31 VMODEM spare: %*ph\n", 32, word + 8);
 }
 
-static int a31_vmodem_thread(void *unused)
+/* One look at the voltage. Only a 0 is corrected: another value would be a choice of the modem. */
+static int a31_vmodem_check(u32 *last)
 {
-	ktime_t end = ktime_add_ms(ktime_get(), A31_WATCH_SECONDS * MSEC_PER_SEC);
-	u32 value, last = A31_VMODEM_LK;
-	int changes = 0, ret = 0;
+	static int logged;
+	u32 value;
+	int ret = regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value);
 
-	while (!kthread_should_stop() && ktime_before(ktime_get(), end)) {
-		ret = regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value);
-		if (ret)
-			break;
-		value &= A31_VMODEM_MASK;
-		if (watch_vmodem == 2 && !value) {
-			/* First the voltage, then the log: the modem hangs within a few milliseconds. */
-			ret = regmap_update_bits(a31_pmic, A31_VMODEM_VOSEL, A31_VMODEM_MASK, A31_VMODEM_LK);
-			if (ret)
-				break;
-		}
-		if (value != last && changes++ < A31_WATCH_CHANGES) {
-			pr_info("A31 VMODEM: %#x -> %#x\n", last, value);
-			a31_vmodem_show_table();
-		}
-		last = watch_vmodem == 2 && !value ? A31_VMODEM_LK : value;
-		usleep_range(100, 200);
+	if (ret)
+		return ret;
+	value &= A31_VMODEM_MASK;
+	/* First the voltage, then the log: the modem hangs within a few milliseconds. */
+	if (!value)
+		ret = regmap_update_bits(a31_pmic, A31_VMODEM_VOSEL, A31_VMODEM_MASK, A31_VMODEM_LK);
+	if (value != *last && logged < A31_LOGGED_CHANGES) {
+		logged++;
+		pr_info("A31 VMODEM: %#x -> %#x%s\n", *last, value, value ? "" : ", put back");
+		a31_vmodem_show_table();
 	}
-	pr_info("A31 VMODEM: %d changes, end %d\n", changes, ret);
-	return 0;
+	*last = value ?: A31_VMODEM_LK;
+	return ret;
 }
 
-static void a31_vmodem_watch(void)
+static int a31_vmodem_thread(void *unused)
+{
+	u32 last = A31_VMODEM_LK;
+	int starts, ret = 0;
+
+	wait_event_idle(a31_modem_wait, atomic_read(&a31_modem_starts));
+	while (!ret) {
+		ktime_t end = ktime_add_ms(ktime_get(), A31_START_MS);
+
+		starts = atomic_read(&a31_modem_starts);
+		while (!ret && ktime_before(ktime_get(), end)) {
+			ret = a31_vmodem_check(&last);
+			usleep_range(100, 200);
+		}
+		while (!ret && !wait_event_idle_timeout(a31_modem_wait, atomic_read(&a31_modem_starts) != starts,
+							msecs_to_jiffies(A31_SLOW_MS)))
+			ret = a31_vmodem_check(&last);
+	}
+	pr_err("A31 VMODEM: the PMIC does not answer: %d\n", ret);
+	return ret;
+}
+
+/* The modem driver calls this at the first message of the modem, before it answers. */
+void a31_modem_started(void);
+void a31_modem_started(void)
+{
+	atomic_inc(&a31_modem_starts);
+	wake_up(&a31_modem_wait);
+}
+EXPORT_SYMBOL_GPL(a31_modem_started);
+
+static int a31_vmodem_hold(void)
 {
 	struct device_node *node = of_find_compatible_node(NULL, NULL, "mediatek,sleep_reg_md");
 	struct task_struct *task;
 	u32 value;
+	int ret;
 
 	a31_spm_md = node ? of_iomap(node, 0) : NULL;
 	of_node_put(node);
-	a31_vmodem_show_table();
-
-	if (regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value) || (value & A31_VMODEM_MASK) != A31_VMODEM_LK) {
-		pr_warn("A31 VMODEM: unexpected voltage, not watched\n");
-		return;
+	ret = regmap_read(a31_pmic, A31_VMODEM_VOSEL, &value);
+	if (ret)
+		return ret;
+	if ((value & A31_VMODEM_MASK) != A31_VMODEM_LK) {
+		pr_err("A31 VMODEM: unexpected voltage %#x, not held\n", value);
+		return 0;
 	}
 	task = kthread_run(a31_vmodem_thread, NULL, "a31_vmodem");
-	pr_info("A31 VMODEM: mode %d, %s\n", watch_vmodem, IS_ERR(task) ? "no thread" : "watching");
+	if (IS_ERR(task))
+		return PTR_ERR(task);
+	sched_set_fifo_low(task);
+	return 0;
 }
 
 static long a31_smc(unsigned long function, unsigned long a, unsigned long b)
@@ -338,9 +377,7 @@ static int __init a31_ccci_compat_init(void)
 		a31_pmic_dump();
 	if (start_spm)
 		a31_spm_start();
-	if (watch_vmodem)
-		a31_vmodem_watch();
-	return 0;
+	return hold_vmodem ? a31_vmodem_hold() : 0;
 }
 module_init(a31_ccci_compat_init);
 

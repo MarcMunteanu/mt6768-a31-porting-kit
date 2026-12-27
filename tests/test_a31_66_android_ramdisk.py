@@ -34,7 +34,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         result = list(tool.entries(tool.transform(archive(files))))
         self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, b"TRAILER!!!"])
         self.assertEqual(result[1][2], b"abc")
-        self.assertEqual(result[4][2], tool.RC)
+        self.assertEqual(result[4][2], tool.RC + tool.NO_MODEM_RC)
         for _, _, body in result[2:4]:
             self.assertEqual(body.decode(), tool.fstab(FSTAB))
         self.assertEqual(result[2][0][1], 0o100640)
@@ -51,7 +51,7 @@ class AndroidRamdiskTests(unittest.TestCase):
             tool.transform(archive([(b"fstab.mt6768", FSTAB.encode())]))
 
     def test_script_formats_only_the_ram_disk_and_keeps_shell_variables(self):
-        script = tool.RC.decode()
+        script = (tool.RC + tool.NO_MODEM_RC).decode()
         disk = "/dev/block/" + tool.DISK
         self.assertEqual([line.split()[-1] for line in script.split("\n") if "mke2fs" in line], [disk])
         self.assertEqual(tool.DATA.split()[0], disk)
@@ -62,14 +62,14 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertNotIn("by-name", script)
 
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
-        mounts = re.findall(r"bin/mount ([^;&\"\n]*)", tool.RC.decode())
+        mounts = re.findall(r"bin/mount ([^;&\"\n]*)", (tool.RC + tool.NO_MODEM_RC).decode())
         self.assertEqual([(line.split()[1], line.split()[-1]) for line in mounts],
-                         [("bind", tool.VINTF), ("bind", tool.FSTAB), ("tmpfs", "/metadata/vold"), ("bind", tool.FSTAB)])
+                         [("bind", tool.FSTAB), ("tmpfs", "/metadata/vold"), ("bind", tool.FSTAB), ("bind", tool.VINTF)])
         self.assertIn("chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f",
                       tool.RC.decode())
 
     def test_manifest_copy_declares_no_radio(self):
-        line = next(line for line in tool.RC.decode().split("\n") if "bin/sed" in line)
+        line = next(line for line in tool.NO_MODEM_RC.decode().split("\n") if "bin/sed" in line)
         command = shlex.split(line)[-1]
         old, new = re.search(r"sed s/([a-z.]+)/([a-z.]+)/ " + tool.VINTF + " > ", command).groups()
         for name, changed in (("android.hardware.radio", True), ("vendor.samsung.hardware.radio.channel", True),
@@ -80,11 +80,10 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertLess(command.index("chcon"), command.index("bind"))
         # The bind mount happens only with a complete copy, and before hwservicemanager starts.
         self.assertIn("&& [ -s /dev/a31_vintf/m ] &&", command)
-        self.assertLess(tool.RC.index(b"on early-init"), tool.RC.index(b"bin/sed"))
-        self.assertLess(tool.RC.index(b"bin/sed"), tool.RC.index(b"on early-fs"))
+        self.assertEqual(re.findall(rb"^on [a-z-]+$", tool.NO_MODEM_RC[:tool.NO_MODEM_RC.index(b"bin/sed")], re.M), [b"on early-init"])
 
     def test_modem_services_stop_after_the_first_failure(self):
-        script = tool.RC.decode()
+        script = (tool.RC + tool.NO_MODEM_RC).decode()
         for name in ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon"):
             self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
         self.assertEqual(script.count("    stop "), 4)
@@ -99,7 +98,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         for name in names:
             self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()][1], modules[name])
         script = result[tool.RC_NAME][1].decode()
-        self.assertEqual(script, (tool.RC + tool.WIFI_RC).decode())
+        self.assertEqual(script, (tool.RC + tool.WIFI_RC + tool.NO_MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.WIFI_RC.decode(), re.M),
                          ["on post-fs", "on property:debug.a31.wifi=2", "on property:debug.a31.wifi=3"])
         self.assertNotIn("insmod", tool.RC.decode())
@@ -120,12 +119,12 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on post-fs"] + ["on property:debug.a31.modem=%d" % step for step in (1, 4, 5, 6, 7, 2, 3)])
-        plain, *tests = (shlex.split(line)[-1] for line in script.split("\n") if "insmod" in line)
-        self.assertEqual(len(set(tests)), len(tool.MODEM_TESTS))
-        for test, options in zip(tests, tool.MODEM_TESTS.values()):
-            self.assertNotEqual(test, plain)
-            self.assertEqual(test.replace("a31_ccci_compat.ko %s " % options, "a31_ccci_compat.ko "), plain)
+                         ["on post-fs", "on property:debug.a31.modem=3"])
+        # With a modem Android keeps its radio HAL and the modem services.
+        self.assertNotIn(tool.VINTF, script)
+        self.assertNotIn("    stop ", script)
+        # The modem must never start before the copies are in place.
+        self.assertLess(script.index("/dev/a31_nv/ready\"\n"), script.index("insmod"))
         load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", load), list(tool.MODEM_MODULES))
         command = shlex.split(next(line for line in script.split("\n") if "a31_nv &&" in line))[-1]
@@ -152,7 +151,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         for name in tool.SOUND_MODULES:
             self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()], modules[name])
         script = result[tool.RC_NAME].decode()
-        self.assertEqual(script, (tool.RC + tool.SOUND_RC).decode())
+        self.assertEqual(script, (tool.RC + tool.NO_MODEM_RC + tool.SOUND_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.SOUND_RC.decode(), re.M), ["on post-fs", "on property:debug.a31.sound=1"])
         self.assertEqual(re.findall(r"insmod (\S+)\.ko", script), list(tool.SOUND_MODULES))
         self.assertNotIn("$", tool.SOUND_RC.decode().replace("${MAGISKTMP}", ""))

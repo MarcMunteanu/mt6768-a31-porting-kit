@@ -1,367 +1,380 @@
 {
- "schema": 1,
- "branch": "a31-6.6-claude-turbo",
- "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
- "last_verified_build": {
-  "repository": "MarcMunteanu/mt6768-a31-porting-kit",
-  "commit": "b6f9cb65dbef9704e3f1810965bd9f9d85aa8959",
-  "run_id": 52021077562
- },
- "completed": [
-  "CT-001",
-  "CT-002",
-  "CT-003",
-  "CT-004",
-  "CT-005",
-  "CT-006",
-  "CT-007",
-  "CT-008",
-  "CT-009",
-  "CT-010",
-  "CT-011",
-  "CT-012",
-  "CT-013",
-  "CT-014",
-  "CT-015",
-  "CT-016",
-  "CT-017",
-  "CT-018",
-  "CT-027",
-  "CT-028",
-  "CT-029",
-  "CT-030",
-  "CT-031",
-  "CT-032",
-  "CT-033",
-  "CT-034",
-  "CT-035",
-  "CT-036",
-  "CT-037",
-  "CT-038",
-  "CT-039",
-  "CT-040",
-  "CT-041",
-  "CT-042",
-  "CT-043",
-  "CT-044",
-  "CT-045",
-  "CT-046",
-  "CT-047",
-  "CT-048"
- ],
- "waiting_for": "CT-049: why the modem signal processors do not answer; CT-050: image 56, playback without the format error",
- "physical_boot_verified": false,
- "physical_results": [
-  {
-   "image": "v3",
-   "linux_reached": false
+  "schema": 1,
+  "branch": "a31-6.6-claude-turbo",
+  "base": "cbb42aa965fbaacd5c309b900fffab56fdfd7fda",
+  "last_verified_build": {
+    "repository": "MarcMunteanu/mt6768-a31-porting-kit",
+    "commit": "b6f9cb65dbef9704e3f1810965bd9f9d85aa8959",
+    "run_id": 52021077562
   },
-  {
-   "image": "CT-001",
-   "linux_reached": false
-  },
-  {
-   "image": "CT-002",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "userspace_reached": null
-  },
-  {
-   "image": "CT-004",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": false,
-   "userspace_reached": "first stage only"
-  },
-  {
-   "image": "CT-011",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "usb": false,
-   "display": false,
-   "userspace_reached": "second stage init, recovery crashes"
-  },
-  {
-   "image": "CT-012",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "usb": "controller only, not seen by PC",
-   "display": false,
-   "userspace_reached": "second stage init, recovery crashes"
-  },
-  {
-   "image": "CT-013",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "controller only, not seen by PC",
-   "display": false,
-   "userspace_reached": "second stage init, recovery crashes"
-  },
-  {
-   "image": "CT-014",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
-   "display": false,
-   "userspace_reached": "second stage init, recovery crashes"
-  },
-  {
-   "image": "CT-015",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": false,
-   "userspace_reached": "second stage init and adbd, recovery crashes"
-  },
-  {
-   "image": "CT-016",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": false,
-   "userspace_reached": "second stage init and adbd, recovery crashes",
-   "ends_with": "SSPM reset after about 21 s"
-  },
-  {
-   "image": "CT-017",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": false,
-   "userspace_reached": "second stage init and adbd, recovery crashes",
-   "ends_with": "freeze at about 30 s, hardware watchdog reset"
-  },
-  {
-   "image": "CT-018",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": false,
-   "userspace_reached": "second stage init and adbd, recovery crashes without a display",
-   "ends_with": "still running at 176 s"
-  },
-  {
-   "image": "CT-020",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": false,
-   "userspace_reached": "TWRP runs, screen black",
-   "ends_with": "still running after several minutes"
-  },
-  {
-   "image": "CT-021",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": true,
-   "userspace_reached": "TWRP visible on the screen",
-   "ends_with": "still running at 208 s"
-  },
-  {
-   "image": "CT-027",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "i2c": true,
-   "usb": "works, adb shell on 6.6.144",
-   "display": true,
-   "userspace_reached": "TWRP visible and responds to touch",
-   "ends_with": "still running when checked at 56 s",
-   "touch": true
-  },
-  {
-   "image": "CT-030",
-   "linux_reached": true,
-   "cpus_online": 8,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "TWRP",
-   "display": true,
-   "touch": "driver ready, not touched on this image",
-   "charging": true,
-   "brightness": true
-  },
-  {
-   "image": "CT-032",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "TWRP",
-   "charging": true,
-   "write_block": "refuses writes, erases and raw commands until reboot"
-  },
-  {
-   "image": "CT-033",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "TWRP",
-   "reboot_recovery": "starts the 4.14 TWRP, log preserved"
-  },
-  {
-   "image": "CT-033 Android",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "Android second stage init, late-fs",
-   "ends_with": "timed restart into TWRP at 120 s"
-  },
-  {
-   "image": "CT-035 Android",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "Android second stage init, post-fs; secure world answers",
-   "ends_with": "UBSAN panic in nq_session_notify at 13.84 s, restart into TWRP"
-  },
-  {
-   "image": "CT-035 Android, fixed",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "Android second stage init, post-fs-data; Trustonic daemon and keymaster answer",
-   "ends_with": "no /data; timed restart at 120 s into TWRP"
-  },
-  {
-   "image": "CT-036 Android",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "userspace_reached": "Android services, zygote and surfaceflinger start; adb works",
-   "ends_with": "hwcomposer has no display device, services restart; timed restart at 120 s into TWRP"
-  },
-  {
-   "image": "CT-038 Android",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "userspace_reached": "Android draws with the GPU, system_server starts its services",
-   "ends_with": "timed restart at 300 s into TWRP while apps were compiled"
-  },
-  {
-   "image": "CT-038 Android, 600 s timer",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "userspace_reached": "system_server restarts at NetworkStatsService",
-   "ends_with": "timed restart at 600 s into TWRP"
-  },
-  {
-   "image": "CT-039 Android",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "userspace_reached": "setup wizard displayed; boot pictures confirmed by eye",
-   "ends_with": "Android restarts: checkpoint commit failed (write block)"
-  },
-  {
-   "image": "CT-039 Android, empty checkpoint directory",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "userspace_reached": "sys.boot_completed=1, setup wizard resumed",
-   "ends_with": "suspend to RAM at 400.7 s without waking up (corrected in CT-041)"
-  },
-  {
-   "image": "CT-040 Android, battery and zram",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "userspace_reached": "desktop and Settings of Android 16 in screenshots",
-   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
-  },
-  {
-   "image": "CT-042 Android, buttons and no suspend",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "buttons": true,
-   "touch_in_android": true,
-   "userspace_reached": "setup wizard used by hand",
-   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
-  },
-  {
-   "image": "CT-045 Android, CPU frequency",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "cpufreq": true,
-   "userspace_reached": "setup wizard in screenshots",
-   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
-  },
-  {
-   "image": "CT-046 Android, compressed /data",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "cpufreq": true,
-   "userspace_reached": "setup wizard in screenshots",
-   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
-  },
-  {
-   "image": "CT-047 Android, no modem retries",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "cpufreq": true,
-   "userspace_reached": "setup wizard, answers an adb tap",
-   "ends_with": "600 s timer back to TWRP, 17 partitions equal"
-  },
-  {
-   "image": "CT-048 Android with Wi-Fi",
-   "linux_reached": true,
-   "init_started": true,
-   "storage": true,
-   "gpu": true,
-   "cpufreq": true,
-   "wifi_scan": true,
-   "wifi_connection": "not tested",
-   "userspace_reached": "setup wizard"
+  "completed": [
+    "CT-001",
+    "CT-002",
+    "CT-003",
+    "CT-004",
+    "CT-005",
+    "CT-006",
+    "CT-007",
+    "CT-008",
+    "CT-009",
+    "CT-010",
+    "CT-011",
+    "CT-012",
+    "CT-013",
+    "CT-014",
+    "CT-015",
+    "CT-016",
+    "CT-017",
+    "CT-018",
+    "CT-027",
+    "CT-028",
+    "CT-029",
+    "CT-030",
+    "CT-031",
+    "CT-032",
+    "CT-033",
+    "CT-034",
+    "CT-035",
+    "CT-036",
+    "CT-037",
+    "CT-038",
+    "CT-039",
+    "CT-040",
+    "CT-041",
+    "CT-042",
+    "CT-043",
+    "CT-044",
+    "CT-045",
+    "CT-046",
+    "CT-047",
+    "CT-048"
+  ],
+  "waiting_for": "CT-049: why the modem signal processors do not answer; CT-050: image 56, playback without the format error",
+  "physical_boot_verified": false,
+  "physical_results": [
+    {
+      "image": "v3",
+      "linux_reached": false
+    },
+    {
+      "image": "CT-001",
+      "linux_reached": false
+    },
+    {
+      "image": "CT-002",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "userspace_reached": null
+    },
+    {
+      "image": "CT-004",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": false,
+      "userspace_reached": "first stage only"
+    },
+    {
+      "image": "CT-011",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "usb": false,
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-012",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "usb": "controller only, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-013",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "controller only, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-014",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "session valid and soft connect on, MUIC switch open, not seen by PC",
+      "display": false,
+      "userspace_reached": "second stage init, recovery crashes"
+    },
+    {
+      "image": "CT-015",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes"
+    },
+    {
+      "image": "CT-016",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes",
+      "ends_with": "SSPM reset after about 21 s"
+    },
+    {
+      "image": "CT-017",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes",
+      "ends_with": "freeze at about 30 s, hardware watchdog reset"
+    },
+    {
+      "image": "CT-018",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "second stage init and adbd, recovery crashes without a display",
+      "ends_with": "still running at 176 s"
+    },
+    {
+      "image": "CT-020",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": false,
+      "userspace_reached": "TWRP runs, screen black",
+      "ends_with": "still running after several minutes"
+    },
+    {
+      "image": "CT-021",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": true,
+      "userspace_reached": "TWRP visible on the screen",
+      "ends_with": "still running at 208 s"
+    },
+    {
+      "image": "CT-027",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "i2c": true,
+      "usb": "works, adb shell on 6.6.144",
+      "display": true,
+      "userspace_reached": "TWRP visible and responds to touch",
+      "ends_with": "still running when checked at 56 s",
+      "touch": true
+    },
+    {
+      "image": "CT-030",
+      "linux_reached": true,
+      "cpus_online": 8,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "TWRP",
+      "display": true,
+      "touch": "driver ready, not touched on this image",
+      "charging": true,
+      "brightness": true
+    },
+    {
+      "image": "CT-032",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "TWRP",
+      "charging": true,
+      "write_block": "refuses writes, erases and raw commands until reboot"
+    },
+    {
+      "image": "CT-033",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "TWRP",
+      "reboot_recovery": "starts the 4.14 TWRP, log preserved"
+    },
+    {
+      "image": "CT-033 Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "Android second stage init, late-fs",
+      "ends_with": "timed restart into TWRP at 120 s"
+    },
+    {
+      "image": "CT-035 Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "Android second stage init, post-fs; secure world answers",
+      "ends_with": "UBSAN panic in nq_session_notify at 13.84 s, restart into TWRP"
+    },
+    {
+      "image": "CT-035 Android, fixed",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "Android second stage init, post-fs-data; Trustonic daemon and keymaster answer",
+      "ends_with": "no /data; timed restart at 120 s into TWRP"
+    },
+    {
+      "image": "CT-036 Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "userspace_reached": "Android services, zygote and surfaceflinger start; adb works",
+      "ends_with": "hwcomposer has no display device, services restart; timed restart at 120 s into TWRP"
+    },
+    {
+      "image": "CT-038 Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "userspace_reached": "Android draws with the GPU, system_server starts its services",
+      "ends_with": "timed restart at 300 s into TWRP while apps were compiled"
+    },
+    {
+      "image": "CT-038 Android, 600 s timer",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "userspace_reached": "system_server restarts at NetworkStatsService",
+      "ends_with": "timed restart at 600 s into TWRP"
+    },
+    {
+      "image": "CT-039 Android",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "userspace_reached": "setup wizard displayed; boot pictures confirmed by eye",
+      "ends_with": "Android restarts: checkpoint commit failed (write block)"
+    },
+    {
+      "image": "CT-039 Android, empty checkpoint directory",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "userspace_reached": "sys.boot_completed=1, setup wizard resumed",
+      "ends_with": "suspend to RAM at 400.7 s without waking up (corrected in CT-041)"
+    },
+    {
+      "image": "CT-040 Android, battery and zram",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "userspace_reached": "desktop and Settings of Android 16 in screenshots",
+      "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+    },
+    {
+      "image": "CT-042 Android, buttons and no suspend",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "buttons": true,
+      "touch_in_android": true,
+      "userspace_reached": "setup wizard used by hand",
+      "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+    },
+    {
+      "image": "CT-045 Android, CPU frequency",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "userspace_reached": "setup wizard in screenshots",
+      "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+    },
+    {
+      "image": "CT-046 Android, compressed /data",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "userspace_reached": "setup wizard in screenshots",
+      "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+    },
+    {
+      "image": "CT-047 Android, no modem retries",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "userspace_reached": "setup wizard, answers an adb tap",
+      "ends_with": "600 s timer back to TWRP, 17 partitions equal"
+    },
+    {
+      "image": "CT-048 Android with Wi-Fi",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "wifi_scan": true,
+      "wifi_connection": "not tested",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-049 image 60, modem voltage held",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "modem_ready": true,
+      "modem_alive_s": 200,
+      "speaker_playback": "runs at volume 0, not heard",
+      "sim": "not tested",
+      "userspace_reached": "setup wizard"
+    }
+  ],
+  "continuation": {
+    "stage": "CT-049",
+    "author": "Claude",
+    "journal": "steps/20261227T080000Z-CT-049-modem.md"
   }
- ],
- "continuation": {
-  "stage": "CT-048",
-  "author": "Claude",
-  "journal": "steps/20261227T020500Z-CT-048-wifi.md"
- }
 }

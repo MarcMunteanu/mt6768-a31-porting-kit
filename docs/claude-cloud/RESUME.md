@@ -5,7 +5,7 @@
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.
 - The Trustonic driver works: the daemon starts and keymaster answers (CT-035, CT-036).
 - Wi-Fi starts with Android and finds networks (CT-048); joining one is not tested.
-- Missing: fast charging, sound, modem and the rest of the Android boot.
+- Missing: fast charging, sound judged by ear, telephony, real suspend.
 - Do not stop or restart TWRP on 6.6: adb was lost each time. Run "twrp set tw_screen_timeout_secs 0" to keep the screen on.
 - Recovery images have f2fs and ext4 disabled, so /data cannot be mounted.
 - From CT-033, "adb reboot recovery" on 6.6 starts the 4.14 TWRP with the log preserved. Older images returned to 6.6.
@@ -17,9 +17,9 @@
 - Android 16 draws with the Mali GPU on 6.6 (CT-038, bde8587, run 51997928877). In the 600 s test system_server stopped at NetworkStatsService because of the BPF labels; solved in CT-039: Android opens its setup wizard, then restarts because it cannot remove a checkpoint file. In CT-040 the boot completes and the phone falls asleep without waking up. In CT-041 the desktop and Settings work, slowly, while adb keeps the phone awake.
 - CPU frequency works (CT-045, b6f9cb6, fork run 52021077562).
 - The test /data is on zram1 (CT-046).
-- The test script hides the radio HAL and stops the modem services (CT-047). Remove that when ccci works.
-- Modem (CT-049): READY in 5 of 27 test boots up to image 58 (image 47, 5fa2416f, twice). The same kernel and modules failed in image 54, so it is not one of the changes after 47. Clearing the shared memory like 4.14 (image 55) does not cure it. It waits in DSP_Init for the USIP and SCQ16 processors. By hand: setprop debug.a31.modem 1 (or 4: without SPM), then 2.
-- Sound (CT-050): loads in post-fs since image 53; the audio service finds the card and opens the speaker output. First playback (image 55) failed: the card forced 32 bits, the amplifier takes 16 or 24. Corrected as in 4.14; test it with image 56.
+- Without modem modules the test script hides the radio HAL and stops the modem services (CT-047). With them (from image 61) it does not.
+- Modem (CT-049): the cause of the hangs is VMODEM. The modem writes 0 (0.5 V) to 0x15a6 3 ms after HS1; a31_ccci_compat puts 0x28 (0.75 V, from LK) back. Its voltage table in the SPM (0x1000f000) has zeros in the first five entries; who fills them in 4.14 is open. Modules load in post-fs from image 61.
+- Sound (CT-050): image 60 plays through the SMA1303 (48 kHz, 16 bit) at volume 0, PCM at real speed, both temperature flags good. Next: listen to it.
 - Do not enable DVFSRC without a voltage review.
 - Build in the MarcMunteanu fork while the Mouhamad10 artifact quota is exhausted.
 - With the write block on, "adb reboot recovery" does nothing. Use "adb reboot".

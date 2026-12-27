@@ -34,13 +34,13 @@ RC_NAME = b"overlay.d/a31_66_test.rc"
 # /metadata/vold can hold a pending checkpoint of the real /data. Android must remove it after the boot and
 # restarts when it cannot, so this test gets an empty directory in RAM.
 #
-# No modem (remove this part when the ccci driver works):
+# Without the modem modules (NO_MODEM_RC):
 # - com.android.phone waits for ever for a declared radio HAL, and rild exits before it registers one. Android gets
 #   a copy of the vendor manifest without radio names. This must come before hwservicemanager reads the manifest.
 #   A tmpfs with context= does not mount this early (image 35), so the copy is a labelled file in /dev.
 # - init restarts the modem services every 5 s; they stop after the first failure.
 # - The audio HAL tries to open the modem every 10 ms and writes two log lines each time; that tag is silent.
-# - The rescue party must not react if a persistent app fails without a radio.
+# The rescue party must not react if a persistent app fails.
 VINTF = "/vendor/etc/vintf/manifest.xml"
 # Magisk puts the changed fstab over the vendor's one before SELinux has a policy, so it ends without a usable label and
 # vold and nvram_daemon may not read it (image 44). This puts a labelled copy of the same file on top. nvram_daemon is not
@@ -50,9 +50,7 @@ VINTF = "/vendor/etc/vintf/manifest.xml"
 FSTAB = "/vendor/etc/fstab.mt6768"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_fstab && cp @FSTAB@ /dev/a31_fstab/f && [ -s /dev/a31_fstab/f ] && chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f && /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@"
-    setprop log.tag.SpeechMessengerNormal S
     setprop persist.sys.disable_rescue true
 
 on early-fs
@@ -68,8 +66,13 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     user root
     seclabel u:r:magisk:s0
     disabled
-""".replace(b"@VINTF@", VINTF.encode()).replace(b"@FSTAB@", FSTAB.encode())
-RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
+""".replace(b"@FSTAB@", FSTAB.encode())
+NO_MODEM_RC = b"""
+on early-init
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"
+    setprop log.tag.SpeechMessengerNormal S
+""".replace(b"@VINTF@", VINTF.encode())
+NO_MODEM_RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, name) for name in MODEM_SERVICES).encode()
 # Optional Wi-Fi modules, loaded during the boot since they passed the manual test (image 39). After a crash the phone
 # goes to recovery (a31_diag_restart.to_recovery), so it does not repeat.
 # "post-fs" comes before "boot", where init.wmt_drv.rc loads wmt_drv: the new files hide the 4.14 ones by then.
@@ -93,11 +96,9 @@ on property:debug.a31.wifi=3
     b"@BIND@", " && ".join("/system/bin/mount -o bind /dev/a31_wifi/%s.ko /vendor/lib/modules/%s.ko" % pair
                            for pair in WIFI_REPLACES.items()).encode()).replace(
     b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
-# Optional modem modules, by hand after the boot until they pass that test:
+# Optional modem modules, loaded during the boot since the modem stays alive (images 59 and 60). The vendor's services
+# ccci_mdinit and ccci_rpcd (class core) then find the driver and start the modem, and rild (class main) finds the modem.
 # Do not hold a log port (/dev/ccci_ccb_dhl) open here: before the start the driver waits 42 s for it to close (image 48).
-#   setprop debug.a31.modem 1   loads the modules, only if the copies of the radio partitions are in place
-#   setprop debug.a31.modem 4 to 7   the same with other options (MODEM_TESTS), to find out what they change
-#   setprop debug.a31.modem 2   starts the vendor's services, which start the modem
 #   setprop debug.a31.modem 3   copies the driver's own logs to /data/local/tmp (in RAM); private, never publish them
 # The modem writes to its files (calibration, IMEI). It gets copies, so the real ones cannot change even without the
 # kernel write block. If a copy fails, nothing is loaded. The copies are made in "post-fs", because nvram_daemon (class
@@ -105,35 +106,14 @@ on property:debug.a31.wifi=3
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
 RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")
-# 4 without the SPM program; 5 logs every change of the modem voltage; 6 also puts it back; 7 like 6 without the program
-MODEM_TESTS = {4: "start_spm=0", 5: "watch_vmodem=1", 6: "watch_vmodem=2", 7: "start_spm=0 watch_vmodem=2"}
-
-
-def load_modem(options=""):
-    return " && ".join("/system/bin/insmod %s.ko%s" % (name, " " + options if options and name == "a31_ccci_compat" else "")
-                       for name in MODEM_MODULES).encode()
-
-
 MODEM_RC = b"""
 on post-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && : > /dev/a31_nv/ready"
-
-on property:debug.a31.modem=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD@"
-
-@TESTS@
-
-on property:debug.a31.modem=2
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
-    start vendor.ccci_rpcd
-    start ccci_mdinit
 
 on property:debug.a31.modem=3
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cat /sys/module/a31_ccci_compat/parameters/spm /sys/module/a31_ccci_compat/parameters/rails > /dev/kmsg; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
-""".replace(b"@TESTS@", b"\n\n".join(
-    b"on property:debug.a31.modem=%d\n"
-    b'    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && %s"'
-    % (mode, load_modem(options)) for mode, options in MODEM_TESTS.items())).replace(b"@LOAD@", load_modem()).replace(
+""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
 # Optional sound modules, loaded during the boot since they passed the manual test (image 52): the audio service looks for
@@ -210,7 +190,8 @@ def transform(ramdisk, modules=None, modem=None, sound=None):
     check(not sound or set(sound) == set(SOUND_MODULES), "wrong set of sound modules")
     files = {**modules, **modem, **sound}
     check(all(body.startswith(b"\x7fELF") for body in files.values()), "a module is not an ELF file")
-    added = [(RC_NAME, 0o100644, RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else b"") + (SOUND_RC if sound else b""))]
+    script = RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
+    added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
     changed, items = 0, []
     original = list(entries(ramdisk))

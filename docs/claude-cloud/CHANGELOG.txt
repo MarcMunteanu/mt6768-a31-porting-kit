@@ -482,3 +482,12 @@ CT-049 (image 59, change for image 60)
   Image 59, watch_vmodem=2: READY, and the modem still works 54 s later. First start that survives the 40 s. VMODEM fell to 0 (0.5 V) once,
   3 ms after HS1. The control boot failed as before. One boot each so far; the series goes on.
   a31_ccci_compat: the test also logs the table in the SPM from which the modem takes its voltages, and only a 0 is corrected.
+
+CT-049/CT-050 (image 60, change for image 61)
+  Run 52105219181 (ea2aee6) is green, 14 min 45 s. Image 60: 109aeed9779e646030ef95e80672e11aeb72d8853f2355df4e85bbf08e368962.
+  CAUSE of the modem hangs: its core voltage. The modem writes 0 (0.5 V) to VMODEM 3 ms after HS1. With 0.75 V put back 5 of 5 starts stay
+  alive (more than 200 s in the long test); without it 0 of 38 lived longer than 40 s. Its voltage table in the SPM has zeros there; why is open.
+  a31_ccci_compat: hold_vmodem (on by default) replaces the test option watch_vmodem. The modem driver calls a31_modem_started() at HS1.
+  Test ramdisk: the modem modules load in post-fs, the test properties 1, 2 and 4 to 7 are gone, and the radio HAL and the modem services are only
+  hidden or stopped when there are no modem modules.
+  Sound: the correction of 74e6c2d works. Image 60 played a ringtone at volume 0 through the speaker amplifier, no errors that stop it.
