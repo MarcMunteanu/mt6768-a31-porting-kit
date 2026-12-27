@@ -75,7 +75,7 @@ CT-005: 51799930161 failure (HTTP 503, artifact quota); 51799930147 failure (art
 | ad78d2f | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52019643297) | success, bundle kept | 9 min 5 s |
 | b6f9cb6 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52021077562) | success, bundle kept | 8 min 39 s |
 | 2aada51 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52030496262) | success | 13 min 55 s |
-| cd9e69d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52032375274) | success | 14 min 5 s |
+| cd9e69d | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52032375274) | success; wlan did not link (connadp symbols) | 14 min 5 s |
 | 255f873 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52034021624) | success, all Wi-Fi modules built | 9 min 56 s |
 | 30820e1 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52035150789) | success, Wi-Fi and a31_conn_power built | 11 min 6 s |
 | 93e9352 | [Integration](https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52036445818) | failure: wrong DT node name | 5 min 17 s |
