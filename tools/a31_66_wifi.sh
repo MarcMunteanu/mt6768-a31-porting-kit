@@ -50,6 +50,20 @@ modules)
   }
   adaptor=wlan/adaptor/build/connac1x
   wlan=wlan/core/gen4m_s1
+  # The donor calls connsysFwLogControl outside the option that declares it.
+  python3 - "$root/source-bundle/$top/$wlan/os/linux/gl_cfg80211.c" <<'P'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+text = path.read_text()
+start = '\t} else if (strnicmp(cmd, "SET_DEBUG_LEVEL ", 16) == 0) {\n'
+end = '\t\t\tDBGLOG(REQ, WARN, "Invalid log level.\\n");\n\t\t}\n#endif\n'
+assert text.count(start) == 1 and text.count(end) == 1, "unexpected gl_cfg80211.c"
+assert text.count("connsysFwLogControl") == text[text.index(start):text.index(end)].count("connsysFwLogControl") == 3
+text = text.replace(start, "#ifdef CFG_MTK_CONNSYS_DEDICATED_LOG_PATH\n" + start).replace(end, end[:-len("#endif\n")] + "#endif\n#endif\n")
+path.write_text(text)
+P
   build "$adaptor" chrdev-build.log KBUILD_EXTRA_SYMBOLS="$common/Module.symvers"
   cp "$root/source-bundle/$top/$adaptor/wmt_chrdev_wifi.ko" "$out/"
   build "$wlan" wlan-build.log MODULE_NAME=wlan_drv_gen4m_6768 SEGMENT=SP CONFIG_MTK_COMBO_WIFI=m \

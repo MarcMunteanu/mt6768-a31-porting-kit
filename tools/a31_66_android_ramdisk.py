@@ -63,12 +63,13 @@ RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, nam
 # Optional Wi-Fi modules. Nothing loads them during the boot: a crash there would repeat for ever.
 #   setprop debug.a31.wifi 1   hides the 4.14 modules behind the new ones and loads the driver of the chip
 #   setprop debug.a31.wifi 2   runs the vendor's loader, which powers the chip; init.wlan_drv.rc then loads the rest
+# As in 4.14, ueventd gives the firmware in /vendor/firmware to the kernel; 6.6 asks it only with force_sysfs_fallback.
 # The new files take the names of the old ones, because the vendor's init scripts load them by name.
 WIFI_DEPENDS = ("connadp", "btif_drv", "mtk_disp_notify")
 WIFI_REPLACES = {"wmt_drv": "wmt_drv", "wmt_chrdev_wifi": "wmt_chrdev_wifi", "wlan_drv_gen4m_6768": "wlan_drv_gen4m"}
 WIFI_RC = b"""
 on property:debug.a31.wifi=1
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; cd ${MAGISKTMP} && mkdir /dev/a31_wifi && cp @FILES@ /dev/a31_wifi && cd /dev/a31_wifi && /system/bin/chcon u:object_r:vendor_file:s0 *.ko && @BIND@ && @LOAD@"
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; echo 1 > /proc/sys/kernel/firmware_config/force_sysfs_fallback && cd ${MAGISKTMP} && mkdir /dev/a31_wifi && cp @FILES@ /dev/a31_wifi && cd /dev/a31_wifi && /system/bin/chcon u:object_r:vendor_file:s0 *.ko && @BIND@ && @LOAD@"
 
 on property:debug.a31.wifi=2
     start wmt_loader

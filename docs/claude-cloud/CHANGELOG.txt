@@ -301,4 +301,10 @@ CT-048  Wi-Fi, step 1: compile (Claude)
   Findings: the MT6768 connectivity chip, its regulators, power domain and memory are already in the 6.6 DTB; the firmware is in the
   vendor partition; connadp, btif_drv and wmt_drv already build. cfg80211 was off and the two Wi-Fi modules were not built.
   New tools/a31_66_wifi.sh: rfkill and cfg80211 built in, modules wmt_chrdev_wifi and wlan_drv_gen4m_6768 from the pinned donor.
-  Open before any test on the phone: the 6.6 DTB reserves 4.0 MB for the chip (stock: 4.25 MB) and 4.06 MB for Wi-Fi (stock: 3 MB).
+  Run 52030496262: kernel with cfg80211 and wmt_chrdev_wifi.ko built; wlan_drv_gen4m failed in one file (connsysFwLogControl is
+  used outside its option). The three uses now have the condition of the declaration.
+  Interrupts: the 6.6 DTB sends btif, consys and wifi straight to the GIC as active-high; stock uses SYSIRQ and active-low, the same
+  fault as I2C and the GPU had. New a31-wifi.dts sets the stock routing and the stock 4.25 MB for the firmware.
+  Compared with stock and equal: power domain bits (13, 18, 14+16), clocks 26 and 38, interrupt numbers.
+  a31_66_android_ramdisk.py --wifi-modules puts the modules in the test image. They load only after "setprop debug.a31.wifi 1"
+  and "2" by hand: a crash during the boot would repeat for ever.
