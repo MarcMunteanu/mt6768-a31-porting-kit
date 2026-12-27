@@ -501,3 +501,11 @@ CT-051 (image 61, change for image 62)
   tools/a31_66_modem.sh: channels 193 to 198, port numbers as in 4.14, hang-up when the modem stops, rmnet instead of ccmni,
   [MTK_SRIL_SUPPORT]:1 for ccci_mdinit, and ttyC0 no longer counts as muxd. Not tested on the phone yet.
   Run 52112863189 (e2b0626): the modem modules did not build, a31_sril.c needs linux/skbuff.h before ccci_fsm.h. Corrected; no image made.
+
+CT-051 (image 62, change for image 63)
+  Run 52114498765 (0673525) is green, 13 min 20 s. Image 62: 1f6bd91caff1c798b8be0200f66e56b574ddad3a4cbee13327b7432b3253e006. Written to boot, 17 partitions equal.
+  rild now opens /dev/umts_boot0, umts_ipc0 and umts_ipc1, stays up, registers its services and exchanges messages with the modem.
+  4 s later it restarts the modem on purpose (DoForceResetModem), and the modem never comes back:
+  - /efs is not mounted in the test (init opens it for writing, the write block refuses), so rild misses the region code.
+  - ccci_mdinit waits for ever for vendor.mtk.md3.status. The settings file said "[modem en]:1", 4.14 says "1-0-0-0-0".
+  tools/a31_66_modem.sh: five digits as in 4.14. tools/a31_66_android_ramdisk.py: /efs is a copy in RAM, read once with ro,noload.

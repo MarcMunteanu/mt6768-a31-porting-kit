@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-051: image 62, does rild reach the modem and the SIM",
+  "waiting_for": "CT-051: image 63, does the modem come back after a restart and is the SIM seen",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -382,6 +382,18 @@
       "modem_alive_s": 400,
       "telephony": "rild exits: Modem boot failure",
       "sim": "not recognised",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-051 image 62, S-RIL bridge",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "cpufreq": true,
+      "modem_ready": true,
+      "telephony": "rild exchanges messages with the modem, then restarts it; it stays off",
+      "sim": "unknown",
       "userspace_reached": "setup wizard"
     }
   ],

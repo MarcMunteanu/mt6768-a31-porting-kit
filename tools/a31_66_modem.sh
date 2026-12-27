@@ -116,6 +116,9 @@ change("eccci/port/port_proxy.c", "#endif\n\n\treturn 0;\n}\n\n/*\n * This API i
 change("eccci/port/port_proxy.c", "int ccci_port_init(void)\n{\n", "int a31_sril_init(void);\n\nint ccci_port_init(void)\n{\n")
 change("eccci/Makefile", "ccci_md_all-$(CCCI_OBJ) += port/port_cfg.o \\\n", "ccci_md_all-$(CCCI_OBJ) += port/a31_sril.o port/port_cfg.o \\\n")
 change("ccmni/ccmni.c", "\t.name = \"ccmni\",\n", "\t.name = \"rmnet\", /* S-RIL */\n")
+# ccci_mdinit wants one digit for each of five modems. With only one it takes the third (CDMA) modem for present and waits
+# for it for ever when the first one restarts (image 62).
+change("ccci_util/ccci_util_lib_sys.c", '"[modem en]:%c\\n", md_en);', '"[modem en]:%c-0-0-0-0\\n", md_en);')
 change("ccci_util/ccci_util_lib_sys.c", "\t/* Add total size to tail */\n",
        "\tcurr += scnprintf(&buf[curr], 4096 - curr, \"[MTK_SRIL_SUPPORT]:1\\n\");\n\n\t/* Add total size to tail */\n")
 # Stock clears these two regions of the shared memory before the first start of a 6293 modem. The donor leaves in them

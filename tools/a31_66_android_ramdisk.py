@@ -105,15 +105,22 @@ on property:debug.a31.wifi=3
 # core) prepares these files, and ccci_mdinit waits until it says that they are ready.
 # init expands the arguments of exec twice, so the commands use no shell variables ("$$" is not enough, image 41).
 MODEM_MODULES = ("a31_ccci_compat", "rps_perf", "ccci_util_lib", "ccmni", "ccci_auxadc", "ccci_md_all", "ccci_ccif", "ccci_cldma")
+# /efs (sec_efs) holds the region code of the telephony service. Android mounts it only for writing, which the write block
+# refuses; without the code rild restarts the modem (image 62). It gets a copy in RAM too, already in "fs".
+READ_ONLY = "ro,noatime,nosuid,nodev,noload"
+EFS = "/dev/block/platform/bootdevice/by-name/sec_efs"
 RADIO_DATA = ("nvdata", "nvcfg", "protect_f", "protect_s")
 MODEM_RC = b"""
+on fs
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_efs /dev/a31_efs_ro && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_efs && /system/bin/mount -t ext4 -o @EFS_OPTIONS@ @EFS@ /dev/a31_efs_ro && /system/bin/cp -a /dev/a31_efs_ro /dev/a31_efs/efs && /system/bin/umount /dev/a31_efs_ro && /system/bin/mount -o bind /dev/a31_efs/efs /efs && /system/bin/restorecon -RF /efs"
+
 on post-fs
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && : > /dev/a31_nv/ready"
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; [ -e /dev/a31_nv/ready ] && cd ${MAGISKTMP} && @LOAD@"
 
 on property:debug.a31.modem=3
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cat /sys/module/a31_ccci_compat/parameters/spm /sys/module/a31_ccci_compat/parameters/rails > /dev/kmsg; cd /data/local/tmp; timeout 4 cat /proc/ccci_dump > a31_ccci_dump.txt; timeout 4 cat /proc/ccci_log > a31_ccci_log.txt; /system/bin/chcon u:object_r:shell_data_file:s0 a31_ccci_dump.txt a31_ccci_log.txt; setprop debug.a31.modem 0"
-""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(
+""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(b"@EFS@", EFS.encode()).replace(b"@EFS_OPTIONS@", READ_ONLY.encode()).replace(
     b"@COPY@", " && ".join("/system/bin/cp -a /mnt/vendor/%s /dev/a31_nv/%s && /system/bin/mount -o bind /dev/a31_nv/%s /mnt/vendor/%s"
                            " && /system/bin/restorecon -RF /mnt/vendor/%s" % ((name,) * 5) for name in RADIO_DATA).encode())
 # Optional sound modules, loaded during the boot since they passed the manual test (image 52): the audio service looks for
@@ -128,7 +135,6 @@ on post-fs
 on property:debug.a31.sound=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /proc/asound/cards /proc/asound/pcm /sys/kernel/debug/devices_deferred /sys/kernel/debug/asoc/components; ls /dev/snd"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SOUND_MODULES).encode())
-READ_ONLY = "ro,noatime,nosuid,nodev,noload"
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
 

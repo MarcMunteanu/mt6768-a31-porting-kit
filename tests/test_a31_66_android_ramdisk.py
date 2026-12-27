@@ -110,6 +110,19 @@ class AndroidRamdiskTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tool.transform(archive(files), wrong)
 
+    def test_efs_is_read_once_and_used_from_ram(self):
+        line = next(line for line in tool.MODEM_RC.decode().split("\n") if tool.EFS in line)
+        command = shlex.split(line)[-1]
+        self.assertNotIn("@", command)
+        mounts = [part.split()[1:] for part in command.split(" && ") if "/mount " in part]
+        self.assertEqual(mounts, [["-t", "tmpfs", "-o", "mode=0755,nosuid,nodev,noexec", "tmpfs", "/dev/a31_efs"],
+                                  ["-t", "ext4", "-o", tool.READ_ONLY, tool.EFS, "/dev/a31_efs_ro"],
+                                  ["-o", "bind", "/dev/a31_efs/efs", "/efs"]])
+        self.assertTrue({"ro", "noload"} <= set(tool.READ_ONLY.split(",")))
+        # The real partition is not mounted any more when Android gets the copy.
+        self.assertLess(command.index("umount /dev/a31_efs_ro"), command.index("-o bind"))
+        self.assertEqual(tool.MODEM_RC.decode().count(tool.EFS), 1)
+
     def test_modem_works_on_a_copy_of_the_radio_data(self):
         modules = {name: b"\x7fELF" + name.encode() for name in tool.MODEM_MODULES}
         files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
@@ -119,7 +132,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         script = result[tool.RC_NAME].decode()
         self.assertEqual(script, (tool.RC + tool.MODEM_RC).decode())
         self.assertEqual(re.findall(r"^on .*", tool.MODEM_RC.decode(), re.M),
-                         ["on post-fs", "on property:debug.a31.modem=3"])
+                         ["on fs", "on post-fs", "on property:debug.a31.modem=3"])
         # With a modem Android keeps its radio HAL and the modem services.
         self.assertNotIn(tool.VINTF, script)
         self.assertNotIn("    stop ", script)
