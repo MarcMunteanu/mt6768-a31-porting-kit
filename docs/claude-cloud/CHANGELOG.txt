@@ -570,3 +570,7 @@ CT-053 Android restarted when Wi-Fi connected (image 68, test by the owner)
 CT-053 second fix, in the kernel (f78c25a); not tested on a phone yet
   Image 69 started, but its rule was not loaded: Magisk's policy tool is not present while /data is empty. The rule is removed.
   tools/a31_66_bpf_label.py: only /sys/fs/bpf/net_shared gets the single label. All other paths keep the label of the policy.
+
+CT-053 image 70 with the kernel fix starts, no BPF file refused
+  Run 52144923111 (f78c25a) is green, 10 min 57 s. Image 70: 589e7f32f9cf35565da798a84d3488363482b0001840cbfa0a6b70468f7c33c1, 17 partitions equal.
+  0 refusals (8 before), Android reached the setup wizard and system_server started once. Joining Wi-Fi: to be tested by the owner.

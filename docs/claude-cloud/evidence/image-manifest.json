@@ -1972,6 +1972,52 @@
     "bundle_commit": "6eca83a6d95f311caaf41a97a701dddfe63c9785",
     "ramdisk_script_commit": "49f5295"
    }
+  },
+  {
+   "image": 70,
+   "file": "70_boot_6.6_PARA_USAR_MODEM.img",
+   "boot_sha256": "589e7f32f9cf35565da798a84d3488363482b0001840cbfa0a6b70468f7c33c1",
+   "kernel_commit": "f78c25a",
+   "ci_run": "https://github.com/MarcMunteanu/mt6768-a31-porting-kit/actions/runs/52144923111",
+   "kernel_built_utc": "Sun Dec 27 17:34:20 UTC 2026",
+   "kernel_release": "6.6.144-4k-LUXURY-KERNEL-made-by-ML-g6b8fa3c7e38b-dirty",
+   "kernel_image_sha256": "e65fd0bc16c9e013bb9fc0f095860c626329e8149c1860bddfd4c0427602df66",
+   "dtb_sha256": "306692b71203dce9c6991c4c8dcb4c5ec93ea035028e95f44941cc948b4ea07e",
+   "ramdisk_sha256": "0cc422118c5a7173f5b08302d9a40fde7fc96f914652f9276d6fadaa711fa24c",
+   "cmdline": "bootopt=64S3,32N2,64N2 loop.max_part=7 ignore_loglevel printk.time=1 log_buf_len=1M printk.devkmsg=on zram.num_devices=2 a31_diag_restart.to_recovery=1 a31_disp_mgr.enable=1 selinux.a31_one_bpf_label=1 a31_diag_restart.stay_awake=1 panic=3 mmc_block.a31_readonly=1",
+   "modules_sha256": {
+    "connadp.ko": "28a5c397bb26512fac4c41639c6566abd9cc2bb8006cc6c78f4bcda10898ba77",
+    "btif_drv.ko": "25aabdbc21f84399cbd3f842554ad78be98594c718733c315b479b4540d49201",
+    "mtk_disp_notify.ko": "1f7ad657d9a31b72f5aad5512eaaf9e8ebab0af22dbc010b3b94f578e74b647a",
+    "wmt_drv.ko": "86f430d933adcf9098290badcf1ebb97497b3821fc82e1ed609a2e6071555d69",
+    "a31_conn_power.ko": "be5b7e8733ec2fcc05a39908545124ea02b6a1116ee539dbe5b5f256f7d0c9cc",
+    "wmt_chrdev_wifi.ko": "cffe1e575c78b51f5e4e8db8e5567821ab8e09d54d4fb1d48c634d14f98a5e92",
+    "wlan_drv_gen4m_6768.ko": "059f5acddbd4efbb081ec05043d5404f000245f3c20bda3ced7594f291acc9f3",
+    "a31_ccci_compat.ko": "68f522f442cdcf173a1f54f02e89f577b5fcfcf7062af6c42a976b0b296ba85d",
+    "rps_perf.ko": "86d35c3a5a7126b3efd791600552a435f73d5bd08bd8af7138ac86e0f8ff87a3",
+    "ccci_util_lib.ko": "1ff3a45e14e783729f39d8854407412c93938ec5a2b956a7b48268cf9fddf6cc",
+    "ccmni.ko": "6b681d07b1511d74ebaaa50bb89f5aa07d07ff81891222bb5e9490f1dc8654da",
+    "ccci_auxadc.ko": "93b3fefea5a9817e34c909a5ce02407c9f74ff65bb32d4f5cc0de5154b12d3f2",
+    "ccci_md_all.ko": "4f5b4d242545d537cfec99998dffb11cfb0c753634ea6f4cfd1aa683c851d9bd",
+    "ccci_ccif.ko": "4b3a82e4152a5151bd510d17d511dfe8856209c349d8b223e7afeb60ef1eb6b0",
+    "ccci_cldma.ko": "cabe9d946d0b54c669e8c891ae681f6b618539e0fbfdfa1f600f919d883fd0fd",
+    "a31_snd_devices.ko": "ef1173e0261fae17d83eb0ea013c1d1693dae6378e5a282264640443bd1f6f96",
+    "mt635x-efuse.ko": "60cb5ce5c25e19111cdfdaf2f452b189a05c8aec2eee250a438c0489b5681c2a",
+    "mt635x-auxadc.ko": "2803031eeabd4cc46a12ae7dc4f4573d6888546bcd6f861cc0cb4f8e6d94d9db",
+    "mtk-afe-external.ko": "c35b2ec7a92938f49c1c64cd59e8ad80954ef0f95459564cadca133d023a72eb",
+    "snd-soc-mtk-common.ko": "957efd49debaf6569dbd228e11f2f855ef1334cb916536be4b8bf748b5ba79ec",
+    "mtk-sp-spk-amp.ko": "708599f21083b7270ab9812e99020e6cf9500ccc765db0e1be03dd46daac04d6",
+    "snd-soc-mt6358-a31.ko": "0737e30af8b0406476a7ef1a57416789d17735999ceb9345a5b450ac807918e6",
+    "sma1303.ko": "978c5fd28baffbb07b7edb84af51cf6c84f2f188dfa45afa900045cbc720e21d",
+    "snd-soc-mt6768-afe.ko": "a0928ad5558df1d8c9ee2959e6b10c472a5e904f374ec13700a2146fd789a791",
+    "mt6768-mt6358.ko": "01e52457f56c6cc3735df9b573831544cc1edfd2696a8cd9d396d72ea3b018a6"
+   },
+   "packaging": {
+    "donor_sha256": "3fae72f6409b11669faa4b1a0849c4bea822533e6d840fab00bce4fcaf1619ac",
+    "source_dtb_sha256": "2151fd31312c25f1be0a9b44b0fcc41d3ec0f14a5e29016bbe941bbbc0786e09",
+    "bundle_commit": "f78c25a8d9b3d7e1e7121dc84f31487cdea3aaac",
+    "ramdisk_script_commit": "f78c25a"
+   }
   }
  ]
 }

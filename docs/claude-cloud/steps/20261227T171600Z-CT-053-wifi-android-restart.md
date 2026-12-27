@@ -1,6 +1,6 @@
 # CT-053 - Android restarted when Wi-Fi connected
 
-Status: cause found; the first fix (image 69) did not load. The second one is in the kernel and **has not run on a phone yet**.
+Status: cause found; the first fix (image 69) did not load. The second one is in the kernel (image 70): the refusals are gone at start, **joining Wi-Fi is still to be tested**.
 
 ## Test by the owner, image 68, SM-A315G
 - The owner joined a Wi-Fi network in the setup wizard. The connection came up and received traffic: first association on 6.6.
@@ -36,3 +36,7 @@ were the same as before. Android starts normally, but Wi-Fi would restart it aga
 `libservice-connectivity.so` checks only paths in `/sys/fs/bpf/net_shared`. `selinux.a31_one_bpf_label=1` now changes the label only there.
 `netd_shared` (with the configuration map), `tethering` and the others keep the label of the policy, which already gives them to
 `network_stack`. This opens less than before.
+
+## Image 70 (f78c25a, run 52144923111, 589e7f32f9cf35565da798a84d3488363482b0001840cbfa0a6b70468f7c33c1)
+17 partitions equal. Android reached the setup wizard. In the log of the first 5 minutes no program was refused a BPF file (image 69: 8
+refusals for `network_stack`), and system_server started once. Wi-Fi was off; the owner joins the network next.
