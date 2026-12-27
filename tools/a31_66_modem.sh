@@ -34,7 +34,13 @@ grep -A3 'md_gen == 6293) {' "$platform" | grep -q pm_runtime_enable
 sip=$device/include/linux/soc/mediatek/mtk_sip_svc.h
 grep -q 'define MTK_SIP_KERNEL_CCCI_CONTROL' "$sip"
 flags="-include $sip -I$device/include -Wno-error=unused-function"
-symbols=
+# Functions of the crash dump and display drivers that this kernel does not have.
+compat=$root/reports/a31-ccci-compat
+mkdir -p "$compat"
+cp kernel/a31-6.6/modem/{Makefile,a31_ccci_compat.c} "$compat/"
+make -C "$kernel" ARCH=arm64 LLVM=1 W=1 M="$compat" modules 2>&1 | tee "$out/a31_ccci_compat-build.log"
+cp "$compat/a31_ccci_compat.ko" "$out/"
+symbols=$compat/Module.symvers
 failed=
 # rps is the packet steering helper that ccmni calls. A part that fails does not hide the errors of the next ones.
 for part in rps ccci_util ccmni eccci; do

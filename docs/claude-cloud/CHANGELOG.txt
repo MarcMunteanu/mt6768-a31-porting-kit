@@ -354,3 +354,6 @@ CT-049 (continued)
   longer mtk_sip_svc.h). tools/a31_66_modem.sh passes them and lists every missing symbol in <part>-missing.txt.
   Found by reading: for gen93 the driver returned before pm_runtime_enable(), so pm_runtime_get_sync() would always fail with -EACCES with a
   generic power domain. The build script enables it for gen93.
+  Run 52040544570 (915e1e3): every file of eccci compiles. Four functions of other drivers are missing at the link: two dump helpers and two
+  display clock callbacks. kernel/a31-6.6/modem/a31_ccci_compat.c provides them; they do nothing but log. Not tested yet.
+  After image 40 the phone was back in TWRP by its timer and the 17 compared partitions are equal.
