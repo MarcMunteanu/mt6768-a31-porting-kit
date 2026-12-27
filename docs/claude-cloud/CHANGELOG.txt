@@ -313,3 +313,9 @@ CT-048  Wi-Fi, step 1: compile (Claude)
   setup of the bootloader (live values in TWRP: buffer 2 mode 3, switched by hardware).
   Run 52032375274: all WLAN files compile; the link missed connectivity_export_show_stack, which connadp.ko exports. The WLAN build
   now reads the symbol table of connadp too.
+  Run 52034021624 (255f873): wlan_drv_gen4m_6768.ko links. All Wi-Fi modules build.
+  Physical test of image 37 (kernel of cd9e69d, chip modules only, loaded by hand after boot): connadp, btif_drv, mtk_disp_notify and
+  wmt_drv load, btif gets its interrupt, wmt_loader opens /dev/wmtdetect and asks for the chip. The probe of 18002000.consys then fails with
+  -110: nothing drives the MT6768 power controller in this kernel, so the power domain of the chip has no provider.
+  New a31_conn_power.ko: provider for the "conn" domain only (display and GPU domains stay untouched), with a limit in every wait. If the
+  bus does not go idle the chip stays on and its bus is opened again. The DT gives consys this provider.

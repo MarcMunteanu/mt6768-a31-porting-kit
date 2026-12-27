@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MT6768 Wi-Fi (CONNAC 1.0): cfg80211 in the kernel, the two Wi-Fi modules from the pinned donor.
+# MT6768 Wi-Fi (CONNAC 1.0): cfg80211 in the kernel, our power domain driver and the two Wi-Fi modules of the pinned donor.
 # a31_66_wmt_modules.sh must build connadp, btif_drv and wmt_drv first. This loads nothing.
 set -euo pipefail
 case ${1:?configure, dtb or modules} in
@@ -36,6 +36,7 @@ dtb)
   for node in /btif@1100c000 /consys@18002000 /wifi@18000000; do
     test "$(fdtget "$dtb.wifi" $node interrupt-parent)" = "$(fdtget "$dtb" /mmc@11230000 interrupt-parent)"
   done
+  test "$(fdtget "$dtb.wifi" /consys@18002000 power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle)"
   test "$(fdtget -t x "$dtb.wifi" $mem size)" = '0 440000'
   test "$(fdtget "$dtb.wifi" /consys@18002000 memory-region)" = "$(fdtget "$dtb.wifi" $mem phandle)"
   mv "$dtb.wifi" "$dtb"
@@ -78,6 +79,10 @@ assert text.count("connsysFwLogControl") == text[text.index(start):text.index(en
 text = text.replace(start, "#ifdef CFG_MTK_CONNSYS_DEDICATED_LOG_PATH\n" + start).replace(end, end[:-len("#endif\n")] + "#endif\n#endif\n")
 path.write_text(text)
 P
+  # The kernel has no driver for the power domain of the chip.
+  power=$root/kernel/a31-6.6/wifi
+  make -C "$kernel" ARCH=arm64 LLVM=1 M="$power" KCFLAGS=-Werror modules 2>&1 | tee "$out/power-build.log"
+  cp "$power/a31_conn_power.ko" "$out/"
   build "$adaptor" chrdev-build.log KBUILD_EXTRA_SYMBOLS="$common/Module.symvers"
   cp "$root/source-bundle/$top/$adaptor/wmt_chrdev_wifi.ko" "$out/"
   build "$wlan" wlan-build.log MODULE_NAME=wlan_drv_gen4m_6768 SEGMENT=SP CONFIG_MTK_COMBO_WIFI=m \

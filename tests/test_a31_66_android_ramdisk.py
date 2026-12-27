@@ -93,7 +93,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
         result = {name: (fields, body) for fields, name, body in tool.entries(tool.transform(archive(files), modules))}
         inodes = [fields[0] for path, (fields, _) in result.items() if path == tool.RC_NAME or path.endswith(b".ko")]
-        self.assertEqual(sorted(inodes), list(range(2, 9)))
+        self.assertEqual(sorted(inodes), list(range(2, 3 + len(names))))
         for name in names:
             self.assertEqual(result[b"overlay.d/sbin/%s.ko" % name.encode()][1], modules[name])
         script = result[tool.RC_NAME][1].decode()

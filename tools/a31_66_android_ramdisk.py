@@ -66,7 +66,7 @@ RC += "".join("\non property:init.svc.%s=restarting\n    stop %s\n" % (name, nam
 # As in 4.14, ueventd gives the firmware in /vendor/firmware to the kernel; 6.6 asks it only with force_sysfs_fallback.
 #   setprop debug.a31.wifi 3   copies the kernel log to /data/local/tmp (in RAM), where adb can read it
 # The new files take the names of the old ones, because the vendor's init scripts load them by name.
-WIFI_DEPENDS = ("connadp", "btif_drv", "mtk_disp_notify")
+WIFI_DEPENDS = ("a31_conn_power", "connadp", "btif_drv", "mtk_disp_notify")
 WIFI_REPLACES = {"wmt_drv": "wmt_drv", "wmt_chrdev_wifi": "wmt_chrdev_wifi", "wlan_drv_gen4m_6768": "wlan_drv_gen4m"}
 WIFI_RC = b"""
 on property:debug.a31.wifi=1
@@ -175,7 +175,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("boot", type=Path)
     parser.add_argument("out", type=Path, help="intermediate donor for a31_66_donor_boot.py, not for flashing")
-    parser.add_argument("--wifi-modules", type=Path, nargs="+", metavar="KO", help="the six Wi-Fi modules")
+    parser.add_argument("--wifi-modules", type=Path, nargs="+", metavar="KO", help="the seven Wi-Fi modules")
     args = parser.parse_args()
     modules = {path.stem: path.read_bytes() for path in args.wifi_modules or ()}
     args.out.write_bytes(rebuild(args.boot.read_bytes(), modules))
