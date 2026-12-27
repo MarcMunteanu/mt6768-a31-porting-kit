@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-052: image 66, real s2idle that lasts until the RTC alarm. Later: SIM test with a card known to work",
+  "waiting_for": "CT-052: image 67, Android sleeps by itself with the screen off. Then the power button. Later: SIM test with a card known to work",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -426,6 +426,16 @@
       "gpu": true,
       "modem_ready": true,
       "sleep": "two real sleeps, 1.1 s and 0.4 s, ended by USB and modem; alarm not proven",
+      "userspace_reached": "setup wizard"
+    },
+    {
+      "image": "CT-052 image 66, RTC alarm",
+      "linux_reached": true,
+      "init_started": true,
+      "storage": true,
+      "gpu": true,
+      "modem_ready": true,
+      "sleep": "real s2idle up to 2.75 s, ended by the RTC alarm or the modem",
       "userspace_reached": "setup wizard"
     }
   ],

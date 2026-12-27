@@ -542,3 +542,11 @@ Source sync audit (2026-12-27)
   SYNC-POLICY.md: permanent rule of the owner. Every step goes to both repositories; no hosted Actions on the main one ([skip ci]).
   AUDIT-20261227.md, evidence/image-manifest.json (images 1 to 65 with build, hashes and modules), excerpts for CT-040 to CT-052,
   and scripts/device/ with the local test scripts, which were only on the test computer before.
+
+CT-052 the alarm works (image 66)
+  Run 52135531452 (0445f64) is green, 15 min 10 s. Image 66: eb2f8b7b37cceefe4e6238f7abc77f5cbff97cf7fa2db832c81f79f38c88df25. Written to boot, 17 partitions equal.
+  13 real sleeps on SM-A315G (kernel counter; the saved log has 8, up to 2.75 s), all ended normally. In runs 1 and 2 the MT6358 ended the last one when the 10 s alarm was due,
+  and the RTC interrupt counter went up. The other sleeps ended by the modem (CCIF_AP_DATA0), every 1 to 3 s.
+  7 tries were refused (counter); the 4 in the saved log with -16 by the alarm timer (an alarm less than 2 s away). Modem, screen and charging fine afterwards.
+  New for image 67: a31_diag_restart.stay_awake can be released at run time; with sleep_guard the kernel also sets an alarm that ends every
+  sleep after 20 s. debug.a31.sleep 5: screen off, USB unbound, and Android sleeps by itself. Not tested yet.

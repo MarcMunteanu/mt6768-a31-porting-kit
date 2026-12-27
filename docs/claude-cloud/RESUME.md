@@ -1,6 +1,6 @@
 # Resume checkpoint
 - Rule for every step: SYNC-POLICY.md (commit, journal, push to both repositories, `[skip ci]` on the main one).
-- Last kernel tested on hardware: e7c371a, built in fork run 52129398868 (CT-052, image 65 b2482705). Before: 5e4f5ae (image 64), 927e8ad (image 63), 0673525 (image 62), 7d33f0f (image 61 c9387d4c).
+- Last kernel tested on hardware: 0445f64, built in fork run 52135531452 (CT-052, image 66 eb2f8b7b). Before: e7c371a (image 65), 5e4f5ae (image 64), 927e8ad (image 63), 0673525 (image 62), 7d33f0f (image 61 c9387d4c).
 - Best hardware result: TWRP is visible and responds to touch under 6.6.144, with eMMC, USB and an adb shell (CT-027). It reads the battery and charges slowly (CT-029). Brightness can be changed (CT-030). All eMMC writes can be blocked until reboot (CT-032).
 - Linux 6.6 stays up with the CT-018 image (release claude-turbo-20261226-ct018-clock-dram); 176 s measured.
 - Android 16 starts its services and adb on 6.6 (CT-037). The restart loop of that test is solved in CT-038.

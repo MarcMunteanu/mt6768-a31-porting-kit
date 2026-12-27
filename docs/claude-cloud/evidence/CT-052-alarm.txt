@@ -1,0 +1,70 @@
+CT-052 image 66, SM-A315G, sanitized excerpt. IRQ 171 is the MT6358 (its line in /proc/interrupts counts the RTC); 216 is the modem.
+
+[  308.528034] PM: suspend exit
+[  308.905955] PM: suspend entry (s2idle)
+[  308.921308] A31 diag: sleep test, restart in 25 s
+[  311.618893] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  311.655828] PM: suspend exit
+[  312.061695] PM: suspend entry (s2idle)
+[  312.071237] A31 diag: sleep test, restart in 25 s
+[  314.174673] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  314.218331] PM: suspend exit
+[  314.605343] PM: suspend entry (s2idle)
+[  314.628746] A31 diag: sleep test, restart in 25 s
+[  315.661507] PM: pm_system_irq_wakeup: 171 triggered mt6358-irq
+[  315.684507] PM: suspend exit
+[  316.047545] A31 sleep test end
+[  316.093923] 191:          0          0          0          0          0          0          1          0  mt6358-irq  64 Edge      mt6397-rtc
+[  316.150779] suspend_stats/success:4
+[  316.151586] suspend_stats/fail:3
+[  339.775775] PM: suspend exit
+[  340.167565] PM: suspend entry (s2idle)
+[  340.172429] A31 diag: sleep test, restart in 25 s
+[  340.192636] alarmtimer alarmtimer.1.auto: PM: failed to suspend: error -16
+[  340.204542] Abort: Device alarmtimer.1.auto failed to suspend: error -16
+[  340.205169] PM: suspend exit
+[  340.589903] PM: suspend entry (s2idle)
+[  340.594395] A31 diag: sleep test, restart in 25 s
+[  342.357780] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  342.385104] PM: suspend exit
+[  342.821134] PM: suspend entry (s2idle)
+[  342.828066] A31 diag: sleep test, restart in 25 s
+[  344.902699] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  344.945276] PM: suspend exit
+[  345.339190] PM: suspend entry (s2idle)
+[  345.347905] A31 diag: sleep test, restart in 25 s
+[  345.661517] PM: pm_system_irq_wakeup: 171 triggered mt6358-irq
+[  345.700733] PM: suspend exit
+[  346.069048] A31 sleep test end
+[  346.136986] 191:          0          0          0          0          0          0          3          0  mt6358-irq  64 Edge      mt6397-rtc
+[  346.198625] suspend_stats/success:9
+[  346.198690] suspend_stats/fail:4
+[  370.517784] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  370.565068] PM: suspend exit
+[  370.946966] PM: suspend entry (s2idle)
+[  370.949825] A31 diag: sleep test, restart in 25 s
+[  370.969706] alarmtimer alarmtimer.1.auto: PM: failed to suspend: error -16
+[  370.983876] Abort: Device alarmtimer.1.auto failed to suspend: error -16
+[  370.983896] PM: suspend exit
+[  371.357567] PM: suspend entry (s2idle)
+[  371.362293] A31 diag: sleep test, restart in 25 s
+[  371.413174] alarmtimer alarmtimer.1.auto: PM: failed to suspend: error -16
+[  371.431500] Abort: Device alarmtimer.1.auto failed to suspend: error -16
+[  371.431595] PM: suspend exit
+[  371.814008] PM: suspend entry (s2idle)
+[  371.816160] A31 diag: sleep test, restart in 25 s
+[  371.859681] alarmtimer alarmtimer.1.auto: PM: failed to suspend: error -16
+[  371.878439] Abort: Device alarmtimer.1.auto failed to suspend: error -16
+[  371.878531] PM: suspend exit
+[  372.288790] PM: suspend entry (s2idle)
+[  372.291306] A31 diag: sleep test, restart in 25 s
+[  373.056526] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  373.086586] PM: suspend exit
+[  373.527520] PM: suspend entry (s2idle)
+[  373.534811] A31 diag: sleep test, restart in 25 s
+[  375.618739] PM: pm_system_irq_wakeup: 216 triggered CCIF_AP_DATA0
+[  375.663232] PM: suspend exit
+[  376.052585] A31 sleep test end
+[  376.113972] 191:          0          0          0          0          0          0          6          0  mt6358-irq  64 Edge      mt6397-rtc
+[  376.178354] suspend_stats/success:13
+[  376.178482] suspend_stats/fail:7
