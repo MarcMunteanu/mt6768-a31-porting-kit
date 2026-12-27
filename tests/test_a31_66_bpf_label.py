@@ -1,3 +1,4 @@
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,7 +11,12 @@ class BpfLabelTests(unittest.TestCase):
     def test_the_change_is_off_by_default(self):
         result = tool.port(SOURCE)
         self.assertIn("static bool a31_one_bpf_label __ro_after_init;", result)
-        self.assertIn("(!a31_one_bpf_label && !strcmp(", result)
+        self.assertIn('if (a31_one_bpf_label && !strcmp(sb->s_type->name, "bpf") &&', result)
+
+    def test_only_net_shared_loses_its_own_label(self):
+        result = tool.port(SOURCE)
+        self.assertEqual(re.findall(r'"(/[a-z_/]+)"', result), ["/net_shared", "/net_shared/"])
+        self.assertLess(result.index("path[1] = '\\0';"), result.index("security_genfs_sid("))
 
     def test_unknown_source_is_rejected(self):
         for text in ("", SOURCE * 2, tool.port(SOURCE)):

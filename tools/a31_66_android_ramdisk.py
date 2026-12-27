@@ -92,14 +92,6 @@ on property:debug.a31.sleep=5
     exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; echo A31 sleep test android; cd /sys/power; echo N > /sys/module/printk/parameters/console_suspend; echo 0 > pm_print_times; echo none > pm_test; echo s2idle > mem_sleep; echo 1 | tee @STATES@ > /dev/null; echo 25 > @DIAG@/sleep_guard; grep -qF [s2idle] mem_sleep && grep -qx 25 @DIAG@/sleep_guard && ! cat @STATES@ | grep -q 0 && input keyevent 223 && echo > @UDC@ && echo N > @DIAG@/stay_awake && sleep 10 && dumpsys power | grep _LOCK; sleep 10; echo Y > @DIAG@/stay_awake; echo musb-hdrc > @UDC@; input keyevent 224; echo A31 sleep test end; echo 0 > @DIAG@/sleep_guard; echo 0 | tee @STATES@ > /dev/null; grep rtc /proc/interrupts; grep . suspend_stats/success suspend_stats/fail; setprop debug.a31.sleep 0"
 """.replace("@STATES@", CPU_STATES).replace("@UDC@", UDC).replace("@DIAG@", "/sys/module/a31_diag_restart/parameters")).encode()
 RC += SLEEP_RC
-# selinux.a31_one_bpf_label=1 gives every BPF file the label fs_bpf. The policy lets network_stack use its files only by their own
-# labels (fs_bpf_net_shared, fs_bpf_tethering...), so it stopped when Wi-Fi connected, and Android with it (image 68).
-# It gets the same access for the single label. Only in memory; the policy files do not change.
-BPF_RULE = "allow network_stack fs_bpf file { read write getattr }"
-RC += ("""
-on post-fs-data
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; ${MAGISKTMP}/magiskpolicy --live '%s' && echo A31 bpf rule loaded || echo A31 bpf rule failed"
-""" % BPF_RULE).encode()
 NO_MODEM_RC = b"""
 on early-init
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_vintf && /system/bin/sed s/hardware.radio/hardware.noradio/ @VINTF@ > /dev/a31_vintf/m && [ -s /dev/a31_vintf/m ] && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_vintf/m && /system/bin/mount -o bind /dev/a31_vintf/m @VINTF@"

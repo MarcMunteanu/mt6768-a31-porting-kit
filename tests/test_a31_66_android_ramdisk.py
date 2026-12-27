@@ -58,8 +58,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         # A new zram disk has no size, so the size comes before the format.
         self.assertLess(script.index("/sys/block/%s/disksize" % tool.DISK), script.index("mke2fs"))
         self.assertNotIn("zram0", script)
-        # Magisk replaces ${MAGISKTMP} before init reads the script.
-        self.assertNotIn("${", script.replace("$$", "").replace("${MAGISKTMP}", ""))
+        self.assertNotIn("${", script.replace("$$", ""))
         self.assertNotIn("by-name", script)
 
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
@@ -110,13 +109,6 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertLess(release, block)
         self.assertLess(block, android.index("echo 0 > /sys/module/a31"))
         self.assertNotIn("$", command)
-
-    def test_network_stack_gets_only_the_access_it_has_by_label(self):
-        lines = [line for line in tool.RC.decode().split("\n") if "magiskpolicy" in line]
-        self.assertEqual(len(lines), 1)
-        command = shlex.split(lines[0])[-1]
-        self.assertIn("magiskpolicy --live 'allow network_stack fs_bpf file { read write getattr }' &&", command)
-        self.assertNotIn("permissive", command)
 
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()

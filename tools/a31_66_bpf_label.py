@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Let SELinux give one label to all files of the BPF file system, as the stock 4.14 kernel does.
+"""Give /sys/fs/bpf/net_shared the label of the BPF file system itself, as the installed Android expects.
 
   configure KERNEL | verify KERNEL
 
-Newer kernels take a label for each path from the policy. The network module of the installed Android
-expects the single label and stops system_server when it finds others. Off by default:
-selinux.a31_one_bpf_label=1 turns it on. Android made for newer kernels must not get it.
+Newer kernels take a label for each path from the policy. The network module of the installed Android was made
+for 4.14, which has one label; it checks only net_shared and stops system_server when it finds another label there.
+All other paths keep the label of the policy: with one label for all (images 28 to 69) the policy refused
+netd_shared to network_stack, and Android restarted when Wi-Fi connected.
+Off by default: selinux.a31_one_bpf_label=1 turns it on. Android made for newer kernels must not get it.
 """
 import re
 import sys
@@ -18,13 +20,18 @@ EDITS = [
      "static bool a31_one_bpf_label __ro_after_init;\n"
      "module_param(a31_one_bpf_label, bool, 0444);\n\n"
      "static int selinux_set_mnt_opts(struct super_block *sb,\n"),
-    ("	    !strcmp(sb->s_type->name, \"bpf\") ||\n",
-     "	    (!a31_one_bpf_label && !strcmp(sb->s_type->name, \"bpf\")) ||\n"),
+    ("		rc = security_genfs_sid(sb->s_type->name,\n",
+     "		if (a31_one_bpf_label && !strcmp(sb->s_type->name, \"bpf\") &&\n"
+     "		    (!strcmp(path, \"/net_shared\") || strstarts(path, \"/net_shared/\")))\n"
+     "			path[1] = '\\0';\n"
+     "		rc = security_genfs_sid(sb->s_type->name,\n"),
     ("#include <linux/init.h>\n", "#include <linux/init.h>\n#include <linux/moduleparam.h>\n"),
 ]
 
 
 def port(text):
+    if "a31_one_bpf_label" in text:
+        raise ValueError("the SELinux option is already in the source")
     for old, new in EDITS:
         if text.count(old) != 1:
             raise ValueError("unexpected SELinux source: " + old.strip())
