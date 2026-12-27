@@ -96,6 +96,7 @@ on property:debug.a31.modem=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_nv && /system/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /dev/a31_nv && @COPY@ && cd ${MAGISKTMP} && @LOAD@"
 
 on property:debug.a31.modem=2
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /sys/kernel/debug/devices_deferred; ls -l /dev/ | grep ccci; cat /sys/kernel/ccci/boot"
     start vendor.ccci_rpcd
     start ccci_mdinit
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in MODEM_MODULES).encode()).replace(

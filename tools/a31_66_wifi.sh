@@ -48,6 +48,12 @@ dtb)
   test "$(fdtget "$dtb.wifi" /mddriver power-domains)" = "$(fdtget "$dtb.wifi" /a31-conn-power phandle) 1"
   test "$(fdtget -t x "$dtb.wifi" $mem size)" = '0 440000'
   test "$(fdtget "$dtb.wifi" /consys@18002000 memory-region)" = "$(fdtget "$dtb.wifi" $mem phandle)"
+  # Suppliers without a driver keep the modem in deferred probe for ever: the clock is our power domain now, and the
+  # vcore regulator is off on purpose (DVFSRC). An overlay cannot delete properties.
+  for property in clocks clock-names dvfsrc-vcore-supply; do
+    fdtget "$dtb.wifi" /mddriver $property > /dev/null
+    fdtput -d "$dtb.wifi" /mddriver $property
+  done
   mv "$dtb.wifi" "$dtb"
   rm "$dtb.wifi.dtbo"
   ;;
