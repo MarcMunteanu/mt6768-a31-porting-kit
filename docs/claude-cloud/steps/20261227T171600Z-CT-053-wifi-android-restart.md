@@ -1,6 +1,6 @@
 # CT-053 - Android restarted when Wi-Fi connected
 
-Status: cause found; fix written to the phone in image 69, **result with a Wi-Fi network still open**.
+Status: cause found; the first fix (image 69) did not load. The second one is in the kernel and **has not run on a phone yet**.
 
 ## Test by the owner, image 68, SM-A315G
 - The owner joined a Wi-Fi network in the setup wizard. The connection came up and received traffic: first association on 6.6.
@@ -27,3 +27,12 @@ only domain that changes, nothing becomes permissive, and the policy files on th
 
 ## Seen after the restart of Android, not fixed
 The audio service stops with a null pointer in `adev_set_parameters`, and the thermal service with SIGABRT, when system_server dies.
+
+## Image 69: the rule was not loaded
+`magiskpolicy: inaccessible or not found`: Magisk keeps this tool in `/data/adb`, and the test `/data` is empty at every start. The refusals
+were the same as before. Android starts normally, but Wi-Fi would restart it again. The rule is removed.
+
+## Second fix (f78c25a), in the kernel
+`libservice-connectivity.so` checks only paths in `/sys/fs/bpf/net_shared`. `selinux.a31_one_bpf_label=1` now changes the label only there.
+`netd_shared` (with the configuration map), `tethering` and the others keep the label of the policy, which already gives them to
+`network_stack`. This opens less than before.

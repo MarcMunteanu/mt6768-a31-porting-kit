@@ -566,3 +566,7 @@ CT-053 Android restarted when Wi-Fi connected (image 68, test by the owner)
   Cause: selinux.a31_one_bpf_label=1 (CT-039) puts all BPF files under fs_bpf, which the policy does not give to network_stack.
   Fix (49f5295): a31_66_android_ramdisk.py loads one rule in memory for network_stack. No kernel change.
   Image 69: 9b20cc341759fc3d0cbbf5da48b058ff3a18b67cfe1dd3a45f480ebae087f875, written to boot, 17 partitions equal. Result with Wi-Fi open.
+
+CT-053 second fix, in the kernel (f78c25a); not tested on a phone yet
+  Image 69 started, but its rule was not loaded: Magisk's policy tool is not present while /data is empty. The rule is removed.
+  tools/a31_66_bpf_label.py: only /sys/fs/bpf/net_shared gets the single label. All other paths keep the label of the policy.
