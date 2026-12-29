@@ -27,6 +27,24 @@ BLOCK = "/by-name/"
 DISK = "zram1"
 DATA = "/dev/block/" + DISK + " /data ext4 noatime,nosuid,nodev,discard wait,formattable,latemount"
 RC_NAME = b"overlay.d/a31_66_test.rc"
+# The kernel restarts the phone when this script is silent (a31_66_diag_restart.py). It writes only after an answer of the system
+# server, for which it has to start programs and use binder. In CT-054 the kernel lived and Android could not start a program.
+# The first 600 s are for the boot. init starts the script again if it ends.
+BEAT_NAME = b"overlay.d/sbin/a31_beat.sh"
+BEAT = b"""#!/system/bin/sh
+P=/sys/module/a31_diag_restart/parameters
+while :; do
+  ok=0
+  if timeout 20 dumpsys -t 15 power | grep -q mWakefulness=; then
+    echo 300 > $P/heartbeat && ok=1
+  fi
+  echo "A31 beat ok=$ok up=$(cut -d. -f1 /proc/uptime) $(dumpsys -t 15 power | grep -m1 mWakefulness=)" \
+    "$(grep -E '^(MemAvailable|SwapFree):' /proc/meminfo | tr -s ' \n' ' ')" \
+    "bat=$(cat /sys/class/power_supply/battery/capacity) cpu=$(cat /sys/class/thermal/thermal_zone0/temp)" \
+    "$(grep full /proc/pressure/memory)" > /dev/kmsg
+  sleep 30
+done
+"""
 # The RAM disk is formatted here and not by fs_mgr: vold sends new uevents for all disks when it starts,
 # and ueventd then restores a label that the SELinux domain of mke2fs may not open.
 # The kernel log refuses lines of about 1000 bytes, and logcat stops at the first refused line.
@@ -63,6 +81,14 @@ on post-fs-data
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; set -x; grep fstab /proc/self/mountinfo; /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@; grep fstab /proc/self/mountinfo; ls -lZ @FSTAB@"
 
 service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b main,system,crash *:E 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"
+    user root
+    seclabel u:r:magisk:s0
+    disabled
+
+on property:sys.boot_completed=1
+    start a31_beat
+
+service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
     user root
     seclabel u:r:magisk:s0
     disabled
@@ -224,6 +250,7 @@ def transform(ramdisk, modules=None, modem=None, sound=None):
     script = RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
+    added.append((BEAT_NAME, 0o100750, BEAT))
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]

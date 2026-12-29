@@ -53,6 +53,13 @@ DISPLAY = b"a31_disp_mgr.enable"
 BPF_LABEL = b"selinux.a31_one_bpf_label"
 # Suspend is not ported: the phone goes to sleep and does not wake up.
 STAY_AWAKE = b"a31_diag_restart.stay_awake"
+# Ways out of a hang (CT-054): the phone restarts into recovery unless a31_beat.sh writes again in time, and when a CPU is stuck.
+HEARTBEAT = b"a31_diag_restart.heartbeat"
+BOOT_TIME = 600
+STUCK_CPU = b"softlockup_panic=1"
+# A test phone that hangs anyway must run empty soon.
+MAX_LEVEL = b"a31_battery.max_level"
+LEVEL = 30
 
 
 def restart_options(image, seconds):
@@ -97,6 +104,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         raise ValueError("Android ramdisk can format or mount user data; run a31_66_android_ramdisk.py first")
     if kind == "boot" and diagnostics and TO_RECOVERY not in image:
         raise ValueError("Image cannot restart into recovery")
+    if kind == "boot" and HEARTBEAT not in image:
+        raise ValueError("Image has no way out of a hang")
     source_dtb, dtb = dtb, fix_vcore(transform(dtb))
     check_base(dtb)
     kernel, table = repack.gzip_image(image), repack.build_dt_table(dtb, page)
@@ -116,6 +125,9 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
         else:
             options += ANDROID.split() + [TO_RECOVERY + b"=1"]
             options += [option + b"=1" for option in (DISPLAY, BPF_LABEL, STAY_AWAKE) if option in image]
+            options += [HEARTBEAT + b"=%d" % BOOT_TIME, STUCK_CPU]
+            if MAX_LEVEL in image:
+                options.append(MAX_LEVEL + b"=%d" % LEVEL)
             if restart_after is None:
                 options.append(b"panic=3")  # an image for daily use must also leave a panic by itself
         if restart_after is not None:

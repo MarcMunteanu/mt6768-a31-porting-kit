@@ -15,6 +15,7 @@
 #define A31_BATTERY_MIN_MV	3000
 #define A31_CURRENT_MAX_MA	1000
 #define A31_RESTART_LEVEL	97
+#define A31_LEVEL_MARGIN	2	/* a chosen level limit allows charging again below this */
 
 struct a31_charge_state {
 	int charging;		/* the charger is in charge mode now */
@@ -23,6 +24,7 @@ struct a31_charge_state {
 	int fault;		/* a fault other than the watchdog, kept until the cable is removed */
 	int done;
 	int level;		/* % */
+	int max_level;		/* chosen limit in %, 100 is no limit */
 	int temp;		/* 0.1 C */
 	int battery_mv;
 	int float_mv;		/* limits that are set in the charger */
@@ -52,6 +54,8 @@ static inline const char *a31_charge_blocked(const struct a31_charge_state *s)
 		return "too hot";
 	if (s->done || (!s->charging && s->level > A31_RESTART_LEVEL))
 		return "full";
+	if (s->max_level < 100 && s->level >= s->max_level - (s->charging ? 0 : A31_LEVEL_MARGIN))
+		return "level limit";
 	return NULL;
 }
 

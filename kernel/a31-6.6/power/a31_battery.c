@@ -69,6 +69,10 @@
 #define POLL_PERIOD		(20 * HZ)
 #define POLLS_PER_LOG		3
 
+/* A test phone that hangs must run empty soon. Values that make no sense mean no limit. */
+static unsigned int max_level = 100;
+module_param(max_level, uint, 0644);
+
 struct a31_battery {
 	struct i2c_client *client;
 	struct power_supply *psy;
@@ -355,6 +359,7 @@ static int a31_control_charge(struct a31_battery *bat)
 		state.battery_mv = microvolt / 1000;
 		state.float_mv = 3900 + (limit & 0x7f) * 5;
 		state.current_ma = ((fast & 0x3f) + 1) * 50;
+		state.max_level = clamp_val(READ_ONCE(max_level), 10, 100) == max_level ? max_level : 100;
 		blocked = a31_charge_blocked(&state);
 	}
 	if (blocked != bat->blocked)

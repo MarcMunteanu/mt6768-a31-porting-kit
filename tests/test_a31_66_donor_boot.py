@@ -19,7 +19,7 @@ def image(size=0x100000):
 
 
 def android(size=0x100000):
-    return image(size) + tool.TO_RECOVERY
+    return image(size) + tool.TO_RECOVERY + tool.HEARTBEAT
 
 
 def donor(ramdisk):
@@ -96,9 +96,10 @@ class DonorBootTests(unittest.TestCase):
             tool.build(donor(RECOVERY), ready, DTB, "recovery", diagnostics=False, restart_after=15)
 
     def test_android_image_restarts_into_recovery_and_keeps_data_in_ram(self, _):
-        ready = image() + tool.RESTART + tool.TO_RECOVERY
+        ready = android() + tool.RESTART + tool.MAX_LEVEL
         command = tool.build(donor(b"init\0"), ready, DTB, "boot", restart_after=120)[1]["cmdline"].split()
-        for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "zram.num_devices=2"):
+        for option in ("a31_diag_restart.to_recovery=1", "a31_diag_restart.restart_after=120", "zram.num_devices=2",
+                       "a31_diag_restart.heartbeat=600", "softlockup_panic=1", "a31_battery.max_level=30"):
             self.assertIn(option, command)
         self.assertEqual(command.count("panic=3"), 1)
         # Without the timer, a panic still ends in recovery.
@@ -108,10 +109,12 @@ class DonorBootTests(unittest.TestCase):
         self.assertNotIn("a31_disp_mgr.enable=1", command)
         with self.assertRaisesRegex(ValueError, "cannot restart into recovery"):
             tool.build(donor(b"init\0"), image(), DTB, "boot")
+        with self.assertRaisesRegex(ValueError, "no way out of a hang"):
+            tool.build(donor(b"init\0"), image() + tool.TO_RECOVERY, DTB, "boot")
 
     def test_only_android_gets_the_options_for_the_stock_system(self, _):
         for ramdisk, kind, count in ((b"init\0", "boot", 1), (RECOVERY, "recovery", 0)):
-            ready = image() + tool.RESTART + tool.TO_RECOVERY + tool.DISPLAY + tool.BPF_LABEL + tool.STAY_AWAKE
+            ready = android() + tool.RESTART + tool.DISPLAY + tool.BPF_LABEL + tool.STAY_AWAKE
             command = tool.build(donor(ramdisk), ready, DTB, kind)[1]["cmdline"].split()
             for option in ("a31_disp_mgr.enable=1", "selinux.a31_one_bpf_label=1", "a31_diag_restart.stay_awake=1"):
                 self.assertEqual(command.count(option), count)

@@ -14,6 +14,10 @@ a31_diag_restart.sleep_guard=SECONDS (off by default, at most 25) guards a sleep
 not awake again in time, and the hardware watchdog stays on during the sleep for a hang that stops the timer too.
 The clock also ends each guarded sleep 5 s before the guard, so a quiet phone does not reach the watchdog. stay_awake can be
 released and set again at run time.
+a31_diag_restart.heartbeat=SECONDS (60 to 600) restarts the phone unless something writes the parameter again in time. Each write
+starts the time again; it cannot be turned off. Android writes it only while its services answer (a31_beat.sh), so a phone that
+is half alive, as in CT-054, also restarts. The hardware watchdog is the second way out: Android cannot stop it any more, the
+kernel feeds it, and it is not fed when the heartbeat is lost and the timer did not restart the phone.
 """
 import argparse
 from pathlib import Path
@@ -24,20 +28,34 @@ else:
 
 NAME = "a31_diag_restart"
 WATCHDOG = "drivers/watchdog/mtk_wdt.c"
-WATCHDOG_OLD = """	if (watchdog_active(&mtk_wdt->wdt_dev))
+# Pairs of old and new text. Without a stop operation the watchdog core feeds the timer itself after Android closes the device.
+WATCHDOG_EDITS = (("""	if (watchdog_active(&mtk_wdt->wdt_dev))
 		mtk_wdt_stop(&mtk_wdt->wdt_dev);
 
 	return 0;
-"""
-WATCHDOG_NEW = """	extern unsigned int a31_sleep_guard;
+""", """	extern unsigned int a31_sleep_guard;
 
 	if (a31_sleep_guard)
 		mtk_wdt_ping(&mtk_wdt->wdt_dev);
-	else if (watchdog_active(&mtk_wdt->wdt_dev))
+	else if (watchdog_active(&mtk_wdt->wdt_dev) || watchdog_hw_running(&mtk_wdt->wdt_dev))
 		mtk_wdt_stop(&mtk_wdt->wdt_dev);
 
 	return 0;
-"""
+"""), ("""	if (watchdog_active(&mtk_wdt->wdt_dev)) {
+		mtk_wdt_start(&mtk_wdt->wdt_dev);
+""", """	if (watchdog_active(&mtk_wdt->wdt_dev) || watchdog_hw_running(&mtk_wdt->wdt_dev)) {
+		mtk_wdt_start(&mtk_wdt->wdt_dev);
+"""), ("""	.stop		= mtk_wdt_stop,
+""", ""), ("""	void __iomem *wdt_base = mtk_wdt->wdt_base;
+
+	iowrite32(WDT_RST_RELOAD, wdt_base + WDT_RST);
+""", """	void __iomem *wdt_base = mtk_wdt->wdt_base;
+	extern bool a31_beat_lost(void);
+
+	if (a31_beat_lost())
+		return 0;
+	iowrite32(WDT_RST_RELOAD, wdt_base + WDT_RST);
+"""))
 RULE = "obj-y += " + NAME + ".o\n"
 SOURCE = r'''// SPDX-License-Identifier: GPL-2.0
 /* Restart into recovery, and an opt-in timed restart that preserves ramoops. */
@@ -192,11 +210,70 @@ static enum hrtimer_restart a31_diag_expired(struct hrtimer *timer)
 	return HRTIMER_NORESTART;
 }
 
+#define BEAT_MIN	60
+#define BEAT_MAX	600
+/* The watchdog gets no more food this long after the timer should have restarted the phone. */
+#define BEAT_GRACE	30
+static unsigned int heartbeat;
+static struct hrtimer beat_timer;
+static ktime_t beat_deadline;
+static bool beat_ready;
+
+static void a31_beat(unsigned int seconds)
+{
+	WRITE_ONCE(beat_deadline, ktime_add(ktime_get(), ktime_set(seconds, 0)));
+	hrtimer_start(&beat_timer, ktime_set(seconds, 0), HRTIMER_MODE_REL_HARD);
+}
+
+/* Called by mtk_wdt.c before each feed. */
+bool a31_beat_lost(void);
+bool a31_beat_lost(void)
+{
+	ktime_t deadline = READ_ONCE(beat_deadline);
+
+	return deadline && ktime_after(ktime_get(), ktime_add(deadline, ktime_set(BEAT_GRACE, 0)));
+}
+
+static enum hrtimer_restart a31_beat_expired(struct hrtimer *timer)
+{
+	pr_emerg("no heartbeat for %u s\n", heartbeat);
+	return a31_diag_expired(timer);
+}
+
+static int a31_heartbeat_set(const char *val, const struct kernel_param *kp)
+{
+	unsigned int seconds;
+	int ret = kstrtouint(val, 0, &seconds);
+
+	if (ret)
+		return ret;
+	if (seconds < BEAT_MIN || seconds > BEAT_MAX)
+		return -EINVAL;
+	WRITE_ONCE(heartbeat, seconds);
+	/* No timer yet while the command line is read. */
+	if (READ_ONCE(beat_ready))
+		a31_beat(seconds);
+	return 0;
+}
+
+static const struct kernel_param_ops a31_heartbeat_ops = {
+	.set = a31_heartbeat_set,
+	.get = param_get_uint,
+};
+module_param_cb(heartbeat, &a31_heartbeat_ops, &heartbeat, 0644);
+
 static int __init a31_diag_restart_init(void)
 {
 	if (!of_machine_is_compatible("samsung,a31"))
 		return 0;
 	a31_find_restart_record();
+	hrtimer_init(&beat_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_HARD);
+	beat_timer.function = a31_beat_expired;
+	WRITE_ONCE(beat_ready, true);
+	if (heartbeat) {
+		a31_beat(heartbeat);
+		pr_info("heartbeat needed every %u s\n", heartbeat);
+	}
 	if (!restart_after)
 		return 0;
 	if (restart_after > 600) {
@@ -279,8 +356,10 @@ def patch(kernel):
     check("reboot.o" in text and text.endswith("\n"), "unexpected kernel/Makefile")
     watchdog = kernel / WATCHDOG
     code = watchdog.read_text()
-    check(code.count(WATCHDOG_OLD) == 1, "unexpected " + WATCHDOG)
-    watchdog.write_text(code.replace(WATCHDOG_OLD, WATCHDOG_NEW))
+    for old, new in WATCHDOG_EDITS:
+        check(code.count(old) == 1, "unexpected " + WATCHDOG)
+        code = code.replace(old, new)
+    watchdog.write_text(code)
     target.write_text(SOURCE)
     makefile.write_text(text + RULE)
 
@@ -291,8 +370,10 @@ def verify(kernel):
     check((NAME + ".restart_after").encode() in image, "restart parameter absent from Image")
     check((NAME + ".stay_awake").encode() in image, "stay awake parameter absent from Image")
     check((NAME + ".sleep_guard").encode() in image, "sleep guard parameter absent from Image")
+    check((NAME + ".heartbeat").encode() in image, "heartbeat parameter absent from Image")
     symbols = {line.split()[-1] for line in (kernel / "System.map").read_text().splitlines()}
-    check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init", "a31_sleep_event"} <= symbols, "restart handler not linked")
+    check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init", "a31_sleep_event",
+           "a31_beat_expired", "a31_beat_lost"} <= symbols, "restart handler not linked")
 
 
 if __name__ == "__main__":

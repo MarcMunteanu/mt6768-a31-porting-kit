@@ -37,7 +37,7 @@ class BatteryTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
     def test_policy(self):
-        good = dict(charging=1, watchdog=1, present=1, fault=0, done=0, level=73, temp=237,
+        good = dict(charging=1, watchdog=1, present=1, fault=0, done=0, level=73, max_level=100, temp=237,
                     battery_mv=4110, float_mv=4350, current_ma=500)
         cases = [({}, None), ({"watchdog": 0}, "watchdog off"), ({"present": 0}, "no battery"),
                  ({"fault": 1}, "charger fault"), ({"done": 1}, "full"),
@@ -49,7 +49,10 @@ class BatteryTests(unittest.TestCase):
                  ({"temp": 401, "charging": 0}, "too hot"), ({"temp": 400, "charging": 0}, None),
                  ({"temp": 69, "charging": 0}, "too cold"), ({"temp": 70, "charging": 0}, None),
                  ({"level": 100}, None), ({"level": 98, "charging": 0}, "full"),
-                 ({"level": 97, "charging": 0}, None)]
+                 ({"level": 97, "charging": 0}, None),
+                 ({"level": 29, "max_level": 30}, None), ({"level": 30, "max_level": 30}, "level limit"),
+                 ({"level": 28, "max_level": 30, "charging": 0}, "level limit"),
+                 ({"level": 27, "max_level": 30, "charging": 0}, None)]
         calls = "".join("{struct a31_charge_state s={%s};const char*r=a31_charge_blocked(&s);puts(r?r:\"ok\");}\n"
                         % ",".join(".%s=%d" % item for item in {**good, **change}.items())
                         for change, _ in cases)

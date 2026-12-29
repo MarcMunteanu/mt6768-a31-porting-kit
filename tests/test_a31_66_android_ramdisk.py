@@ -32,7 +32,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_only_fstab_files_change_and_the_script_is_added(self):
         files = [(b"overlay.d", b""), (b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
         result = list(tool.entries(tool.transform(archive(files))))
-        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, b"TRAILER!!!"])
+        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, tool.BEAT_NAME, b"TRAILER!!!"])
         self.assertEqual(result[1][2], b"abc")
         self.assertEqual(result[4][2], tool.RC + tool.NO_MODEM_RC)
         for _, _, body in result[2:4]:
@@ -58,7 +58,7 @@ class AndroidRamdiskTests(unittest.TestCase):
         # A new zram disk has no size, so the size comes before the format.
         self.assertLess(script.index("/sys/block/%s/disksize" % tool.DISK), script.index("mke2fs"))
         self.assertNotIn("zram0", script)
-        self.assertNotIn("${", script.replace("$$", ""))
+        self.assertNotIn("${", script.replace("$$", "").replace("${MAGISKTMP}", ""))
         self.assertNotIn("by-name", script)
 
     def test_mounts_only_ram_and_the_copy_of_the_manifest(self):
@@ -109,6 +109,14 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertLess(release, block)
         self.assertLess(block, android.index("echo 0 > /sys/module/a31"))
         self.assertNotIn("$", command)
+
+    def test_heartbeat_needs_an_answer_of_android(self):
+        beat = tool.BEAT.decode()
+        self.assertEqual(beat.count("/heartbeat"), 1)
+        self.assertLess(beat.index("dumpsys -t 15 power | grep -q"), beat.index("echo 300 > $P/heartbeat"))
+        self.assertIn("on property:sys.boot_completed=1\n    start a31_beat\n", tool.RC.decode())
+        self.assertIn("service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh\n", tool.RC.decode())
+        self.assertNotIn("oneshot", tool.RC.decode())
 
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()
