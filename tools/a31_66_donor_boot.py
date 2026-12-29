@@ -41,6 +41,9 @@ FILESYSTEMS = (b"init_f2fs_fs", b"ext4_init_fs")
 NO_USER_DATA = b"initcall_blacklist=" + b",".join(FILESYSTEMS)
 # Kernel option of a31_66_storage_guard.py: refuse every write to the internal storage.
 BLOCK_WRITES = b"mmc_block.a31_readonly"
+# The only exception: a reserved part of the storage for /data, from a31_66_reserve.c. Always used together with the block.
+WINDOW = b"mmc_block.a31_window"
+WINDOW_FORMAT = re.compile(r"[1-9][0-9]*\+[1-9][0-9]*(,[1-9][0-9]*\+[1-9][0-9]*){0,3}")
 MAX_RESTART = 600
 # Every restart, also a panic, goes to the recovery partition with the log still in RAM.
 TO_RECOVERY = b"a31_diag_restart.to_recovery"
@@ -79,7 +82,14 @@ def check_filesystem_initcalls(symbols):
 
 
 def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_clocks=False,
-          block_writes=False):
+          block_writes=False, window=None):
+    if window is not None:
+        if kind != "boot" or not block_writes:
+            raise ValueError("a storage window needs an Android image that blocks all other writes")
+        if not WINDOW_FORMAT.fullmatch(window):
+            raise ValueError("storage window must be START+COUNT[,START+COUNT...]")
+        if WINDOW not in image:
+            raise ValueError("Image has no storage window")
     if block_writes and not diagnostics:
         raise ValueError("blocking writes requires diagnostics")
     if block_writes and BLOCK_WRITES not in image:
@@ -138,6 +148,8 @@ def build(donor, image, dtb, kind, diagnostics=True, restart_after=None, keep_cl
             options.append(KEEP_CLOCKS)
         if block_writes:
             options.append(BLOCK_WRITES + b"=1")
+        if window is not None:
+            options.append(WINDOW + b"=" + window.encode())
         keys = {opt.split(b"=", 1)[0] for opt in options}
         command = b" ".join([opt for opt in original.split() if opt.split(b"=", 1)[0] not in keys] + options)
         if len(command) >= stop - start:
@@ -173,6 +185,7 @@ def main():
     parser.add_argument("--keep-unused-clocks", action="store_true", help="add clk_ignore_unused (test only)")
     parser.add_argument("--block-writes", action="store_true",
                         help="refuse every write to the internal storage (always on for --kind boot)")
+    parser.add_argument("--data-window", metavar="START+COUNT", help="sectors of mmcblk0 that Android may use for /data")
     args = parser.parse_args()
     image, dtb, provenance = repack.matched_inputs(args.bundle, args.commit, ("EROFS_FS",))
     if args.kind == "recovery":
@@ -180,7 +193,7 @@ def main():
     output, report = build(args.donor.read_bytes(), image, dtb, args.kind,
                            restart_after=args.restart_after, keep_clocks=args.keep_unused_clocks,
                            # Android could have /data wiped on a kernel without the TEE driver (CT-031).
-                           block_writes=args.block_writes or args.kind == "boot")
+                           block_writes=args.block_writes or args.kind == "boot", window=args.data_window)
     args.out.write_bytes(output)
     args.report.write_text(json.dumps({**provenance, **report}, indent=2) + "\n")
     print(json.dumps(report, indent=2))

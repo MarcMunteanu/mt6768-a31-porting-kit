@@ -163,6 +163,18 @@ class DonorBootTests(unittest.TestCase):
                 tool.main()
         self.assertIs(build.call_args.kwargs["block_writes"], True)
 
+    def test_storage_window_needs_the_write_block(self, _):
+        ready = android() + tool.BLOCK_WRITES + tool.WINDOW
+        make = lambda **change: tool.build(donor(b"init\0"), **{**dict(image=ready, dtb=DTB, kind="boot", block_writes=True,
+                                                                         window="800+80,1600+16"), **change})[1]["cmdline"].split()
+        self.assertEqual(make()[-2:], ["mmc_block.a31_readonly=1", "mmc_block.a31_window=800+80,1600+16"])
+        for change in (dict(block_writes=False), dict(window="800"), dict(window="800+80 init=/x"), dict(window="1+1," * 4 + "1+1"),
+                       dict(image=android() + tool.BLOCK_WRITES)):
+            with self.assertRaisesRegex(ValueError, "window"):
+                make(**change)
+        with self.assertRaisesRegex(ValueError, "window"):
+            tool.build(donor(RECOVERY), ready, DTB, "recovery", block_writes=True, window="800+80")
+
     def test_diagnostic_options_replace_old_values(self, _):
         source = bytearray(donor(RECOVERY))
         cmd = b"base panic=99 log_buf_len=64K a31_diag_restart.restart_after=5"

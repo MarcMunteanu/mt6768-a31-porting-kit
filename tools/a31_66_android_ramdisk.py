@@ -3,7 +3,7 @@
 
 The fstab files inside the ramdisk change:
 - every ext4 partition on the eMMC is mounted read-only, without journal replay, check or formatting
-- /data becomes an empty ext4 file system on a compressed RAM disk; the real userdata partition is not mounted at all
+- /data becomes an ext4 file system of its own; the real userdata file system is not mounted at all
 One Magisk overlay script is added. It formats the RAM disk, hides the checkpoint state of the real /data and
 copies the Android errors to the kernel log, the only log that survives the restart. 6.6 has no modem driver yet, so the
 script also hides the radio HAL from Android and stops the services that would retry for ever.
@@ -25,7 +25,41 @@ BLOCK = "/by-name/"
 # Android uses zram0 for swap. zram1 has the same SELinux label as an ordinary RAM disk. "discard" gives the
 # memory of deleted files back.
 DISK = "zram1"
-DATA = "/dev/block/" + DISK + " /data ext4 noatime,nosuid,nodev,discard wait,formattable,latemount"
+# /data is always the device "a31data". a31_data.sh puts it on the reserved part of the storage (mmc_block.a31_window) if there is
+# one with the right label, and on an empty zram1 otherwise. fs_mgr must never format it.
+MAPPED = "a31data"
+DATA = "/dev/block/mapper/" + MAPPED + " /data ext4 noatime,nosuid,nodev wait,latemount"
+LABEL = "a31data66"
+SETUP_NAME = b"overlay.d/sbin/a31_data.sh"
+# The storage is never formatted here: a wrong window must not destroy anything. All other partitions are set read-only, too; the
+# kernel refuses writes to them anyway.
+SETUP = """#!/system/bin/sh
+exec > /dev/kmsg 2>&1
+D=/dev/block/mmcblk0p52
+for p in /dev/block/mmcblk0p*; do [ $p = $D ] || blockdev --setro $p; done
+W=$(cat /sys/module/mmc_block/parameters/a31_window)
+P=$(cat /sys/class/block/mmcblk0p52/start)
+E=$((P + $(cat /sys/class/block/mmcblk0p52/size)))
+T= ; at=0
+for w in $(echo $W | tr , ' '); do
+  s=${w%+*}; n=${w#*+}
+  [ $s -gt $P ] && [ $((s + n)) -le $E ] || { echo "A31 data: window $w is outside userdata"; T= ; break; }
+  T="$T linear $at $n $D $((s - P))"; at=$((at + n))
+done
+if [ -n "$T" ] && dmctl create @MAPPED@ $T; then
+  V=$(dmctl getpath @MAPPED@)
+  if [ "$(dd if=$V bs=1 skip=1144 count=16 2>/dev/null | tr -d '\\0')" = @LABEL@ ]; then
+    e2fsck -y $V; r=$?
+    if [ $r -lt 4 ]; then echo "A31 data: storage, $at sectors, check $r"; exit 0; fi
+  fi
+  echo "A31 data: the reserved storage is not usable"
+  dmctl delete @MAPPED@
+fi
+echo lz4 > /sys/block/@DISK@/comp_algorithm; echo 2G > /sys/block/@DISK@/disksize
+mke2fs -F -t ext4 -b 4096 -e continue /dev/block/@DISK@
+dmctl create @MAPPED@ linear 0 $(cat /sys/block/@DISK@/size) /dev/block/@DISK@ 0
+echo "A31 data: memory"
+""".replace("@MAPPED@", MAPPED).replace("@LABEL@", LABEL).replace("@DISK@", DISK).encode()
 RC_NAME = b"overlay.d/a31_66_test.rc"
 # The kernel restarts the phone when this script is silent (a31_66_diag_restart.py). It writes only after an answer of the system
 # server, for which it has to start programs and use binder. In CT-054 the kernel lived and Android could not start a program.
@@ -72,8 +106,7 @@ RC = b"""on early-init
     setprop persist.sys.disable_rescue true
 
 on early-fs
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo lz4 > /sys/block/zram1/comp_algorithm; echo 2G > /sys/block/zram1/disksize"
-    exec u:r:magisk:s0 root root -- /system/bin/mke2fs -F -t ext4 -b 4096 -e continue /dev/block/zram1
+    exec u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_data.sh
     exec u:r:magisk:s0 root root -- /system/bin/mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,rootcontext=u:object_r:vold_metadata_file:s0 tmpfs /metadata/vold
     start a31_66_log
 
@@ -250,7 +283,7 @@ def transform(ramdisk, modules=None, modem=None, sound=None):
     script = RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
-    added.append((BEAT_NAME, 0o100750, BEAT))
+    added += [(BEAT_NAME, 0o100750, BEAT), (SETUP_NAME, 0o100750, SETUP)]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]
