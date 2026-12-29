@@ -1,3 +1,8 @@
+# CT-057 update — 2026-12-29
+- Implementation 616718ffd06c4c9cd2f242dd24289ee1c330d9e4: MT6358-only reset masks repaired; focused local tests9/9 passed. Full cumulative CI NOT run: fork writes return403. No corrected artifact or boot image, no physical-reset verification.
+- Pre-change source reference: checkpoints/claude-before-mt6358-reset-20261229-da6bf7f. This does not guarantee device recovery.
+- Continue via [CT-057](steps/20261229-CT-057-mt6358-reset-repair.md); keep the phone-testing STOP below. Preserve previous hardware progress.
+
 # Resume checkpoint
 - Rule for every step: SYNC-POLICY.md (commit, journal, push to both repositories, `[skip ci]` on the main one).
 - STOP: the test phone hung with image 70 and is not recovered yet (CT-054). Do not flash images 68 to 70. Audit and required changes: CT-055 and CT-056 (button reset is off since image 30).
