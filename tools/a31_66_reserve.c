@@ -26,6 +26,8 @@ typedef unsigned int u32;
 #define EXTENT_LAST		0x1
 #define EXTENT_BAD		0x20e	/* unknown, delayed, encoded, inline */
 #define EXTENT_CRYPT		0x80
+/* f2fs reports blocks that have no place yet at this address. Such a file was formatted or punched. */
+#define NO_PLACE		(0xfffffff0ULL * 4096)
 
 struct extent { u64 logical, physical, length, r1[2]; u32 flags, r2[3]; };
 static struct { u64 start, length; u32 flags, mapped, count, r; struct extent e[EXTENTS]; } map;
@@ -115,7 +117,8 @@ static void show(long fd)
 		struct extent *e = &map.e[i];
 		u64 start = e->physical, length = e->length;
 
-		if (e->logical != next || e->flags & (EXTENT_BAD | EXTENT_CRYPT) || start % 4096 || length % 4096)
+		if (e->logical != next || e->flags & (EXTENT_BAD | EXTENT_CRYPT) || start % 4096 || length % 4096 ||
+		    start >= NO_PLACE)
 			stop("a piece is not usable", 0);
 		/* Join neighbours. */
 		while (i + 1 < map.mapped && map.e[i + 1].physical == start + length &&

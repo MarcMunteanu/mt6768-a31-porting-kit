@@ -68,6 +68,35 @@ class DisplayTests(unittest.TestCase):
             self.assertIn("mutex_lock(&a31->dsi_lock)", body)
             self.assertIn("mutex_unlock(&a31->dsi_lock)", body)
 
+    def test_android_draws_into_the_image_that_is_not_shown(self):
+        body = DRIVER[DRIVER.index("int a31_display_present("):]
+        body = body[:body.index("\n}\n")]
+        order = [body.index(x) for x in ("mutex_lock", "(a31->shown + 1) % a31->images", "draw(a31->screen.vaddr + next * a31->image_size",
+                                         "if (a31_ready(a31)) {", "a31->shown = next;", "a31_send_frame(", "mutex_unlock")]
+        self.assertEqual(order, sorted(order))
+        # A single image is only drawn when the panel has finished with it.
+        self.assertIn("next == a31->shown ? a31_ready(a31) : !a31->stuck", body)
+        # Partial updates need the image that they change.
+        for name in ("a31_plane_update", "a31_plane_disable"):
+            part = DRIVER[DRIVER.index("static void %s(" % name):]
+            part = part[:part.index("\n}\n")]
+            self.assertLess(part.index("a31->shown = 0;"), part.index("a31_send_frame("))
+            self.assertLess(part.index("a31_ready(a31)"), part.index("a31->shown = 0;"))
+
+    def test_the_gpu_driver_reports_the_real_clock(self):
+        power = (ROOT / "gpu/a31_gpu_power.c").read_text(encoding="utf-8")
+        mali = (ROOT / "gpu/mali/mali_kbase_config_platform.h").read_text(encoding="utf-8")
+        hertz = int(re.search(r"#define GPU_HZ\s+(\d+)UL", power).group(1))
+        for name in ("MAX", "MIN"):
+            self.assertEqual(int(re.search(r"GPU_FREQ_KHZ_%s (\d+)" % name, mali).group(1)) * 1000, hertz)
+
+    def test_all_images_fit_the_reserved_memory(self):
+        self.assertIn("min_t(size_t, resource_size(&fb) / a31->image_size, IMAGES)", DRIVER)
+        self.assertIn("devm_memremap(dev, a31->base, a31->images * a31->image_size,", DRIVER)
+        self.assertLess(DRIVER.index("resource_size(&fb) < a31->image_size"), DRIVER.index("a31->images = min_t"))
+        # LK of the SM-A315G reserves 0x22e0000 bytes.
+        self.assertGreaterEqual(0x22e0000 // (1088 * 4 * 2400), 2)
+
     def test_power_registers_are_never_written(self):
         self.assertNotRegex(DRIVER, r"wr\(a31, SPM")
 

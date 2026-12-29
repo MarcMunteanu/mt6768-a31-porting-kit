@@ -7,6 +7,11 @@
  * so this driver only copies pixels into LK's framebuffer and starts a frame,
  * with the register sequence of ddp_dsi_trigger() in Samsung's 4.14 tree.
  *
+ * LK reserves room for more than one image. Android draws into the one that the panel is
+ * not reading, so the copy does not have to wait for the transfer: together they took
+ * 18 to 19 ms, too long for 60 frames per second. DRM (TWRP) updates parts of an image
+ * and always uses the first one.
+ *
  * The only panel settings that it changes are the brightness and the high
  * brightness mode, which stays off. It never powers or resets the panel. If the
  * hardware is not in the expected state it only logs that state. No TE sync or
@@ -99,6 +104,7 @@
 
 #define FRAME_TIMEOUT_US	100000
 #define LOGGED_FRAMES		3
+#define IMAGES			2
 
 /* Order of the reg entries in a31-lk-display.dts. */
 enum { MMSYS, MUTEX, OVL0, OVL0_2L, RDMA0, DSI0, SPM, REG_COUNT };
@@ -126,6 +132,9 @@ struct a31_display {
 	void __iomem *regs[REG_COUNT];
 	struct iosys_map screen;
 	phys_addr_t base;
+	size_t image_size;
+	unsigned int images;	/* 1 if LK reserved less than expected */
+	unsigned int shown;	/* the image that the panel reads */
 	unsigned int pitch;
 	unsigned int ovl;
 	unsigned int layer;
@@ -335,7 +344,7 @@ static u32 a31_layer_format(u32 fourcc)
 	}
 }
 
-/* Show only our layer: opaque, full screen, from the start of LK's framebuffer. */
+/* Show only our layer: opaque, full screen, with one image of LK's framebuffer. */
 static void a31_set_layer(struct a31_display *a31, u32 fourcc)
 {
 	unsigned int block, n;
@@ -354,7 +363,7 @@ static void a31_set_layer(struct a31_display *a31, u32 fourcc)
 	wr(a31, a31->ovl, OVL_SRC_SIZE(n), a31->mode.vdisplay << 16 | a31->mode.hdisplay);
 	wr(a31, a31->ovl, OVL_OFFSET(n), 0);
 	wr(a31, a31->ovl, OVL_PITCH(n), OVL_CONST_BLEND | a31->pitch);
-	wr(a31, a31->ovl, OVL_ADDR(n), a31->base);
+	wr(a31, a31->ovl, OVL_ADDR(n), a31->base + a31->shown * a31->image_size);
 	wr(a31, a31->ovl, OVL_RDMA_CTRL(n), 1);
 }
 
@@ -392,15 +401,21 @@ static bool a31_ready(struct a31_display *a31)
 int a31_display_present(u32 fourcc, a31_draw_fn draw, const void *data)
 {
 	struct a31_display *a31 = smp_load_acquire(&a31_registered);
+	unsigned int next;
 	int ret = -EIO;
 
 	if (!a31)
 		return -ENODEV;
 	mutex_lock(&a31->dsi_lock);
-	if (a31_ready(a31)) {
-		draw(a31->screen.vaddr, a31->pitch, data);
-		a31_send_frame(a31, fourcc);
-		ret = 0;
+	next = (a31->shown + 1) % a31->images;
+	/* The panel may still read the other image. With only one, wait before drawing. */
+	if (next == a31->shown ? a31_ready(a31) : !a31->stuck) {
+		draw(a31->screen.vaddr + next * a31->image_size, a31->pitch, data);
+		if (a31_ready(a31)) {
+			a31->shown = next;
+			a31_send_frame(a31, fourcc);
+			ret = 0;
+		}
 	}
 	mutex_unlock(&a31->dsi_lock);
 	return ret;
@@ -431,6 +446,7 @@ static void a31_plane_update(struct drm_plane *plane, struct drm_atomic_state *s
 	iosys_map_incr(&dst, drm_fb_clip_offset(a31->pitch, fb->format, &damage));
 	drm_fb_memcpy(&dst, &a31->pitch, shadow->data, fb, &damage);
 	drm_gem_fb_end_cpu_access(fb, DMA_FROM_DEVICE);
+	a31->shown = 0;
 	a31_send_frame(a31, fb->format->format);
 unlock:
 	mutex_unlock(&a31->dsi_lock);
@@ -442,7 +458,8 @@ static void a31_plane_disable(struct drm_plane *plane, struct drm_atomic_state *
 
 	mutex_lock(&a31->dsi_lock);
 	if (a31_ready(a31)) {
-		iosys_map_memset(&a31->screen, 0, 0, a31->pitch * a31->mode.vdisplay);
+		iosys_map_memset(&a31->screen, 0, 0, a31->image_size);
+		a31->shown = 0;
 		a31_send_frame(a31, DRM_FORMAT_XRGB8888);
 	}
 	mutex_unlock(&a31->dsi_lock);
@@ -637,19 +654,21 @@ static int a31_check_hardware(struct device *dev, struct a31_display *a31)
 	};
 	a31->base = fb.start;
 	a31->pitch = ALIGN(a31->mode.hdisplay, 32) * 4;
+	a31->image_size = (size_t)a31->pitch * a31->mode.vdisplay;
 	if (a31->mode.hdisplay != A31_WIDTH || a31->mode.vdisplay != A31_HEIGHT ||
-	    resource_size(&fb) < a31->pitch * a31->mode.vdisplay)
+	    resource_size(&fb) < a31->image_size)
 		return dev_err_probe(dev, -ENODEV, "unexpected size %ux%u in %pR\n",
 				     a31->mode.hdisplay, a31->mode.vdisplay, &fb);
 
-	screen = devm_memremap(dev, a31->base, a31->pitch * a31->mode.vdisplay, MEMREMAP_WC);
+	a31->images = min_t(size_t, resource_size(&fb) / a31->image_size, IMAGES);
+	screen = devm_memremap(dev, a31->base, a31->images * a31->image_size, MEMREMAP_WC);
 	if (IS_ERR_OR_NULL(screen))
 		return screen ? PTR_ERR(screen) : -ENOMEM;
 	iosys_map_set_vaddr(&a31->screen, screen);
 	/* The stock driver keeps the DSI clock lane in high speed mode in command mode. */
 	wr(a31, DSI0, DSI_PHY_LCCON, rd(a31, DSI0, DSI_PHY_LCCON) | LC_HS_TX_EN);
-	pr_info("using ovl%u.%u mutex%u, framebuffer %pR\n", a31->ovl - OVL0, a31->layer,
-		a31->mutex, &fb);
+	pr_info("using ovl%u.%u mutex%u, %u images in framebuffer %pR\n", a31->ovl - OVL0,
+		a31->layer, a31->mutex, a31->images, &fb);
 	return 0;
 }
 

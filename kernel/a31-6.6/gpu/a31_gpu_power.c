@@ -4,8 +4,7 @@
  *
  * The order and the register values are the ones of Samsung's 4.14 tree
  * (mtk_gpufreq_core.c, clk-mt6768-pg.c and mali_kbase_config_mt6768.c). The GPU runs
- * at one fixed operating point: there is no frequency scaling yet, so the voltage is
- * the one that the stock table gives to a faster clock.
+ * at one fixed operating point of the stock table: there is no frequency scaling yet.
  *
  * Every wait has a limit. After a failed power-up the GPU stays off.
  */
@@ -23,8 +22,8 @@
 
 #include "a31_gpu.h"
 
-/* Stock table: 484 MHz needs 0.66875 V and 586 MHz needs 0.7 V. */
-#define GPU_HZ			484000000UL
+/* SEG_GPU_DVFS_FREQ16, VOLT16 and VSRAM11 of the stock table. */
+#define GPU_HZ			586000000UL
 #define VGPU_UV			700000
 #define VSRAM_UV		850000
 #define VOLT_STEP_UV		6250
