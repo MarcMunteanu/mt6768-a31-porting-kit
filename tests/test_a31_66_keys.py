@@ -19,7 +19,7 @@ class KeyTests(unittest.TestCase):
         self.assertIn("key < KP_KEYS && keypad->map[key]", DRIVER)
         self.assertIn("keypad->map[i] > KEY_MAX", DRIVER)
 
-    def test_volume_down_and_power_still_reset_a_stuck_phone(self):
+    def test_overlay_requests_two_key_reset_not_hardware_verification(self):
         self.assertIn("mediatek,long-press-mode = <2>;", OVERLAY)
         self.assertIn("power-off-time-sec = <0>;", OVERLAY)
         self.assertRegex(OVERLAY, r"home \{\s+linux,keycodes = <114>;")
