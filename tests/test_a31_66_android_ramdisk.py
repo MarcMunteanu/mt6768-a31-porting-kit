@@ -165,7 +165,28 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         script = (tool.RC + tool.NO_MODEM_RC).decode()
         for name in ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon"):
             self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
-        self.assertEqual(script.count("    stop "), 4)
+        self.assertEqual(script.count("    stop "), 5)
+
+    def test_the_video_service_stops_after_the_first_failure(self):
+        self.assertEqual(tool.RC.decode().count("on property:init.svc.vpud=restarting\n    stop vpud\n"), 1)
+        self.assertEqual(tool.RC.decode().count("    stop "), 1)
+
+    def test_bluetooth_replaces_the_vendor_module_and_needs_wifi(self):
+        wifi = {name: b"\x7fELF" for name in (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)}
+        bluetooth = {tool.BT_MODULE: b"\x7fELFbt"}
+        files = [(b"overlay.d", b""), (b"fstab.x", FSTAB.encode())]
+        result = {name: body for _, name, body in tool.entries(tool.transform(archive(files), wifi, bluetooth=bluetooth))}
+        self.assertEqual(result[b"overlay.d/sbin/bt_drv_connac1x.ko"], b"\x7fELFbt")
+        self.assertEqual(result[tool.RC_NAME], tool.RC + tool.WIFI_RC + tool.BT_RC + tool.NO_MODEM_RC)
+        self.assertNotIn("$", tool.BT_RC.decode().replace("${MAGISKTMP}", ""))
+        self.assertEqual(re.findall(r"^on .*", tool.BT_RC.decode(), re.M), ["on post-fs"])
+        command = shlex.split(next(line for line in tool.BT_RC.decode().split("\n") if "exec " in line))[-1]
+        self.assertLess(command.index("chcon"), command.index("-o bind"))
+        self.assertTrue(command.endswith(" /vendor/lib/modules/bt_drv_connac1x.ko"))
+        self.assertNotIn("insmod", command)
+        for arguments in ((None, bluetooth), (wifi, {"other": b"\x7fELF"})):
+            with self.assertRaises(ValueError):
+                tool.transform(archive(files), arguments[0], bluetooth=arguments[1])
 
     def test_wifi_modules_are_ready_before_the_vendor_loads_them(self):
         names = (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)
@@ -214,7 +235,7 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
                          ["on fs", "on post-fs", "on property:debug.a31.modem=3"])
         # With a modem Android keeps its radio HAL and the modem services.
         self.assertNotIn(tool.VINTF, script)
-        self.assertNotIn("    stop ", script)
+        self.assertEqual(re.findall("    stop (.*)", script), ["vpud"])
         # The modem must never start before the copies are in place.
         self.assertLess(script.index("/dev/a31_nv/ready\"\n"), script.index("insmod"))
         load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]

@@ -788,6 +788,11 @@ jobs:
           mkdir -p reports/a31-wifi-loadable
           echo "$wifi" > reports/a31-wifi-loadable/exit-code.txt
           test "$wifi" = 0 || echo "::warning::Wi-Fi modules failed"
+          bt=0
+          bash tools/a31_66_bt.sh || bt=$?
+          mkdir -p reports/a31-bt-loadable
+          echo "$bt" > reports/a31-bt-loadable/exit-code.txt
+          test "$bt" = 0 || echo "::warning::Bluetooth module failed"
           modem=0
           bash tools/a31_66_modem.sh || modem=$?
           mkdir -p reports/a31-modem-loadable

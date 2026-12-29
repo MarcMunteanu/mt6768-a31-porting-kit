@@ -126,6 +126,12 @@ service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
     seclabel u:r:magisk:s0
     disabled
 """.replace(b"@FSTAB@", FSTAB.encode())
+# 6.6 has no driver for the video block of the chip, so vpud ends at once and init starts it again every 5 s. Android uses its
+# software codecs.
+RC += b"""
+on property:init.svc.vpud=restarting
+    stop vpud
+"""
 # Sleep in steps ("freeze" with pm_test): the kernel wakes up by itself after 5 s. No step may run without the guard.
 #   setprop debug.a31.sleep 1   stops the programs, 2 also the devices, 3 also their interrupts
 SLEEP_STEPS = ("freezer", "devices", "platform")
@@ -180,6 +186,13 @@ on property:debug.a31.wifi=3
     b"@BIND@", " && ".join("/system/bin/mount -o bind /dev/a31_wifi/%s.ko /vendor/lib/modules/%s.ko" % pair
                            for pair in WIFI_REPLACES.items()).encode()).replace(
     b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in WIFI_DEPENDS).encode())
+# Optional Bluetooth module on top of the Wi-Fi ones. init.bt_drv.rc loads it by name after wmt_loader ("post-fs" is earlier). Without
+# /dev/stpbt the Bluetooth service crashes and starts again every 3 s as soon as an app asks for it.
+BT_MODULE = "bt_drv_connac1x"
+BT_RC = b"""
+on post-fs
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_bt && cp ${MAGISKTMP}/@NAME@.ko /dev/a31_bt && /system/bin/chcon u:object_r:vendor_file:s0 /dev/a31_bt/@NAME@.ko && /system/bin/mount -o bind /dev/a31_bt/@NAME@.ko /vendor/lib/modules/@NAME@.ko"
+""".replace(b"@NAME@", BT_MODULE.encode())
 # Optional modem modules, loaded during the boot since the modem stays alive (images 59 and 60). The vendor's services
 # ccci_mdinit and ccci_rpcd (class core) then find the driver and start the modem, and rild (class main) finds the modem.
 # Do not hold a log port (/dev/ccci_ccb_dhl) open here: before the start the driver waits 42 s for it to close (image 48).
@@ -272,15 +285,16 @@ def unsafe_lines(ramdisk):
             and (b"formattable" in line or b" /data " in line.replace(b"\t", b" "))]
 
 
-def transform(ramdisk, modules=None, modem=None, sound=None):
+def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None):
     """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files, modem and sound those in their lists."""
-    modules, modem, sound = modules or {}, modem or {}, sound or {}
+    modules, modem, sound, bluetooth = modules or {}, modem or {}, sound or {}, bluetooth or {}
     check(not modules or set(modules) == {*WIFI_DEPENDS, *WIFI_REPLACES}, "wrong set of Wi-Fi modules")
     check(not modem or set(modem) == set(MODEM_MODULES), "wrong set of modem modules")
     check(not sound or set(sound) == set(SOUND_MODULES), "wrong set of sound modules")
-    files = {**modules, **modem, **sound}
+    check(not bluetooth or modules and set(bluetooth) == {BT_MODULE}, "Bluetooth needs its module and the Wi-Fi modules")
+    files = {**modules, **modem, **sound, **bluetooth}
     check(all(body.startswith(b"\x7fELF") for body in files.values()), "a module is not an ELF file")
-    script = RC + (WIFI_RC if modules else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
+    script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
     added += [(BEAT_NAME, 0o100750, BEAT), (SETUP_NAME, 0o100750, SETUP)]
@@ -302,10 +316,10 @@ def transform(ramdisk, modules=None, modem=None, sound=None):
     return result
 
 
-def rebuild(boot, modules=None, modem=None, sound=None):
+def rebuild(boot, modules=None, modem=None, sound=None, bluetooth=None):
     info = parse_boot_v2(boot)
     page, start = info["page_size"], info["ramdisk_offset"]
-    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem, sound), 9, mtime=0)
+    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem, sound, bluetooth), 9, mtime=0)
     header = bytearray(boot[:page])
     struct.pack_into("<I", header, 16, len(ramdisk))
     out = bytes(header) + boot[page:start] + ramdisk + bytes(-len(ramdisk) % page) + boot[info["second_offset"]:]
@@ -320,10 +334,11 @@ def main():
     parser.add_argument("--wifi-modules", type=Path, nargs="+", metavar="KO", help="the seven Wi-Fi modules")
     parser.add_argument("--modem-modules", type=Path, nargs="+", metavar="KO", help="the eight modem modules")
     parser.add_argument("--sound-modules", type=Path, nargs="+", metavar="KO", help="the ten sound modules")
+    parser.add_argument("--bluetooth-module", type=Path, nargs=1, metavar="KO", help="the Bluetooth module")
     args = parser.parse_args()
-    modules, modem, sound = ({path.stem: path.read_bytes() for path in paths or ()}
-                             for paths in (args.wifi_modules, args.modem_modules, args.sound_modules))
-    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem, sound))
+    modules, modem, sound, bluetooth = ({path.stem: path.read_bytes() for path in paths or ()}
+                             for paths in (args.wifi_modules, args.modem_modules, args.sound_modules, args.bluetooth_module))
+    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem, sound, bluetooth))
 
 
 if __name__ == "__main__":
