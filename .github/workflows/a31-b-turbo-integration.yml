@@ -768,7 +768,7 @@ jobs:
           bash tools/a31_66_display.sh verify "$kernel"
           bash tools/a31_66_touch.sh verify "$kernel"
           bash tools/a31_66_battery.sh verify "$kernel"
-          bash tools/a31_66_keys.sh verify "$kernel"
+          bash tools/a31_66_keys.sh verify "$kernel" | tee reports/a31-mt6358-compiled-reset.txt
           bash tools/a31_66_rtc.sh verify "$kernel"
           bash tools/a31_66_cpufreq.sh verify "$kernel"
           python3 tools/a31_66_bpf_label.py verify "$kernel"
