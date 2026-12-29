@@ -1,3 +1,6 @@
+# CT-059 — local build tools operational
+- Rootless LLVM18.1.8 runs here; targeted ARM64 MT6358 key object compiled and compiled reset masks verified. See Guide0056/CT-059 for logs, package pins and SHA. No full integrated Image/boot yet; preserve physical-test STOP. Archives retain old source trees, current native source remains available.
+
 # CT-058 actual CI result
 - Owner repository builds enabled by current user instruction. Integration52490393737 failed before any step; no runner or logs. Need visible Actions annotation to identify platform startup blocker. Do not repeat blind builds or count CT-057 as accepted. See CT-058/Guide0055.
 

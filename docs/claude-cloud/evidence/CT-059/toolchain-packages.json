@@ -1,0 +1,92 @@
+[
+  {
+    "file": "bc_1.07.1-4_amd64.deb",
+    "fields": "Package: bc\nVersion: 1.07.1-4\nArchitecture: amd64",
+    "sha256": "d055a11f0f9c5f8fe78b31d502c01dfe46ddf9c24f753aaddadaaff95fcc75ad"
+  },
+  {
+    "file": "bison_2%3a3.8.2+dfsg-1+b2_amd64.deb",
+    "fields": "Package: bison\nVersion: 2:3.8.2+dfsg-1+b2\nArchitecture: amd64",
+    "sha256": "ce6eb1f7aad18850e32d223a68f54bcbe756d74f138c8ec5460ad9d220f4d335"
+  },
+  {
+    "file": "clang-18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: clang-18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "0476e0ebad77c0b91a1e3fd5344d79a185745703f954f44673cdf5ba7c88f800"
+  },
+  {
+    "file": "flex_2.6.4-8.2+b4_amd64.deb",
+    "fields": "Package: flex\nVersion: 2.6.4-8.2+b4\nArchitecture: amd64",
+    "sha256": "75f963765232c356d0a2fb70e780dfa9de2425aca036ec60eefb7fc98a2c905b"
+  },
+  {
+    "file": "libclang-common-18-dev_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: libclang-common-18-dev\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "ca27d5915b97ef559eb6b3f9b025f9b162cd89e76e96c9ae3b0c3b90ff15d766"
+  },
+  {
+    "file": "libclang-cpp18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: libclang-cpp18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "0d6b06b620b83d6936a504af7617812eb3a778ccc77d643a80de266992bf3ec9"
+  },
+  {
+    "file": "libclang1-18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: libclang1-18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "a4cac44bbe60786a1e98cd889b080bbcc95278da65b1d1e3b70879a03768a4a1"
+  },
+  {
+    "file": "libelf-dev_0.192-4_amd64.deb",
+    "fields": "Package: libelf-dev\nVersion: 0.192-4\nArchitecture: amd64",
+    "sha256": "7a67f944281523d6e3c55c1797449bab223b08665cc6ad8b51293056b65d9bd6"
+  },
+  {
+    "file": "libfl2_2.6.4-8.2+b4_amd64.deb",
+    "fields": "Package: libfl2\nVersion: 2.6.4-8.2+b4\nArchitecture: amd64",
+    "sha256": "4c6946a46df35fbf044a376f398499205d160d814806e9bec6cc7cc7cb554e77"
+  },
+  {
+    "file": "libgc1_1%3a8.2.8-1_amd64.deb",
+    "fields": "Package: libgc1\nVersion: 1:8.2.8-1\nArchitecture: amd64",
+    "sha256": "0279fc16692a3a4a6d5f84051f5e55fc721f3cbb0e2bbc052d8980888f18c698"
+  },
+  {
+    "file": "libllvm18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: libllvm18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "b7494ab739370262e8a2204cc1e24b74c7fab3adcc87c7812a7c208f3ccd229b"
+  },
+  {
+    "file": "libpfm4_4.13.0+git99-gc5587f9-1_amd64.deb",
+    "fields": "Package: libpfm4\nVersion: 4.13.0+git99-gc5587f9-1\nArchitecture: amd64",
+    "sha256": "55f0d470f5bdd63061593180c5b34bcb9cefdb09b4cfc9c67b3cb170b0162525"
+  },
+  {
+    "file": "libz3-4_4.13.3-1_amd64.deb",
+    "fields": "Package: libz3-4\nVersion: 4.13.3-1\nArchitecture: amd64",
+    "sha256": "71383373523ef62d47eccf660cf6535c3febcbb3f88e54cb7a43124014b57359"
+  },
+  {
+    "file": "lld-18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: lld-18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "61558585e38e50ed031dab35c68bf847342765d5eb6af6cf5903b7eef2bf164d"
+  },
+  {
+    "file": "llvm-18-linker-tools_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: llvm-18-linker-tools\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "3f703e020cb8968a2bfae2d42dbff32798f2f58f90dff89c6dc256d2f4a83e15"
+  },
+  {
+    "file": "llvm-18-runtime_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: llvm-18-runtime\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "d351c71c80eb451a123e220bec5dec8ff74a37272f41fc2aadf4ddfb72fcbf2a"
+  },
+  {
+    "file": "llvm-18_1%3a18.1.8-18+b1_amd64.deb",
+    "fields": "Package: llvm-18\nVersion: 1:18.1.8-18+b1\nArchitecture: amd64",
+    "sha256": "d9716c959a74d58d87c799bcc3aceee0150921e4e54dab3a8db82461d855024d"
+  },
+  {
+    "file": "m4_1.4.19-8_amd64.deb",
+    "fields": "Package: m4\nVersion: 1.4.19-8\nArchitecture: amd64",
+    "sha256": "221b3e224708c1da2a1a88b6824380593579b2254ae7d914afa14cbd5d343334"
+  }
+]

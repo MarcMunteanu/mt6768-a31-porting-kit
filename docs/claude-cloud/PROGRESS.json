@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-058: owner CI triggered but integration52490393737 failed before any step/runner. Need actual Actions annotation reason; full corrected build/artifact and physical reset pending.",
+  "waiting_for": "CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -495,6 +495,14 @@
       "steps_executed": 0,
       "runner_assigned": false,
       "precise_platform_reason": "not retrieved"
+    },
+    "local_arm64_object": {
+      "status": "pass",
+      "source_commit": "6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2",
+      "clang": "18.1.8",
+      "object_sha256": "3b2725a7135c391bb7f04d5403afc895fee62caa27bb2a1fc3651ca888261b7e",
+      "compiled_table_verified": true,
+      "full_integration": false
     }
   }
 }

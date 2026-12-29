@@ -1,0 +1,30 @@
+{
+  "scope": "targeted ARM64 PMIC key object only; not cumulative integration",
+  "source_commit": "6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2",
+  "toolchain": "Debian clang/LLD18.1.8",
+  "physical_test": false,
+  "full_kernel_build": false,
+  "steps": [
+    {
+      "command": [
+        "python3",
+        "$WORKSPACE/a31-reset-fix/tools/a31_66_pmic_reset.py",
+        "--source",
+        "$WORKSPACE/local-kernel-6.6/drivers/input/keyboard/mtk-pmic-keys.c"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "$WORKSPACE/local-kernel-6.6",
+        "O=$WORKSPACE/local-reset-build",
+        "ARCH=arm64",
+        "LLVM=1",
+        "gki_defconfig"
+      ],
+      "exit_code": 2
+    }
+  ]
+}
