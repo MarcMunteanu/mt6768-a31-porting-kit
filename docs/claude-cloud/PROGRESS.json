@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-057: source reset-mask repair locally tested; fork CI blocked by HTTP403. Full build, compiled corrected artifact, PMIC readback and physical reset pending. Phone still unrecovered; no new flash candidate.",
+  "waiting_for": "CT-058: owner CI triggered but integration52490393737 failed before any step/runner. Need actual Actions annotation reason; full corrected build/artifact and physical reset pending.",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -486,6 +486,15 @@
     "full_cumulative_ci_passed": false,
     "corrected_artifact_verified": false,
     "physical_reset_verified": false,
-    "fork_write_blocker": "HTTP403 Resource not accessible by integration"
+    "fork_write_blocker": "HTTP403 Resource not accessible by integration",
+    "owner_ci": {
+      "commit": "8fb51fe5fa7f931913947ea70d1c5cb96cf142d9",
+      "run_id": 52490393737,
+      "job_id": 162386793080,
+      "conclusion": "failure",
+      "steps_executed": 0,
+      "runner_assigned": false,
+      "precise_platform_reason": "not retrieved"
+    }
   }
 }

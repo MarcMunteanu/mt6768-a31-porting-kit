@@ -1,3 +1,6 @@
+# CT-058 actual CI result
+- Owner repository builds enabled by current user instruction. Integration52490393737 failed before any step; no runner or logs. Need visible Actions annotation to identify platform startup blocker. Do not repeat blind builds or count CT-057 as accepted. See CT-058/Guide0055.
+
 # CT-057 update — 2026-12-29
 - Implementation 616718ffd06c4c9cd2f242dd24289ee1c330d9e4: MT6358-only reset masks repaired; focused local tests9/9 passed. Full cumulative CI NOT run: fork writes return403. No corrected artifact or boot image, no physical-reset verification.
 - Pre-change source reference: checkpoints/claude-before-mt6358-reset-20261229-da6bf7f. This does not guarantee device recovery.
