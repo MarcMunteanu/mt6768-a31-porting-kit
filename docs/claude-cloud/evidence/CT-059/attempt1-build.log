@@ -1,0 +1,19 @@
+['python3', '$WORKSPACE/a31-reset-fix/tools/a31_66_pmic_reset.py', '--source', '$WORKSPACE/local-kernel-6.6/drivers/input/keyboard/mtk-pmic-keys.c']
+MT6358-only reset mapping checked; physical reset is NOT verified
+['make', '-C', '$WORKSPACE/local-kernel-6.6', 'O=$WORKSPACE/local-reset-build', 'ARCH=arm64', 'LLVM=1', 'gki_defconfig']
+make: Entering directory '$WORKSPACE/local-kernel-6.6'
+make[1]: Entering directory '$WORKSPACE/local-reset-build'
+  GEN     Makefile
+  HOSTCC  scripts/basic/fixdep
+  HOSTCC  scripts/kconfig/conf.o
+  HOSTCC  scripts/kconfig/confdata.o
+  HOSTCC  scripts/kconfig/expr.o
+  LEX     scripts/kconfig/lexer.lex.c
+  YACC    scripts/kconfig/parser.tab.[ch]
+bison: m4 subprocess failed: No such file or directory
+make[3]: *** [$WORKSPACE/local-kernel-6.6/scripts/Makefile.host:17: scripts/kconfig/parser.tab.h] Error 1
+make[2]: *** [$WORKSPACE/local-kernel-6.6/Makefile:715: gki_defconfig] Error 2
+make[1]: *** [$WORKSPACE/local-kernel-6.6/Makefile:252: __sub-make] Error 2
+make[1]: Leaving directory '$WORKSPACE/local-reset-build'
+make: *** [Makefile:252: __sub-make] Error 2
+make: Leaving directory '$WORKSPACE/local-kernel-6.6'

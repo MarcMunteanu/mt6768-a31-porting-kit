@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DRIVER = (ROOT / "kernel/a31-6.6/input/a31_keypad.c").read_text(encoding="utf-8")
 OVERLAY = (ROOT / "kernel/a31-6.6/dts/a31-keys.dts").read_text(encoding="utf-8")
 FLOW = (ROOT / ".github/workflows/a31-b-turbo-integration.yml").read_text(encoding="utf-8")
+SCRIPT = (ROOT / "tools/a31_66_keys.sh").read_text(encoding="utf-8")
 
 
 class KeyTests(unittest.TestCase):
@@ -20,24 +21,24 @@ class KeyTests(unittest.TestCase):
         self.assertIn("key < KP_KEYS && keypad->map[key]", DRIVER)
         self.assertIn("keypad->map[i] > KEY_MAX", DRIVER)
 
-    def test_volume_down_and_power_still_reset_a_stuck_phone(self):
+    def test_overlay_requests_two_key_reset_not_hardware_verification(self):
         self.assertIn("mediatek,long-press-mode = <2>;", OVERLAY)
         self.assertIn("power-off-time-sec = <0>;", OVERLAY)
         self.assertRegex(OVERLAY, r"home \{\s+linux,keycodes = <114>;")
 
-    def test_only_the_mt6358_gets_other_reset_bits(self):
-        table = "static const struct mtk_pmic_regs %s_regs = {\n\tA(MTK_PMIC_PWRKEY_RST),\n\tB(MTK_PMIC_HOMEKEY_RST),\n" \
+    def test_the_log_needs_the_corrected_table(self):
+        table = "static const struct mtk_pmic_regs mt6358_regs = {\n\tA(MTK_PMIC_PWRKEY_RST),\n\tB(MTK_PMIC_HOMEKEY_RST),\n" \
                 "\t.rst_lprst_mask = MTK_PMIC_RST_DU_MASK,\n};\n"
-        source = "".join(reset.WANTED) + table % "mt6323" + table % "mt6358" + reset.WRITE
-        result = reset.patch(source)
-        self.assertIn(table % "mt6323", result)
-        self.assertNotIn(table % "mt6358", result)
-        for name in ("PWRKEY_RST)", "HOMEKEY_RST)", "RST_DU_MASK,"):
-            self.assertEqual(result.count("MTK_PMIC_MT6331_" + name), 1)
-        self.assertTrue(result.endswith(reset.WRITE + reset.LOG))
-        for wrong in (result, source.replace("BIT(9)", "BIT(6)"), source.replace("mt6358", "mt6357")):
+        source = table + reset.WRITE
+        fixed = reset.repair(source)
+        result = reset.patch(fixed)
+        self.assertEqual(result, fixed + reset.LOG)
+        for wrong in (source, result, fixed.replace(reset.WRITE, ""), fixed.replace("mt6358", "mt6357")):
             with self.assertRaises(ValueError):
                 reset.patch(wrong)
+        # One writer, then the log, then the compiler.
+        steps = [SCRIPT.index(x) for x in ("a31_66_pmic_reset.py\" --source", "a31_66_key_reset.py", "keyboard/mtk-pmic-keys.o")]
+        self.assertEqual(steps, sorted(steps))
         # What the preloader leaves (0x325) must stay the same: both keys on, shortest time.
         self.assertEqual(0x325 & ~0x3300 | 0x300, 0x325)
 

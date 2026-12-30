@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-054: recover the phone (black, no answer, image 70). No new image before that. Then the changes listed in CT-055 and CT-056",
+  "waiting_for": "CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
   "physical_boot_verified": false,
   "physical_results": [
     {
@@ -478,5 +478,31 @@
     "journal": "steps/20261227T131500Z-CT-051-telephony.md"
   },
   "image_manifest": "evidence/image-manifest.json",
-  "sync_policy": "SYNC-POLICY.md"
+  "sync_policy": "SYNC-POLICY.md",
+  "pending_offline_implementation": {
+    "step": "CT-057",
+    "commit": "616718ffd06c4c9cd2f242dd24289ee1c330d9e4",
+    "local_focused_tests_passed": 9,
+    "full_cumulative_ci_passed": false,
+    "corrected_artifact_verified": false,
+    "physical_reset_verified": false,
+    "fork_write_blocker": "HTTP403 Resource not accessible by integration",
+    "owner_ci": {
+      "commit": "8fb51fe5fa7f931913947ea70d1c5cb96cf142d9",
+      "run_id": 52490393737,
+      "job_id": 162386793080,
+      "conclusion": "failure",
+      "steps_executed": 0,
+      "runner_assigned": false,
+      "precise_platform_reason": "not retrieved"
+    },
+    "local_arm64_object": {
+      "status": "pass",
+      "source_commit": "6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2",
+      "clang": "18.1.8",
+      "object_sha256": "3b2725a7135c391bb7f04d5403afc895fee62caa27bb2a1fc3651ca888261b7e",
+      "compiled_table_verified": true,
+      "full_integration": false
+    }
+  }
 }

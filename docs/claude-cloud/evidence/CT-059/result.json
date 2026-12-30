@@ -1,0 +1,82 @@
+{
+  "scope": "targeted ARM64 PMIC key object only; not cumulative integration",
+  "source_commit": "6b8fa3c7e38bbd7e08a5b8cfa49879c34f10b4b2",
+  "toolchain": "Debian clang/LLD18.1.8",
+  "physical_test": false,
+  "full_kernel_build": false,
+  "steps": [
+    {
+      "command": [
+        "python3",
+        "$WORKSPACE/a31-reset-fix/tools/a31_66_pmic_reset.py",
+        "--source",
+        "$WORKSPACE/local-kernel-6.6/drivers/input/keyboard/mtk-pmic-keys.c"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "$WORKSPACE/local-kernel-6.6",
+        "O=$WORKSPACE/local-reset-build",
+        "ARCH=arm64",
+        "LLVM=1",
+        "gki_defconfig"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "$WORKSPACE/local-kernel-6.6/scripts/config",
+        "--file",
+        "$WORKSPACE/local-reset-build/.config",
+        "-e",
+        "MFD_MT6397",
+        "-e",
+        "MTK_PMIC_WRAP",
+        "-e",
+        "INPUT_KEYBOARD",
+        "-e",
+        "KEYBOARD_MTK_PMIC"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "$WORKSPACE/local-kernel-6.6",
+        "O=$WORKSPACE/local-reset-build",
+        "ARCH=arm64",
+        "LLVM=1",
+        "olddefconfig"
+      ],
+      "exit_code": 0
+    },
+    {
+      "command": [
+        "make",
+        "-C",
+        "$WORKSPACE/local-kernel-6.6",
+        "O=$WORKSPACE/local-reset-build",
+        "ARCH=arm64",
+        "LLVM=1",
+        "-j4",
+        "drivers/input/keyboard/mtk-pmic-keys.o"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "status": "pass",
+  "object_sha256": "3b2725a7135c391bb7f04d5403afc895fee62caa27bb2a1fc3651ca888261b7e",
+  "object_size": 126320,
+  "config_sha256": "d328901e7a11c835135d84835e9fec863bf8c62b4fed04ef85bf08297b8d07a0",
+  "compiled_object_table_verified": true,
+  "compiled_register_masks": {
+    "power": "0x200",
+    "home": "0x100",
+    "timeout": "0x3000",
+    "register": "0x14c"
+  }
+}

@@ -8,10 +8,12 @@ case "$1" in
   configure)
     dir="$2/drivers/input/keyboard"
     grep -q 'mediatek,mt6358-keys' "$2/drivers/mfd/mt6397-core.c"
+    # Correct the MT6358 register mapping before compilation; other PMICs unchanged.
+    python3 "$(dirname "$0")/a31_66_pmic_reset.py" --source "$dir/mtk-pmic-keys.c"
     # Mode 2 must keep both reset bits; see a31-keys.dts.
     grep -q 'LP_DISABLE,' "$dir/mtk-pmic-keys.c"
     grep -A1 'case LP_TWOKEY:' "$dir/mtk-pmic-keys.c" | grep -q 'value |= kregs_home->rst_en_mask;'
-    # Linux uses the reset bits of older chips for the MT6358, which turns the button reset off (CT-056).
+    # Log the register after the driver writes it; this refuses a table that is not corrected (CT-056).
     python3 "$here/../../tools/a31_66_key_reset.py" "$dir/mtk-pmic-keys.c"
     cp "$here/input/a31_keypad.c" "$dir/"
     printf '\nobj-$(CONFIG_KEYBOARD_A31)\t+= a31_keypad.o\n' >> "$dir/Makefile"
@@ -59,6 +61,7 @@ P
     rm "$dtb.keys.dtbo"
     ;;
   verify)
+    python3 "$(dirname "$0")/a31_66_pmic_reset.py" --vmlinux "$2/vmlinux"
     for symbol in a31_keypad_probe mtk_pmic_keys_probe; do
       grep -E "[[:space:]][tT][[:space:]]$symbol$" "$2/System.map"
     done
