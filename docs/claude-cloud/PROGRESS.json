@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-063: image 74 with the charger mode fix, then a test on the phone. Owner CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
+  "waiting_for": "CT-064: image 75 from 7c6ae89 (Bluetooth fix), then Bluetooth and charging switched off on the phone. Owner CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
   "physical_boot_verified": false,
   "physical_results": [
     {

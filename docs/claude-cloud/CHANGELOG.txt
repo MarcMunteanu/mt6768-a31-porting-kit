@@ -595,3 +595,8 @@ CT-062 the owner's branch 3dc924f is joined, merge b70dda4 (Claude)
 
 CT-063 no heartbeat while the phone charges switched off, 1c8fa35 (Claude)
   Magisk loads no overlay in charger mode, so image 73 restarted after 600 s. Not run on a phone yet.
+
+CT-064 image 74 runs Android; Bluetooth aborts in Android; fix 7c6ae89 built, not run on a phone yet (Claude)
+  Image 74 3e1202ab, code 1c8fa35, written to boot, 17 partitions equal. Button reset register 0x325, both keys on; buttons not held yet.
+  The chip lists command 0x0c5a as supported and rejects it, so Android 16 aborts. The driver now hides it (kernel/a31-6.6/bt).
+  Charging switched off is still not tested: with the cable in, the phone started TWRP or Android instead of charger mode.
