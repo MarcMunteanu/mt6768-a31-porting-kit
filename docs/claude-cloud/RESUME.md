@@ -1,3 +1,6 @@
+# CT-063 - charger mode (2026-12-30)
+- 1c8fa35: the kernel does not start the heartbeat with androidboot.mode=charger. Next: image 74 from its CI build, see [CT-063](steps/20261230T173000Z-CT-063-charger-mode-heartbeat.md).
+
 # CT-062 - both branches joined (2026-12-30)
 - Merge b70dda4. CT-057 to CT-060 mean different work on each side, see [CT-062](steps/20261230T163000Z-CT-062-join-owner-branch.md). The test phone works and has image 73.
 

@@ -592,3 +592,6 @@ CT-061 the phone is recovered; image 73 restarts into TWRP after 600 s when it c
 
 CT-062 the owner's branch 3dc924f is joined, merge b70dda4 (Claude)
   One writer for the MT6358 reset bits, plus the register log. Fork only so far; not run on a phone.
+
+CT-063 no heartbeat while the phone charges switched off, 1c8fa35 (Claude)
+  Magisk loads no overlay in charger mode, so image 73 restarted after 600 s. Not run on a phone yet.
