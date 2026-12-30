@@ -600,3 +600,7 @@ CT-064 image 74 runs Android; Bluetooth aborts in Android; fix 7c6ae89 built, no
   Image 74 3e1202ab, code 1c8fa35, written to boot, 17 partitions equal. Button reset register 0x325, both keys on; buttons not held yet.
   The chip lists command 0x0c5a as supported and rejects it, so Android 16 aborts. The driver now hides it (kernel/a31-6.6/bt).
   Charging switched off is still not tested: with the cable in, the phone started TWRP or Android instead of charger mode.
+
+CT-065 image 75: Bluetooth switches on and stays on (Claude)
+  Image 75 9c9639c8, code 7c6ae89, written to boot, 17 partitions equal. 0 crashes, off and on three times.
+  Not proven yet: finding, pairing or playing sound with another device. Charging switched off is still not tested.
