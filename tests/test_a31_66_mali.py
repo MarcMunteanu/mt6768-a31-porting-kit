@@ -22,8 +22,14 @@ class MaliTests(unittest.TestCase):
 
     def test_the_power_is_fixed(self):
         text = (ROOT / "kernel/a31-6.6/gpu/a31_gpu_power.c").read_text(encoding="utf-8")
-        self.assertIn("700000", text)
-        self.assertIn("850000", text)
+        value = {n: int(v) for n, v in re.findall(r"#define (\w+_(?:HZ|UV))\s+(\d+)", text)}
+        # Samsung's table for the MT6768 (kHz: uV). 850000 uV for the memory is right up to 750000 uV.
+        stock = {586000: 700000, 611000: 706250, 637000: 712500, 663000: 725000, 690000: 737500, 716000: 750000}
+        self.assertEqual(stock[value["GPU_HZ"] // 1000], value["VGPU_UV"])
+        self.assertEqual(value["VSRAM_UV"], 850000)
+        self.assertTrue(100000 <= value["VSRAM_UV"] - value["VGPU_UV"] <= 250000)
+        platform = (ROOT / "kernel/a31-6.6/gpu/mali/mali_kbase_config_platform.h").read_text(encoding="utf-8")
+        self.assertEqual({int(x) for x in re.findall(r"GPU_FREQ_KHZ_M\w+ (\d+)", platform)}, {value["GPU_HZ"] // 1000})
 
     def test_the_gpu_never_runs_without_power(self):
         text = (ROOT / "kernel/a31-6.6/gpu/mali/mali_kbase_config_a31.c").read_text(encoding="utf-8")

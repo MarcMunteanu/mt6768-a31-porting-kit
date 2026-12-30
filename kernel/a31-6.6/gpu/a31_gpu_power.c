@@ -22,9 +22,12 @@
 
 #include "a31_gpu.h"
 
-/* SEG_GPU_DVFS_FREQ16, VOLT16 and VSRAM11 of the stock table. */
-#define GPU_HZ			586000000UL
-#define VGPU_UV			700000
+/*
+ * SEG_GPU_DVFS_FREQ11, VOLT11 and VSRAM11 of the stock table: the fastest point that keeps the
+ * lowest memory supply. The stock limit of the MT6768 is 823 MHz, and LK leaves 0.8 V here.
+ */
+#define GPU_HZ			716000000UL
+#define VGPU_UV			750000
 #define VSRAM_UV		850000
 #define VOLT_STEP_UV		6250
 

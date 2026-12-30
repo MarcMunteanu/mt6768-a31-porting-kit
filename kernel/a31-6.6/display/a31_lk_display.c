@@ -22,6 +22,8 @@
 #include <linux/backlight.h>
 #include <linux/clk.h>
 #include <linux/iopoll.h>
+#include <linux/ktime.h>
+#include <linux/math64.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
@@ -105,6 +107,7 @@
 #define FRAME_TIMEOUT_US	100000
 #define LOGGED_FRAMES		3
 #define IMAGES			2
+#define TIMED_FRAMES		600
 
 /* Order of the reg entries in a31-lk-display.dts. */
 enum { MMSYS, MUTEX, OVL0, OVL0_2L, RDMA0, DSI0, SPM, REG_COUNT };
@@ -135,6 +138,8 @@ struct a31_display {
 	size_t image_size;
 	unsigned int images;	/* 1 if LK reserved less than expected */
 	unsigned int shown;	/* the image that the panel reads */
+	unsigned int timed;	/* images copied since the last report */
+	u64 copy_ns, copy_max_ns;
 	unsigned int pitch;
 	unsigned int ovl;
 	unsigned int layer;
@@ -387,6 +392,21 @@ static void a31_send_frame(struct a31_display *a31, u32 fourcc)
 	a31_log_state(a31, "after frame");
 }
 
+/* What the copy costs, now and then: the panel could read the buffer of the GPU instead. */
+static void a31_count_copy(struct a31_display *a31, u64 ns)
+{
+	a31->copy_ns += ns;
+	a31->copy_max_ns = max(a31->copy_max_ns, ns);
+	if (++a31->timed < TIMED_FRAMES)
+		return;
+	pr_info("copy of an image: %llu us, longest %llu us\n",
+		div_u64(a31->copy_ns, TIMED_FRAMES * NSEC_PER_USEC),
+		div_u64(a31->copy_max_ns, NSEC_PER_USEC));
+	a31->timed = 0;
+	a31->copy_ns = 0;
+	a31->copy_max_ns = 0;
+}
+
 /* The previous frame must end before the framebuffer or the layer changes. */
 static bool a31_ready(struct a31_display *a31)
 {
@@ -410,7 +430,10 @@ int a31_display_present(u32 fourcc, a31_draw_fn draw, const void *data)
 	next = (a31->shown + 1) % a31->images;
 	/* The panel may still read the other image. With only one, wait before drawing. */
 	if (next == a31->shown ? a31_ready(a31) : !a31->stuck) {
+		u64 start = ktime_get_ns();
+
 		draw(a31->screen.vaddr + next * a31->image_size, a31->pitch, data);
+		a31_count_copy(a31, ktime_get_ns() - start);
 		if (a31_ready(a31)) {
 			a31->shown = next;
 			a31_send_frame(a31, fourcc);
