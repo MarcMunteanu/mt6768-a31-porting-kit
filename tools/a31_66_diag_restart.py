@@ -18,6 +18,8 @@ a31_diag_restart.heartbeat=SECONDS (60 to 600) restarts the phone unless somethi
 starts the time again; it cannot be turned off. Android writes it only while its services answer (a31_beat.sh), so a phone that
 is half alive, as in CT-054, also restarts. The hardware watchdog is the second way out: Android cannot stop it any more, the
 kernel feeds it, and it is not fed when the heartbeat is lost and the timer did not restart the phone.
+When the phone charges switched off (androidboot.mode=charger from LK) the heartbeat does not start: Magisk loads no overlay there,
+so nothing could write it (CT-061). The watchdog, the panic restart and the buttons stay.
 """
 import argparse
 from pathlib import Path
@@ -262,6 +264,22 @@ static const struct kernel_param_ops a31_heartbeat_ops = {
 };
 module_param_cb(heartbeat, &a31_heartbeat_ops, &heartbeat, 0644);
 
+/* LK adds this option when the phone starts only to charge. */
+static bool __init a31_charger_mode(const char *line)
+{
+	static const char mode[] = "androidboot.mode=charger";
+	const char *at = line;
+
+	while ((at = strstr(at, mode))) {
+		const char *end = at + sizeof(mode) - 1;
+
+		if ((at == line || at[-1] == ' ') && (!*end || *end == ' '))
+			return true;
+		at = end;
+	}
+	return false;
+}
+
 static int __init a31_diag_restart_init(void)
 {
 	if (!of_machine_is_compatible("samsung,a31"))
@@ -270,7 +288,9 @@ static int __init a31_diag_restart_init(void)
 	hrtimer_init(&beat_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL_HARD);
 	beat_timer.function = a31_beat_expired;
 	WRITE_ONCE(beat_ready, true);
-	if (heartbeat) {
+	if (heartbeat && a31_charger_mode(saved_command_line)) {
+		pr_info("charger mode, no heartbeat needed\n");
+	} else if (heartbeat) {
 		a31_beat(heartbeat);
 		pr_info("heartbeat needed every %u s\n", heartbeat);
 	}
@@ -371,6 +391,7 @@ def verify(kernel):
     check((NAME + ".stay_awake").encode() in image, "stay awake parameter absent from Image")
     check((NAME + ".sleep_guard").encode() in image, "sleep guard parameter absent from Image")
     check((NAME + ".heartbeat").encode() in image, "heartbeat parameter absent from Image")
+    check(b"charger mode, no heartbeat" in image, "charger mode check absent from Image")
     symbols = {line.split()[-1] for line in (kernel / "System.map").read_text().splitlines()}
     check({"a31_diag_expired", "a31_restart_target", "a31_stay_awake_init", "a31_sleep_event",
            "a31_beat_expired", "a31_beat_lost"} <= symbols, "restart handler not linked")

@@ -1,3 +1,6 @@
+import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -60,6 +63,25 @@ class DiagRestartTests(unittest.TestCase):
         # The timer exists before a write can start it.
         self.assertLess(tool.SOURCE.index("beat_timer.function ="), tool.SOURCE.index("WRITE_ONCE(beat_ready, true)"))
 
+    def test_charger_mode_starts_without_a_heartbeat(self):
+        # Magisk does not load its overlay in that mode, so nothing could write the heartbeat (CT-061).
+        self.assertIn("if (heartbeat && a31_charger_mode(saved_command_line)) {\n\t\tpr_info(\"charger mode, no heartbeat needed", tool.SOURCE)
+        self.assertIn("\t} else if (heartbeat) {\n\t\ta31_beat(heartbeat);", tool.SOURCE)
+        # A later write still starts the timer.
+        self.assertLess(tool.SOURCE.index("WRITE_ONCE(beat_ready, true)"), tool.SOURCE.index("a31_charger_mode(saved_command_line)"))
+
+    @unittest.skipUnless(shutil.which("cc"), "needs a C compiler")
+    def test_only_the_whole_charger_option_counts(self):
+        code = re.search(r"static bool __init a31_charger_mode\(.*?\n}\n", tool.SOURCE, re.S).group()
+        source = self.kernel / "mode.c"
+        source.write_text("#include <stdbool.h>\n#include <stdio.h>\n#include <string.h>\n#define __init\n" + code +
+                          "int main(int c, char **v) { return c == 2 ? a31_charger_mode(v[1]) : 9; }\n")
+        subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", str(source), "-o", str(self.kernel / "mode")], check=True)
+        mode = "androidboot.mode=charger"
+        for line, wanted in ((mode, 1), ("a " + mode + " b", 1), ("a=1 " + mode, 1), (mode + "x " + mode, 1), ("", 0),
+                             ("androidboot.mode=normal", 0), (mode + "x", 0), ("x" + mode, 0), ("androidboot.mode=charge", 0)):
+            self.assertEqual(subprocess.run([str(self.kernel / "mode"), line]).returncode, wanted, line)
+
     def test_is_off_by_default_and_limited_to_the_a31(self):
         self.assertIn('if (!of_machine_is_compatible("samsung,a31"))\n\t\treturn 0;', tool.SOURCE)
         self.assertIn("if (!restart_after)\n\t\treturn 0;", tool.SOURCE)
@@ -87,7 +109,7 @@ class DiagRestartTests(unittest.TestCase):
     def test_verify_needs_code_parameter_and_symbol(self):
         boot = self.kernel / "arch/arm64/boot"
         boot.mkdir(parents=True)
-        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0a31_diag_restart.stay_awake\0a31_diag_restart.sleep_guard\0a31_diag_restart.heartbeat\0"
+        good = b"A31 diag: \0timed restart, system_state\0a31_diag_restart.restart_after\0a31_diag_restart.stay_awake\0a31_diag_restart.sleep_guard\0a31_diag_restart.heartbeat\0charger mode, no heartbeat\0"
         (boot / "Image").write_bytes(good)
         (self.kernel / "System.map").write_text("ffff t a31_diag_expired\nffff t a31_restart_target\nffff t a31_stay_awake_init\nffff t a31_sleep_event\nffff t a31_beat_expired\nffff T a31_beat_lost\n")
         tool.verify(self.kernel)
