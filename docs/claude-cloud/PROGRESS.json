@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
+  "waiting_for": "CT-062: fork CI of the joined branches, then the heartbeat in charger mode (CT-061). Owner CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
   "physical_boot_verified": false,
   "physical_results": [
     {

@@ -1,3 +1,6 @@
+# CT-062 - both branches joined (2026-12-30)
+- Merge b70dda4. CT-057 to CT-060 mean different work on each side, see [CT-062](steps/20261230T163000Z-CT-062-join-owner-branch.md). The test phone works and has image 73.
+
 # CT-059 — local build tools operational
 - Rootless LLVM18.1.8 runs here; targeted ARM64 MT6358 key object compiled and compiled reset masks verified. See Guide0056/CT-059 for logs, package pins and SHA. No full integrated Image/boot yet; preserve physical-test STOP. Archives retain old source trees, current native source remains available.
 

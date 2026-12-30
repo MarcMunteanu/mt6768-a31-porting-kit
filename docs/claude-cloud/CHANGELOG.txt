@@ -589,3 +589,6 @@ CT-056 volume down + power reset is turned off by the 6.6 key driver; confirmed 
 
 CT-061 the phone is recovered; image 73 restarts into TWRP after 600 s when it charges switched off (Claude)
   No heartbeat in charger mode. Read-only test, nothing written.
+
+CT-062 the owner's branch 3dc924f is joined, merge b70dda4 (Claude)
+  One writer for the MT6358 reset bits, plus the register log. Fork only so far; not run on a phone.
