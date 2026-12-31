@@ -624,3 +624,7 @@ CT-069 image 77 on the phone: 1028 of 1033 images in the right rhythm, about 61 
 CT-070  Image 78 (940b26b) on SM-A315G
   Starts; the three kernel warnings of CT-069 are gone in 19 minutes; 1110 of 1112 images at 16 ms.
   App boost and MGLRU measured: no clear gain, both stay off. Correction: MGLRU was not on in this boot.
+
+7cc62b5..50edf97  CT-071  Sensors as modules (compiled, not tested on a phone)
+  SCP driver of the donor and Samsung's sensor hub from 4.14, with an own clock file that changes no voltage.
+  Loaded only when the shell asks for it; the request is removed before the load, so a crash cannot repeat.
