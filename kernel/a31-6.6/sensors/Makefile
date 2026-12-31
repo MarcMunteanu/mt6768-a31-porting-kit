@@ -5,6 +5,8 @@ ccflags-y += -I$(src)/scp -I$(src)/scp/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
+# Last, so that it adds the declarations of mtk_tinysys_ipi.h and hides no header of this kernel.
+ccflags-y += -idirafter $(DEVICE_MODULES_PATH)/include
 ccflags-y += -DCONFIG_MTK_TINYSYS_SCP_SUPPORT=1 -DCONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT=1 -DCONFIG_MTK_TINYSYS_SCP_LOGGER_SUPPORT=1
 ccflags-y += -DCONFIG_SHUB=1 -DCONFIG_SHUB_MODULE=1 -DCONFIG_SHUB_MTK=1 -DCONFIG_SHUB_AP_STATUS_CMD=1
 # Both sources print sizes with %d.
