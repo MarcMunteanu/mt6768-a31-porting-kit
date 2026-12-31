@@ -629,3 +629,7 @@ CT-070  Image 78 (940b26b) on SM-A315G
   Image 79 (7e9be8d7) packaged from 50edf97, not written to a phone yet.
   SCP driver of the donor and Samsung's sensor hub from 4.14, with an own clock file that changes no voltage.
   Loaded only when the shell asks for it; the request is removed before the load, so a crash cannot repeat.
+
+CT-072  Image 79 (50edf97) on SM-A315G
+  Starts with and without the sensor modules. SCP ready; accelerometer, gyroscope and magnetometer give live values in Android.
+  Screen rotation and the light sensor are not verified yet. Off by default.
