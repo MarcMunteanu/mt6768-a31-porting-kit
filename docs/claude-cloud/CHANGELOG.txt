@@ -638,3 +638,7 @@ CT-072  Image 79 (50edf97) on SM-A315G
   The shade needs 44 to 53 ms per image. Keyboard and Google services compiled on the phone; likely a small gain, not proven.
   New: debug.a31.uiboost, boost values 50 and 60, and a file that keeps the choice. The boost test of CT-070 stayed below the needed 41 %.
   Image 80 (a3dc969c) packaged with the kernel of image 79, not written to a phone.
+
+7938d6d  CT-074  Image 80 (6c6d33d) on SM-A315G
+  Starts. debug.a31.uiboost 60 loses about 11 % less time while the shade opens; apps do not start faster. CT-073 is corrected.
+  The choice in /data/local/tmp/a31_boost was not applied at boot; fixed. Image 81 (38cc3e00) packaged, not written to a phone.
