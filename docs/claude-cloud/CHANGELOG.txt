@@ -608,3 +608,7 @@ CT-065 image 75: Bluetooth switches on and stays on (Claude)
 CT-066 performance baseline with image 75; GPU at 716 MHz in 24266a0, not run on a phone yet (Claude)
   The CPU is at its stock maximum. Slow: GPU at 586 of 823 MHz, a CPU copy of each image, 34 ms per small synchronous write.
   MGLRU turned on through device_config; no gain proven.
+
+CT-067 image 76 on the phone: GPU at 716 MHz without faults, GPU time per image 7 -> 5 ms (Claude)
+  Scrolling stays at about 52 images per second: the present fences broke the rhythm of SurfaceFlinger, not the CPU copy.
+  Fix e371bdf, not run on a phone yet.
