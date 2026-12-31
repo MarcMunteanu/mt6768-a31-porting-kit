@@ -616,3 +616,6 @@ CT-067 image 76 on the phone: GPU at 716 MHz without faults, GPU time per image 
 CT-068 image 77 (e371bdf) for the SM-A315G test phone and a separate test image for SM-A315F, not run on a phone yet (Claude)
   The A315F image has no storage window: /data is in memory and every write to the internal storage is refused.
   Image 76 ran 12 h 52 min without a restart or a GPU fault.
+
+CT-069 image 77 on the phone: 1028 of 1033 images in the right rhythm, about 61 per second (76: 638 of 956) (Claude)
+  Fix 68ce049 for three kernel errors (GPU memory count, double MMC trace, EROFS call traces) and less logging after the boot. Not run on a phone yet.
