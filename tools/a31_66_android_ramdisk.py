@@ -143,6 +143,7 @@ service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
 #   setprop debug.a31.boost N    least CPU speed for the open app (cpuctl top-app), one of BOOSTS in %
 #   setprop debug.a31.uiboost N  the same for the group of the notification shade and SurfaceFlinger (cpuctl foreground)
 # A small CPU has 420 of 1024 of the speed of a large one, so only values above 41 % move a task to a large CPU.
+# init expands the arguments of exec twice, so the choices are written out without a shell variable (image 80).
 # Nothing is changed at boot unless the shell left a file: the lines "app=N" and "ui=N" in /data/local/tmp/a31_boost.
 INFO = " ".join(("/dev/cpuctl/*/cpu.uclamp.*", "/dev/cpuset/*/cpus", "/sys/block/mmcblk0/queue/*", "/sys/block/dm-0/queue/read_ahead_kb",
                  "/sys/block/zram0/comp_algorithm", "/sys/block/zram0/disksize", "/sys/block/zram0/mm_stat",
@@ -161,8 +162,9 @@ on property:debug.a31.%s=%d
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > /dev/cpuctl/%s/cpu.uclamp.min; grep -H . /dev/cpuctl/%s/cpu.uclamp.min > /dev/kmsg"
 """ % (name, value, value, group, group) for name, group in BOOST_GROUPS.items() for value in BOOSTS) + """
 on property:sys.boot_completed=1
-    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "for v in @VALUES@; do grep -qsx app=$$v @FILE@ && setprop debug.a31.boost $$v; grep -qsx ui=$$v @FILE@ && setprop debug.a31.uiboost $$v; done"
-""".replace("@VALUES@", " ".join(map(str, BOOSTS))).replace("@FILE@", BOOST_FILE)).encode()
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "@CHOICES@"
+""".replace("@CHOICES@", "; ".join("grep -qsx %s=%d %s && setprop debug.a31.%s %d" % (key, value, BOOST_FILE, name, value)
+                                   for key, name in (("app", "boost"), ("ui", "uiboost")) for value in BOOSTS))).encode()
 RC += SPEED_RC
 # 6.6 has no driver for the video block of the chip, so vpud ends at once and init starts it again every 5 s. Android uses its
 # software codecs.
