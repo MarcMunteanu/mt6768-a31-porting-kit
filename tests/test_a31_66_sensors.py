@@ -42,6 +42,7 @@ shub-$(CONFIG_SHUB_LSI) += vendor/shub_lsi.o
 obj-$(CONFIG_SHUB) += shub.o
 """
 HEADER = "".join('#include "../../misc/mediatek/scp/mt6768/%s"\n' % name for name in ("scp_helper.h", "scp_ipi.h", "scp_excep.h"))
+LIGHT = "\tmemcpy(&sensor_value->lux, dataframe + *index, offset_raw_data);\n"
 CLASS = 'sensors_class = class_create(THIS_MODULE, "sensors");\n'
 
 
@@ -84,7 +85,7 @@ class SensorsTest(unittest.TestCase):
             files = {scp / "cm4/scp_dvfs.c": "", scp / "cm4/scp_dvfs.h": "", scp / "cm4/Makefile": "", scp / "include/scp.h": "",
                      scp / "cm4/scp_feature_define.h": "#define ENABLE_SCP_EMI_PROTECTION\t(1)\n", scp / "cm4/v01/scp_helper.c": HELPER,
                      hub / "Makefile": MAKEFILE, hub / "vendor/shub_mtk.h": HEADER, hub / "comm/shub_iio.c": IIO,
-                     hub / "utility/sensor_core.c": CLASS * 3, hub / "utility/shub_dev_core.c": CLASS}
+                     hub / "sensor/light.c": LIGHT, hub / "sensor/light_cct.c": LIGHT, hub / "utility/sensor_core.c": CLASS * 3, hub / "utility/shub_dev_core.c": CLASS}
             for path, text in files.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)

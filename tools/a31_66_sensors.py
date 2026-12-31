@@ -64,6 +64,11 @@ def shub_iio(text):
                 "\tif (!iio_device_claim_buffer_mode(indio_dev)) {\n\t\tiio_push_to_buffers(indio_dev, buf);\n\t\tiio_device_release_buffer_mode(indio_dev);\n\t}")
 
 
+def shub_light(text):
+    # lux, cct and raw_lux come together. The copy starts at the first field and is meant for all three.
+    return once(text, "memcpy(&sensor_value->lux, dataframe + *index, offset_raw_data);", "memcpy(sensor_value, dataframe + *index, offset_raw_data);")
+
+
 def shub_makefile(text):
     """The object list of Samsung's Makefile, with the parts that the A31 has."""
     objects = []
@@ -81,6 +86,8 @@ SCP_EDITS = {"scp_feature_define.h": scp_features, "v01/scp_helper.c": scp_helpe
 SHUB_EDITS = {
     "vendor/shub_mtk.h": shub_mtk_header,
     "comm/shub_iio.c": shub_iio,
+    "sensor/light.c": shub_light,
+    "sensor/light_cct.c": shub_light,
     "utility/sensor_core.c": lambda text: times(text, 3, CLASS, "class_create("),
     "utility/shub_dev_core.c": lambda text: once(text, CLASS, "class_create("),
 }
