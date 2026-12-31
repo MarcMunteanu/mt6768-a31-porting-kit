@@ -42,4 +42,8 @@ jobs:
           grep -hoE '[^/]+\.[ch]:[0-9]+:[0-9]+: (fatal )?error: .*' sensors.log | sort -u | head -9 |
             while read -r line; do echo "::error::$line"; done
           test "$status" = 0 || tail -30 sensors.log
+          other="$(grep -E '\*\*\*|ERROR|FATAL|No such|not found|SystemExit|expected [0-9]' sensors.log | head -12 | cut -c1-300 || true)"
+          test "$status" = 0 || echo "::error::${other//$'\n'/%0A}"
+          last="$(tail -12 sensors.log | cut -c1-300)"
+          test "$status" = 0 || echo "::error::${last//$'\n'/%0A}"
           exit "$status"
