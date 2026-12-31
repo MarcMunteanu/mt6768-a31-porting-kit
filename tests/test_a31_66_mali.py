@@ -20,6 +20,10 @@ class MaliTests(unittest.TestCase):
         # The size of the structure no longer includes the first element.
         self.assertNotIn("count - 1", edits["mali_kbase_softjobs.c"])
 
+    def test_page_tables_leave_both_counters(self):
+        new = {name: new for name, _, new, _ in tool.EDITS}["mmu/mali_kbase_mmu.c"]
+        self.assertLess(new.index("kbase_trace_gpu_mem_usage_dec(kbdev, mmut->kctx, 1);"), new.index("kbase_mmu_free_pgd("))
+
     def test_the_power_is_fixed(self):
         text = (ROOT / "kernel/a31-6.6/gpu/a31_gpu_power.c").read_text(encoding="utf-8")
         value = {n: int(v) for n, v in re.findall(r"#define (\w+_(?:HZ|UV))\s+(\d+)", text)}

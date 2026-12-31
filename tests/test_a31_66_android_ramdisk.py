@@ -65,7 +65,8 @@ class AndroidRamdiskTests(unittest.TestCase):
         self.assertLess(setup.index("/sys/block/%s/disksize" % tool.DISK), setup.index("mke2fs"))
         self.assertNotIn("@", setup)
         self.assertLess(script.index("a31_data.sh"), script.index("on post-fs-data"))
-        self.assertNotIn("zram0", script)
+        # The settings for speed are only read there.
+        self.assertNotIn("zram0", script.replace(tool.SPEED_RC.decode(), ""))
         self.assertNotIn("${", script.replace("$$", "").replace("${MAGISKTMP}", ""))
         self.assertNotIn("by-name", script)
 
@@ -157,19 +158,29 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         beat = tool.BEAT.decode()
         self.assertEqual(beat.count("/heartbeat"), 1)
         self.assertLess(beat.index("dumpsys -t 15 power | grep -q"), beat.index("echo 300 > $P/heartbeat"))
-        self.assertIn("on property:sys.boot_completed=1\n    start a31_beat\n", tool.RC.decode())
+        self.assertIn("on property:sys.boot_completed=1\n    start a31_beat\n    stop a31_66_log\n    start a31_66_crash\n", tool.RC.decode())
         self.assertIn("service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh\n", tool.RC.decode())
         self.assertNotIn("oneshot", tool.RC.decode())
+
+    def test_speed_settings_are_only_read_or_set_to_fixed_values(self):
+        script = tool.SPEED_RC.decode()
+        commands = [shlex.split(line)[-1] for line in script.split("\n") if "exec" in line]
+        self.assertEqual(len(commands), 1 + len(tool.BOOSTS))
+        self.assertNotIn("$", script)
+        self.assertEqual(re.findall(r"> (\S+)", commands[0].replace(";", " ")), ["/data/local/tmp/a31_info.txt"])
+        for value, command in zip(tool.BOOSTS, commands[1:]):
+            self.assertTrue(command.startswith("echo %d > /dev/cpuctl/top-app/cpu.uclamp.min; " % value))
+        self.assertLessEqual(max(tool.BOOSTS), 100)
 
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()
         for name in ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon"):
             self.assertIn("on property:init.svc.%s=restarting\n    stop %s\n" % (name, name), script)
-        self.assertEqual(script.count("    stop "), 5)
+        self.assertEqual(script.count("    stop "), 6)
 
     def test_the_video_service_stops_after_the_first_failure(self):
         self.assertEqual(tool.RC.decode().count("on property:init.svc.vpud=restarting\n    stop vpud\n"), 1)
-        self.assertEqual(tool.RC.decode().count("    stop "), 1)
+        self.assertEqual(tool.RC.decode().count("    stop "), 2)
 
     def test_bluetooth_replaces_the_vendor_module_and_needs_wifi(self):
         wifi = {name: b"\x7fELF" for name in (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)}
@@ -235,7 +246,7 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
                          ["on fs", "on post-fs", "on property:debug.a31.modem=3"])
         # With a modem Android keeps its radio HAL and the modem services.
         self.assertNotIn(tool.VINTF, script)
-        self.assertEqual(re.findall("    stop (.*)", script), ["vpud"])
+        self.assertEqual(re.findall("    stop (.*)", script), ["a31_66_log", "vpud"])
         # The modem must never start before the copies are in place.
         self.assertLess(script.index("/dev/a31_nv/ready\"\n"), script.index("insmod"))
         load = shlex.split(next(line for line in script.split("\n") if "insmod" in line))[-1]

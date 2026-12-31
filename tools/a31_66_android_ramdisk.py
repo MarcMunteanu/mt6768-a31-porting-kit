@@ -118,14 +118,44 @@ service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b mai
     seclabel u:r:magisk:s0
     disabled
 
+service a31_66_crash /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b crash 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"
+    user root
+    seclabel u:r:magisk:s0
+    disabled
+
 on property:sys.boot_completed=1
     start a31_beat
+    stop a31_66_log
+    start a31_66_crash
+
+on property:debug.a31.log=1
+    start a31_66_log
 
 service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
     user root
     seclabel u:r:magisk:s0
     disabled
 """.replace(b"@FSTAB@", FSTAB.encode())
+# Copying every error costs about 7 % of one CPU in the first minutes (image 77), so after the boot only crashes are copied.
+#   setprop debug.a31.log 1    copies all errors again
+# Settings of the system for speed. The shell may only read a few of them.
+#   setprop debug.a31.info 1   writes them to /data/local/tmp/a31_info.txt
+#   setprop debug.a31.boost N  least CPU speed for the open app: 0, 10, 20, 30 or 40 % (to compare; not changed at boot)
+INFO = " ".join(("/dev/cpuctl/*/cpu.uclamp.*", "/sys/block/mmcblk0/queue/*", "/sys/block/dm-0/queue/read_ahead_kb",
+                 "/sys/block/zram0/comp_algorithm", "/sys/block/zram0/disksize", "/sys/block/zram0/mm_stat",
+                 "/sys/kernel/mm/lru_gen/*", "/sys/kernel/mm/transparent_hugepage/enabled", "/proc/swaps",
+                 *("/proc/sys/vm/" + name for name in ("swappiness", "page-cluster", "watermark_scale_factor", "min_free_kbytes",
+                                                       "vfs_cache_pressure", "dirty_ratio", "dirty_background_ratio")),
+                 "/sys/devices/system/cpu/cpufreq/policy*/scaling_*", "/sys/devices/system/cpu/cpufreq/policy*/stats/time_in_state"))
+BOOSTS = (0, 10, 20, 30, 40)
+SPEED_RC = ("""
+on property:debug.a31.info=1
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; grep -sH . @INFO@ > /data/local/tmp/a31_info.txt; /system/bin/chcon u:object_r:shell_data_file:s0 /data/local/tmp/a31_info.txt; setprop debug.a31.info 0"
+""".replace("@INFO@", INFO) + "".join("""
+on property:debug.a31.boost=%d
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > /dev/cpuctl/top-app/cpu.uclamp.min; grep -H . /dev/cpuctl/top-app/cpu.uclamp.min > /dev/kmsg"
+""" % (value, value) for value in BOOSTS)).encode()
+RC += SPEED_RC
 # 6.6 has no driver for the video block of the chip, so vpud ends at once and init starts it again every 5 s. Android uses its
 # software codecs.
 RC += b"""

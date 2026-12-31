@@ -130,6 +130,7 @@ PROBE = """	err = a31_mali_power_check(pdev);
 	/********/
 """
 CORE, MEM, LINUX = "mali_kbase_core_linux.c", "mali_kbase_mem.c", "mali_kbase_mem_linux.c"
+MMU = "mmu/mali_kbase_mmu.c"
 JD, MMAP, METRICS = "mali_kbase_jd.c", "thirdparty/mali_kbase_mmap.c", "backend/gpu/mali_kbase_pm_metrics.c"
 HW = "backend/gpu/mali_kbase_device_hw.c"
 
@@ -202,6 +203,10 @@ EDITS = [
     ("mali_kbase_softjobs.c", "sizeof(struct base_external_resource) * (count - 1);",
      "sizeof(struct base_external_resource) * count;", 1),
     ("mali_kbase_dummy_job_wa.c", "in_range(", "blob_in_range(", 5),
+    # These pages were taken off one of the two counters only, so each program that ended gave a warning.
+    (MMU, "		list_del_init(&page->lru);\n		kbase_mmu_free_pgd(kbdev, mmut, page_to_phys(page));\n",
+     "		list_del_init(&page->lru);\n		kbase_trace_gpu_mem_usage_dec(kbdev, mmut->kctx, 1);\n"
+     "		kbase_mmu_free_pgd(kbdev, mmut, page_to_phys(page));\n", 1),
     ("mali_kbase_hwcnt_reader.h", "#include <stddef.h>", "#include <linux/stddef.h>", 1),
     ("mali_kbase_sync.h", "ksys_close(fd)", "close_fd(fd)", 1),
     ("mali_kbase_sync.h", "#include <linux/syscalls.h>\n", "#include <linux/fdtable.h>\n#include <linux/syscalls.h>\n", 1),

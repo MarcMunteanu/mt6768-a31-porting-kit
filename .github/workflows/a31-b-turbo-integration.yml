@@ -676,6 +676,7 @@ jobs:
           python3 tools/a31_66_storage_guard.py configure "$kernel"
           git -C "$kernel" diff -- drivers/mmc/core > reports/a31-storage-guard.patch
           bash tools/a31_66_native_storage.sh configure
+          python3 tools/a31_66_small_fixes.py configure "$kernel"
           bash tools/a31_66_boot_readiness.sh configure "$kernel"
           python3 tools/a31_66_ramoops_layout.py source "$kernel/fs/pstore/ram.c" reports/a31-ramoops-source.json
           git -C "$kernel" diff -- fs/pstore/ram.c > reports/a31-ramoops-layout.patch
@@ -772,6 +773,7 @@ jobs:
           bash tools/a31_66_rtc.sh verify "$kernel"
           bash tools/a31_66_cpufreq.sh verify "$kernel"
           python3 tools/a31_66_bpf_label.py verify "$kernel"
+          python3 tools/a31_66_small_fixes.py verify "$kernel"
           python3 tools/a31_66_storage_guard.py verify "$kernel"
           python3 tools/a31_66_tee.py verify "$kernel"
           for part in mali ion disp; do
