@@ -642,3 +642,6 @@ CT-072  Image 79 (50edf97) on SM-A315G
 7938d6d  CT-074  Image 80 (6c6d33d) on SM-A315G
   Starts. debug.a31.uiboost 60 loses about 11 % less time while the shade opens; apps do not start faster. CT-073 is corrected.
   The choice in /data/local/tmp/a31_boost was not applied at boot; fixed. Image 81 (38cc3e00) packaged, not written to a phone.
+
+CT-075  Image 81 on SM-A315G
+  Starts; the saved choice ui=60 is applied at boot. Long use and battery use are not measured.
