@@ -182,6 +182,23 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         self.assertEqual(tool.RC.decode().count("on property:init.svc.vpud=restarting\n    stop vpud\n"), 1)
         self.assertEqual(tool.RC.decode().count("    stop "), 2)
 
+    def test_sensors_load_only_when_asked_and_a_crash_cannot_repeat(self):
+        sensors = {name: b"\x7fELF" + name.encode() for name in tool.SENSOR_MODULES}
+        files = [(b"overlay.d", b""), (b"fstab.mt6768", FSTAB.encode())]
+        result = {name: body for _, name, body in tool.entries(tool.transform(archive(files), sensors=sensors))}
+        for name, body in sensors.items():
+            self.assertEqual(result[b"overlay.d/sbin/" + name.encode() + b".ko"], body)
+        script = result[tool.RC_NAME].decode()
+        self.assertTrue(script.endswith(tool.SENSOR_RC.decode()))
+        load = next(line for line in tool.SENSOR_RC.decode().splitlines() if "insmod" in line)
+        self.assertRegex(load, r"\[ -e a31_sensors_always \] \|\| rm a31_sensors; \} && sync && .*insmod")
+        self.assertEqual(re.findall(r"insmod (\S+)\.ko", load), ["sensor_core", "scp", "shub"])
+        self.assertEqual(load.count('"'), 2)
+        self.assertNotIn("$", tool.SENSOR_RC.decode().replace("${MAGISKTMP}", ""))
+        self.assertNotIn(b"insmod shub", tool.transform(archive(files)))
+        with self.assertRaises(ValueError):
+            tool.transform(archive(files), sensors={"shub": b"\x7fELF"})
+
     def test_bluetooth_replaces_the_vendor_module_and_needs_wifi(self):
         wifi = {name: b"\x7fELF" for name in (*tool.WIFI_DEPENDS, *tool.WIFI_REPLACES)}
         bluetooth = {tool.BT_MODULE: b"\x7fELFbt"}

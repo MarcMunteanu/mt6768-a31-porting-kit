@@ -262,6 +262,20 @@ on post-fs
 on property:debug.a31.sound=1
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cat /proc/asound/cards /proc/asound/pcm /sys/kernel/debug/devices_deferred /sys/kernel/debug/asoc/components; ls /dev/snd"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SOUND_MODULES).encode())
+# Optional sensor modules. The vendor's init gives /sys/class/sensors to Android in "post-fs-data" (this file comes before it) and
+# the sensor service looks for the sensors only once, so they must be there by then. Not proven yet, so the shell must ask:
+#   touch /data/local/tmp/a31_sensors          loads them in the next boot only (the file is removed first, a crash cannot repeat)
+#   touch /data/local/tmp/a31_sensors_always   loads them in every boot
+#   setprop debug.a31.sensors 1                writes their state to /data/local/tmp/a31_sensors.txt
+SENSOR_MODULES = ("sensor_core", "scp", "shub")
+SENSORS = "/sys/class/sensors"
+SENSOR_RC = b"""
+on post-fs-data
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cd /data/local/tmp && { [ -e a31_sensors_always ] || rm a31_sensors; } && sync && set -x && cd ${MAGISKTMP} && @LOAD@ && timeout 10 /system/bin/sh -c 'until [ -e @SENSORS@/accelerometer_sensor ]; do sleep 0.2; done'; ls @SENSORS@"
+
+on property:debug.a31.sensors=1
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cd /data/local/tmp; { cat /sys/class/misc/scp/scp_A_status; grep SCP /proc/interrupts; ls -lZ /dev/shub_sensorhub /dev/iio:device*; ls -l @SENSORS@/ssp_sensor/; for i in 1 2 3 4 5; do cat @SENSORS@/accelerometer_sensor/raw_data; sleep 1; done; grep -H . @SENSORS@/*/name @SENSORS@/*/vendor; timeout 3 cat /dev/scp; dmesg | grep -E 'SCP|SHUB|SENSOR|scp|iio'; } > a31_sensors.txt 2>&1; /system/bin/chcon u:object_r:shell_data_file:s0 a31_sensors.txt; setprop debug.a31.sensors 0"
+""".replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SENSOR_MODULES).encode()).replace(b"@SENSORS@", SENSORS.encode())
 KEPT_FLAGS = ("wait", "nofail", "first_stage_mount")
 MAGIC = b"070701"
 
@@ -315,16 +329,17 @@ def unsafe_lines(ramdisk):
             and (b"formattable" in line or b" /data " in line.replace(b"\t", b" "))]
 
 
-def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None):
-    """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files, modem and sound those in their lists."""
-    modules, modem, sound, bluetooth = modules or {}, modem or {}, sound or {}, bluetooth or {}
+def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None, sensors=None):
+    """modules maps the names in WIFI_DEPENDS and WIFI_REPLACES to the module files, modem, sound and sensors those in their lists."""
+    modules, modem, sound, bluetooth, sensors = modules or {}, modem or {}, sound or {}, bluetooth or {}, sensors or {}
     check(not modules or set(modules) == {*WIFI_DEPENDS, *WIFI_REPLACES}, "wrong set of Wi-Fi modules")
     check(not modem or set(modem) == set(MODEM_MODULES), "wrong set of modem modules")
     check(not sound or set(sound) == set(SOUND_MODULES), "wrong set of sound modules")
     check(not bluetooth or modules and set(bluetooth) == {BT_MODULE}, "Bluetooth needs its module and the Wi-Fi modules")
-    files = {**modules, **modem, **sound, **bluetooth}
+    check(not sensors or set(sensors) == set(SENSOR_MODULES), "wrong set of sensor modules")
+    files = {**modules, **modem, **sound, **bluetooth, **sensors}
     check(all(body.startswith(b"\x7fELF") for body in files.values()), "a module is not an ELF file")
-    script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"")
+    script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"") + (SENSOR_RC if sensors else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
     added += [(BEAT_NAME, 0o100750, BEAT), (SETUP_NAME, 0o100750, SETUP)]
@@ -346,10 +361,10 @@ def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None):
     return result
 
 
-def rebuild(boot, modules=None, modem=None, sound=None, bluetooth=None):
+def rebuild(boot, modules=None, modem=None, sound=None, bluetooth=None, sensors=None):
     info = parse_boot_v2(boot)
     page, start = info["page_size"], info["ramdisk_offset"]
-    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem, sound, bluetooth), 9, mtime=0)
+    ramdisk = gzip.compress(transform(gzip.decompress(boot[start:start + info["ramdisk_size"]]), modules, modem, sound, bluetooth, sensors), 9, mtime=0)
     header = bytearray(boot[:page])
     struct.pack_into("<I", header, 16, len(ramdisk))
     out = bytes(header) + boot[page:start] + ramdisk + bytes(-len(ramdisk) % page) + boot[info["second_offset"]:]
@@ -365,10 +380,11 @@ def main():
     parser.add_argument("--modem-modules", type=Path, nargs="+", metavar="KO", help="the eight modem modules")
     parser.add_argument("--sound-modules", type=Path, nargs="+", metavar="KO", help="the ten sound modules")
     parser.add_argument("--bluetooth-module", type=Path, nargs=1, metavar="KO", help="the Bluetooth module")
+    parser.add_argument("--sensor-modules", type=Path, nargs="+", metavar="KO", help="the three sensor modules")
     args = parser.parse_args()
-    modules, modem, sound, bluetooth = ({path.stem: path.read_bytes() for path in paths or ()}
-                             for paths in (args.wifi_modules, args.modem_modules, args.sound_modules, args.bluetooth_module))
-    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem, sound, bluetooth))
+    modules, modem, sound, bluetooth, sensors = ({path.stem: path.read_bytes() for path in paths or ()}
+                             for paths in (args.wifi_modules, args.modem_modules, args.sound_modules, args.bluetooth_module, args.sensor_modules))
+    args.out.write_bytes(rebuild(args.boot.read_bytes(), modules, modem, sound, bluetooth, sensors))
 
 
 if __name__ == "__main__":

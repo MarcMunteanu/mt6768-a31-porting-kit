@@ -805,6 +805,11 @@ jobs:
           mkdir -p reports/a31-sound-loadable
           echo "$sound" > reports/a31-sound-loadable/exit-code.txt
           test "$sound" = 0 || echo "::warning::sound modules failed"
+          sensors=0
+          bash tools/a31_66_sensors.sh || sensors=$?
+          mkdir -p reports/a31-sensors-loadable
+          echo "$sensors" > reports/a31-sensors-loadable/exit-code.txt
+          test "$sensors" = 0 || echo "::warning::sensor modules failed"
           grep -qx 'CONFIG_DMABUF_HEAPS_SYSTEM=y' "$kernel/.config"
           for sym in system_heap_create system_heap_allocate system_uncached_heap_allocate; do
             grep -E "[[:space:]][tT][[:space:]]$sym$" "$kernel/System.map" >> reports/native-storage/system-heap-symbols.txt
