@@ -612,3 +612,7 @@ CT-066 performance baseline with image 75; GPU at 716 MHz in 24266a0, not run on
 CT-067 image 76 on the phone: GPU at 716 MHz without faults, GPU time per image 7 -> 5 ms (Claude)
   Scrolling stays at about 52 images per second: the present fences broke the rhythm of SurfaceFlinger, not the CPU copy.
   Fix e371bdf, not run on a phone yet.
+
+CT-068 image 77 (e371bdf) for the SM-A315G test phone and a separate test image for SM-A315F, not run on a phone yet (Claude)
+  The A315F image has no storage window: /data is in memory and every write to the internal storage is refused.
+  Image 76 ran 12 h 52 min without a restart or a GPU fault.
