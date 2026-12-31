@@ -49,7 +49,7 @@
     "CT-047",
     "CT-048"
   ],
-  "waiting_for": "CT-072: with image 79, turning the screen and the light sensor, by the owner. CT-070: image 78 for longer than 19 minutes on SM-A315G. CT-068: the A315F test image. CT-065: with image 75, pairing a Bluetooth device, charging switched off and the button reset, by the owner. Owner CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
+  "waiting_for": "CT-073: image 80, effect and heat of the CPU boost for the shade on SM-A315G. CT-072: with image 79, turning the screen and the light sensor, by the owner. CT-070: image 78 for longer than 19 minutes on SM-A315G. CT-068: the A315F test image. CT-065: with image 75, pairing a Bluetooth device, charging switched off and the button reset, by the owner. Owner CT-059: local ARM64 reset object compiled and table verified. Full cumulative Claude integration/artifact checks still pending; Actions minutes unavailable per owner. No physical recovery/reset claim.",
   "physical_boot_verified": false,
   "physical_results": [
     {

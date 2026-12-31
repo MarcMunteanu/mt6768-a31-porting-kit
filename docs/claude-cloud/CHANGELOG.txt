@@ -633,3 +633,8 @@ CT-070  Image 78 (940b26b) on SM-A315G
 CT-072  Image 79 (50edf97) on SM-A315G
   Starts with and without the sensor modules. SCP ready; accelerometer, gyroscope and magnetometer give live values in Android.
   Screen rotation and the light sensor are not verified yet. Off by default.
+
+6c6d33d  CT-073  Speed of the notification shade
+  The shade needs 44 to 53 ms per image. Keyboard and Google services compiled on the phone; likely a small gain, not proven.
+  New: debug.a31.uiboost, boost values 50 and 60, and a file that keeps the choice. The boost test of CT-070 stayed below the needed 41 %.
+  Image 80 (a3dc969c) packaged with the kernel of image 79, not written to a phone.
