@@ -619,3 +619,4 @@ CT-068 image 77 (e371bdf) for the SM-A315G test phone and a separate test image 
 
 CT-069 image 77 on the phone: 1028 of 1033 images in the right rhythm, about 61 per second (76: 638 of 956) (Claude)
   Fix 68ce049 for three kernel errors (GPU memory count, double MMC trace, EROFS call traces) and less logging after the boot. Not run on a phone yet.
+  The first build of 68ce049 failed in a check of its own; the check is corrected in the next commit.

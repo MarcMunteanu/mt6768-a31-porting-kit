@@ -38,7 +38,8 @@ def configure(kernel):
 
 def verify(kernel):
     symbols = (kernel / "System.map").read_text()
-    if len(re.findall(r" b a31_installed(?:\.\d+)?$", symbols, re.M)) != 1:
+    # Clang puts the name of the function before the name of a static variable in it.
+    if len(re.findall(r" b (?:\w+\.)?a31_installed(?:\.\d+)?$", symbols, re.M)) != 1:
         raise ValueError("the trace function of the MMC driver is not limited to one host")
     for name, (_, new) in EDITS.items():
         if (kernel / name).read_text(encoding="utf-8").count(new) != 1:

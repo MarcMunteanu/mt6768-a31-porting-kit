@@ -16,7 +16,7 @@ class SmallFixesTests(unittest.TestCase):
             tool.configure(Path(folder))
             for name, (_, new) in tool.EDITS.items():
                 self.assertEqual((Path(folder) / name).read_text(encoding="utf-8"), "before\n" + new + "after\n")
-            (Path(folder) / "System.map").write_text("ffffffc080000000 b a31_installed\n")
+            (Path(folder) / "System.map").write_text("ffffffc080000000 b msdc_install_tracepoints.a31_installed\n")
             tool.verify(Path(folder))
             # A second run must not add a second check.
             self.assertRaises(ValueError, tool.configure, Path(folder))
