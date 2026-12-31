@@ -40,7 +40,11 @@ jobs:
           printf '%s\n' "$errors"
           # Annotations can be read without an account; the log cannot.
           grep -hoE '[^/]+\.[ch]:[0-9]+:[0-9]+: (fatal )?error: .*' sensors.log | sort -u | head -9 |
-            while read -r line; do echo "::error::$line"; done
+            while read -r line; do echo "::error::$line"; done || true
+          needs="$(grep -E '^(scp|sensor_core|shub) needs:' sensors.log | cut -c1-3500 || true)"
+          echo "::notice::status $status%0A${needs//$'\n'/%0A}"
+          warnings="$(grep -hoE '[^/]+\.[ch]:[0-9]+:[0-9]+: warning: .*' sensors.log | sort -u | head -30 | cut -c1-200 || true)"
+          echo "::notice::${warnings//$'\n'/%0A}"
           test "$status" = 0 || tail -30 sensors.log
           other="$(grep -E '\*\*\*|ERROR|FATAL|No such|not found|SystemExit|expected [0-9]' sensors.log | head -12 | cut -c1-300 || true)"
           test "$status" = 0 || echo "::error::${other//$'\n'/%0A}"
