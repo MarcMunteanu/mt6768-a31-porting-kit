@@ -645,3 +645,7 @@ CT-072  Image 79 (50edf97) on SM-A315G
 
 CT-075  Image 81 on SM-A315G
   Starts; the saved choice ui=60 is applied at boot. Long use and battery use are not measured.
+
+CT-076  Shader caches of the apps are lost on SM-A315G
+  Most likely cause: less than 1 GB free, so Android empties the caches. About 300 ms more per app start. Not a kernel error.
+  No code changed. The compiled programs of CT-073 were reset.
