@@ -136,12 +136,26 @@ put_dmabuf:
 	return fd;
 }
 
+/*
+ * SurfaceFlinger learns the rhythm of the screen from the times of the present fences. They must
+ * lie on the same 60 Hz grid as a31_wait_vsync(), or it keeps losing the rhythm and shows images
+ * late. The other fences keep the real time.
+ */
+static ktime_t a31_signal_time(const struct dma_fence *fence)
+{
+	u64 now = ktime_get_ns();
+
+	if (fence->context != a31_present.context)
+		return ns_to_ktime(now);
+	return ns_to_ktime(div64_u64(now, FRAME_NS) * FRAME_NS);
+}
+
 static void a31_release(struct a31_buffer *buffer)
 {
 	list_del(&buffer->list);
 	if (buffer->dmabuf)
 		dma_buf_put(buffer->dmabuf);
-	dma_fence_signal(&buffer->fence);
+	dma_fence_signal_timestamp(&buffer->fence, a31_signal_time(&buffer->fence));
 	dma_fence_put(&buffer->fence);
 }
 

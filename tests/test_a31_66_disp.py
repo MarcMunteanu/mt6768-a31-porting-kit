@@ -21,6 +21,15 @@ class DisplayManagerTests(unittest.TestCase):
         self.assertIn("smp_store_release(&a31_registered, a31);", SCREEN)
         self.assertIn("smp_load_acquire(&a31_registered)", SCREEN)
 
+    def test_present_fences_follow_the_grid_of_the_vsync(self):
+        grid = "div64_u64(now, FRAME_NS) * FRAME_NS"
+        time = DRIVER[DRIVER.index("a31_signal_time(const"):DRIVER.index("static void a31_release(")]
+        self.assertIn("fence->context != a31_present.context", time)
+        self.assertIn(grid, time)
+        self.assertIn("(div64_u64(ktime_get_ns(), FRAME_NS) + 1) * FRAME_NS", DRIVER)
+        # Every fence goes through the function that picks the time.
+        self.assertEqual(DRIVER.count("dma_fence_signal"), 1)
+
     def test_verify_needs_the_linked_driver(self):
         names = ("a31_display_present", "a31_mgr_ioctl", "a31_fb_ioctl")
         with tempfile.TemporaryDirectory() as directory:
