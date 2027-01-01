@@ -652,3 +652,7 @@ CT-076  Shader caches of the apps are lost on SM-A315G
 
 CT-077  Android's storage can grow (not installed yet)
   /data grows by itself when the reserved window is made longer. Rehearsed on a copy; not yet started on the phone.
+
+CT-078  Image 82: 97 GB for Android on 6.6 (SM-A315G, tested on the phone)
+  /data grew from 11 to 97 GB without losing Android's data. The old 4.14 data was erased with the owner's approval.
+  The notification shade is not faster; app starts stay at the values with a filled cache.
