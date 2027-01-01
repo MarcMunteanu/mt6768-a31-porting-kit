@@ -174,20 +174,24 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
     def test_speed_settings_are_only_read_or_set_to_fixed_values(self):
         script = tool.SPEED_RC.decode()
         commands = [shlex.split(line)[-1] for line in script.split("\n") if "exec" in line]
-        self.assertEqual(len(commands), 2 + len(tool.BOOST_GROUPS) * len(tool.BOOSTS))
+        self.assertEqual(len(commands), 2 + len(tool.BOOST_GROUPS) * len(tool.BOOSTS) + 4)
         # init expands the arguments of exec twice: a shell variable ends the command with an error (image 80).
         self.assertNotIn("$", script)
         self.assertEqual(re.findall(r"> (\S+)", commands[0].replace(";", " ")), ["/data/local/tmp/a31_info.txt"])
         expected = [(group, value) for group in ("top-app", "foreground") for value in tool.BOOSTS]
         for (group, value), command in zip(expected, commands[1:-1]):
             self.assertTrue(command.startswith("echo %d > /dev/cpuctl/%s/cpu.uclamp.min; " % (value, group)))
+        self.assertEqual([command.split(";")[0] for command in commands[-5:-1]], [
+            "echo 0 > /proc/sys/kernel/sched_energy_aware", "echo 1 > /proc/sys/kernel/sched_energy_aware",
+            "echo 0 > /proc/sys/kernel/sched_util_clamp_min_rt_default", "echo 1024 > /proc/sys/kernel/sched_util_clamp_min_rt_default"])
         for name in tool.BOOST_GROUPS:
             for value in tool.BOOSTS:
                 self.assertEqual(script.count("on property:debug.a31.%s=%d\n" % (name, value)), 1)
         # The file of the shell can only choose one of the fixed values, and nothing changes without it.
         self.assertEqual(commands[-1].split("; "), [
             "grep -qsx %s=%d /data/local/tmp/a31_boost && setprop debug.a31.%s %d" % (key, value, name, value)
-            for key, name in (("app", "boost"), ("ui", "uiboost")) for value in tool.BOOSTS])
+            for key, name, values in (("app", "boost", tool.BOOSTS), ("ui", "uiboost", tool.BOOSTS), ("eas", "eas", (0, 1)),
+                                      ("rt", "rtmin", (0, 1024))) for value in values])
         self.assertNotIn(">", commands[-1])
         self.assertLessEqual(max(tool.BOOSTS), 100)
 

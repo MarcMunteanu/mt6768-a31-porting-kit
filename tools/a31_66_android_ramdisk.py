@@ -155,17 +155,22 @@ service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
 #   setprop debug.a31.info 1   writes them to /data/local/tmp/a31_info.txt
 #   setprop debug.a31.boost N    least CPU speed for the open app (cpuctl top-app), one of BOOSTS in %
 #   setprop debug.a31.uiboost N  the same for the group of the notification shade and SurfaceFlinger (cpuctl foreground)
+#   setprop debug.a31.eas 0      choose the CPU without the energy model, 1 = with it, as at the start
+#   setprop debug.a31.rtmin N    least CPU speed for real-time tasks such as SurfaceFlinger, 0 or 1024 (as at the start)
 # A small CPU has 420 of 1024 of the speed of a large one, so only values above 41 % move a task to a large CPU.
 # init expands the arguments of exec twice, so the choices are written out without a shell variable (image 80).
-# Nothing is changed at boot unless the shell left a file: the lines "app=N" and "ui=N" in /data/local/tmp/a31_boost.
+# Nothing is changed at boot unless the shell left a file: the lines "app=N", "ui=N", "eas=N" and "rt=N" in /data/local/tmp/a31_boost.
 INFO = " ".join(("/dev/cpuctl/*/cpu.uclamp.*", "/dev/cpuset/*/cpus", "/sys/block/mmcblk0/queue/*", "/sys/block/dm-0/queue/read_ahead_kb",
                  "/sys/block/zram0/comp_algorithm", "/sys/block/zram0/disksize", "/sys/block/zram0/mm_stat",
                  "/sys/kernel/mm/lru_gen/*", "/sys/kernel/mm/transparent_hugepage/enabled", "/proc/swaps",
-                 *("/proc/sys/vm/" + name for name in ("swappiness", "page-cluster", "watermark_scale_factor", "min_free_kbytes",
+                 "/proc/sys/kernel/sched_energy_aware", "/proc/sys/kernel/sched_util_clamp_m*", *("/proc/sys/vm/" + name for name in ("swappiness", "page-cluster", "watermark_scale_factor", "min_free_kbytes",
                                                        "vfs_cache_pressure", "dirty_ratio", "dirty_background_ratio")),
                  "/sys/devices/system/cpu/cpufreq/policy*/scaling_*", "/sys/devices/system/cpu/cpufreq/policy*/stats/time_in_state"))
 BOOSTS = (0, 10, 20, 30, 40, 50, 60)
 BOOST_GROUPS = {"boost": "top-app", "uiboost": "foreground"}
+# property: (key in the file, file of the kernel, values)
+SCHED = {"eas": ("eas", "/proc/sys/kernel/sched_energy_aware", (0, 1)),
+         "rtmin": ("rt", "/proc/sys/kernel/sched_util_clamp_min_rt_default", (0, 1024))}
 BOOST_FILE = "/data/local/tmp/a31_boost"
 SPEED_RC = ("""
 on property:debug.a31.info=1
@@ -173,11 +178,16 @@ on property:debug.a31.info=1
 """.replace("@INFO@", INFO) + "".join("""
 on property:debug.a31.%s=%d
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > /dev/cpuctl/%s/cpu.uclamp.min; grep -H . /dev/cpuctl/%s/cpu.uclamp.min > /dev/kmsg"
-""" % (name, value, value, group, group) for name, group in BOOST_GROUPS.items() for value in BOOSTS) + """
+""" % (name, value, value, group, group) for name, group in BOOST_GROUPS.items() for value in BOOSTS) + "".join("""
+on property:debug.a31.%s=%d
+    exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > %s; grep -H . %s > /dev/kmsg"
+""" % (name, value, value, path, path) for name, (_, path, values) in SCHED.items() for value in values) + """
 on property:sys.boot_completed=1
     exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "@CHOICES@"
 """.replace("@CHOICES@", "; ".join("grep -qsx %s=%d %s && setprop debug.a31.%s %d" % (key, value, BOOST_FILE, name, value)
-                                   for key, name in (("app", "boost"), ("ui", "uiboost")) for value in BOOSTS))).encode()
+                                   for key, name, values in (("app", "boost", BOOSTS), ("ui", "uiboost", BOOSTS),
+                                                             *((key, name, values) for name, (key, _, values) in SCHED.items()))
+                                   for value in values))).encode()
 RC += SPEED_RC
 # 6.6 has no driver for the video block of the chip, so vpud ends at once and init starts it again every 5 s. Android uses its
 # software codecs.
