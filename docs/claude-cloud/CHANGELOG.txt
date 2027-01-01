@@ -662,3 +662,6 @@ CT-079  Notification shade: the drawing thread runs on the small CPUs while larg
 
 CT-080  Image 83 tested: sched_energy_aware and the real-time clamp do not help the shade
   The cause named in CT-079 is refuted. Image 84 reads the scheduler's domains and can pin the drawing thread (not installed yet).
+
+CT-081  Shade: about 10 % less lost time in quick settings with the drawing thread on the large CPUs, none in notifications
+  Not made permanent. The scheduler does tell the large and small CPUs apart. Most of the rest is SystemUI's own work.
