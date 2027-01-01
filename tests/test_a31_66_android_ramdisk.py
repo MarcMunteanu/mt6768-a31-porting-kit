@@ -137,6 +137,7 @@ class AndroidRamdiskTests(unittest.TestCase):
                     text = text.replace(name, folder + name)
                 text = text.replace("2>" + folder + "/dev/null", "2>/dev/null")
                 stubs = """blockdev() { echo "blockdev $*"; }; mke2fs() { echo "mke2fs $*"; }; e2fsck() { return %d; }; resize2fs() { echo "resize2fs $*"; }
+dd() { case "$*" in *of=*) echo "dd $*";; *) command dd "$@";; esac; }
 dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
 """ % (check, folder)
                 done = subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True)
@@ -152,10 +153,12 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
             self.assertEqual(result[-4:], memory)
         # 2400 sectors are 300 blocks. Only a smaller file system grows, and not after a failed check.
         grown = run("2000+800,5000+1600", tool.LABEL, blocks=100)
-        self.assertEqual(grown[2:], ["resize2fs /map", "A31 data: grown from 100 blocks, result 0",
+        self.assertEqual(grown[2:], ["dd if=/dev/zero of=/map bs=4096 seek=100 count=256 conv=notrunc,fsync", "resize2fs -f /map", "A31 data: grown from 100 blocks, result 0",
                                      "A31 data: storage, 2400 sectors, check 0", ""])
         self.assertNotIn("resize2fs", " ".join(run("2000+800,5000+1600", tool.LABEL, 4, 100)))
         self.assertNotIn("resize2fs", " ".join(run("2000+800,5000+1600", "other", 0, 100)))
+        # The window may start with the first sector of the partition.
+        self.assertIn("A31 data: storage, 800 sectors, check 0", run("1000+800", tool.LABEL, blocks=100))
         # Nothing stays on the storage when it is not used.
         self.assertIn("dmctl delete a31data", run("2000+800", "other"))
         self.assertFalse([line for line in run("500+800", tool.LABEL) if "mmcblk0p52" in line])

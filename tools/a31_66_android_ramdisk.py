@@ -32,7 +32,8 @@ DATA = "/dev/block/mapper/" + MAPPED + " /data ext4 noatime,nosuid,nodev wait,la
 LABEL = "a31data66"
 SETUP_NAME = b"overlay.d/sbin/a31_data.sh"
 # The storage is never formatted here: a wrong window must not destroy anything. If a part was added at the end of the window, the
-# file system (blocks of 4096 bytes) grows once. With a shorter window e2fsck refuses it (result 8), and /data stays in memory. All other partitions are set read-only, too; the
+# file system (blocks of 4096 bytes) grows once. The first MiB of the added part is cleared: with the whole partition in the window
+# that is the head of the old f2fs, which TWRP would otherwise still mount and write to. "-f" because the clock may be wrong here. With a shorter window e2fsck refuses it (result 8), and /data stays in memory. All other partitions are set read-only, too; the
 # kernel refuses writes to them anyway.
 SETUP = """#!/system/bin/sh
 exec > /dev/kmsg 2>&1
@@ -44,7 +45,7 @@ E=$((P + $(cat /sys/class/block/mmcblk0p52/size)))
 T= ; at=0
 for w in $(echo $W | tr , ' '); do
   s=${w%+*}; n=${w#*+}
-  [ $s -gt $P ] && [ $((s + n)) -le $E ] || { echo "A31 data: window $w is outside userdata"; T= ; break; }
+  [ $s -ge $P ] && [ $((s + n)) -le $E ] || { echo "A31 data: window $w is outside userdata"; T= ; break; }
   T="$T linear $at $n $D $((s - P))"; at=$((at + n))
 done
 if [ -n "$T" ] && dmctl create @MAPPED@ $T; then
@@ -53,7 +54,14 @@ if [ -n "$T" ] && dmctl create @MAPPED@ $T; then
     e2fsck -y $V; r=$?
     if [ $r -lt 4 ]; then
       b=$(dd if=$V bs=1 skip=1028 count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
-      if [ $b -lt $((at / 8)) ]; then e2fsck -fy $V; resize2fs $V; echo "A31 data: grown from $b blocks, result $?"; e2fsck -fy $V; r=$?; fi
+      if [ $b -lt $((at / 8)) ]; then
+        e2fsck -fy $V; r=$?
+        if [ $r -lt 4 ]; then
+          dd if=/dev/zero of=$V bs=4096 seek=$b count=256 conv=notrunc,fsync
+          resize2fs -f $V; echo "A31 data: grown from $b blocks, result $?"
+          e2fsck -fy $V; r=$?
+        fi
+      fi
     fi
     if [ $r -lt 4 ]; then echo "A31 data: storage, $at sectors, check $r"; exit 0; fi
   fi
