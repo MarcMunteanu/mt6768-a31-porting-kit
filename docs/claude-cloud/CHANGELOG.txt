@@ -659,3 +659,6 @@ CT-078  Image 82: 97 GB for Android on 6.6 (SM-A315G, tested on the phone)
 
 CT-079  Notification shade: the drawing thread runs on the small CPUs while large ones are idle
   Two switches to test the scheduler (image 83, not installed yet). No change at the start.
+
+CT-080  Image 83 tested: sched_energy_aware and the real-time clamp do not help the shade
+  The cause named in CT-079 is refuted. Image 84 reads the scheduler's domains and can pin the drawing thread (not installed yet).

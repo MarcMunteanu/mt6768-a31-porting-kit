@@ -92,6 +92,32 @@ while :; do
   sleep 30
 done
 """
+# Which CPUs the threads of SystemUI may use, for tests. "info" only reads how the scheduler sees the CPUs.
+CORES_NAME = b"overlay.d/sbin/a31_cores.sh"
+CORES_MODES = ("any", "draw", "split", "info")
+CORES = b"""#!/system/bin/sh
+if [ "$1" = info ]; then
+  O=/data/local/tmp/a31_cores.txt
+  cd /sys/kernel/debug/sched || exit 1
+  (umask 022; grep -H . domains/cpu[06]/domain*/* features /dev/cpuset/cpuset.sched_load_balance /dev/cpuset/sched_load_balance
+    ls /sys/kernel/debug/energy_model; grep -A12 -E "^cpu#[06]" debug) > $O 2>&1
+  chcon u:object_r:shell_data_file:s0 $O
+  exit 0
+fi
+case $1 in
+  any) draw=ff; clean=ff;;
+  draw) draw=c0; clean=ff;;
+  split) draw=c0; clean=3f;;
+  *) exit 1;;
+esac
+p=$(pidof com.android.systemui) || exit 1
+for t in /proc/$p/task/*; do
+  case $(cat $t/comm) in
+    RenderThread) taskset -p $draw ${t##*/};;
+    HeapTaskDaemon) taskset -p $clean ${t##*/};;
+  esac
+done > /dev/kmsg 2>&1
+"""
 # The RAM disk is formatted here and not by fs_mgr: vold sends new uevents for all disks when it starts,
 # and ueventd then restores a label that the SELinux domain of mke2fs may not open.
 # The kernel log refuses lines of about 1000 bytes, and logcat stops at the first refused line.
@@ -155,11 +181,12 @@ service a31_beat /system/bin/sh ${MAGISKTMP}/a31_beat.sh
 #   setprop debug.a31.info 1   writes them to /data/local/tmp/a31_info.txt
 #   setprop debug.a31.boost N    least CPU speed for the open app (cpuctl top-app), one of BOOSTS in %
 #   setprop debug.a31.uiboost N  the same for the group of the notification shade and SurfaceFlinger (cpuctl foreground)
-#   setprop debug.a31.eas 0      choose the CPU without the energy model, 1 = with it, as at the start
-#   setprop debug.a31.rtmin N    least CPU speed for real-time tasks such as SurfaceFlinger, 0 or 1024 (as at the start)
+#   setprop debug.a31.cores M    a31_cores.sh: "draw" keeps SystemUI's drawing thread on the large CPUs, "split" also its garbage
+#                                collector on the small ones, "any" = as at the start, "info" writes /data/local/tmp/a31_cores.txt
+# sched_energy_aware and sched_util_clamp_min_rt_default changed nothing for the shade (image 83).
 # A small CPU has 420 of 1024 of the speed of a large one, so only values above 41 % move a task to a large CPU.
 # init expands the arguments of exec twice, so the choices are written out without a shell variable (image 80).
-# Nothing is changed at boot unless the shell left a file: the lines "app=N", "ui=N", "eas=N" and "rt=N" in /data/local/tmp/a31_boost.
+# Nothing is changed at boot unless the shell left a file: the lines "app=N" and "ui=N" in /data/local/tmp/a31_boost.
 INFO = " ".join(("/dev/cpuctl/*/cpu.uclamp.*", "/dev/cpuset/*/cpus", "/sys/block/mmcblk0/queue/*", "/sys/block/dm-0/queue/read_ahead_kb",
                  "/sys/block/zram0/comp_algorithm", "/sys/block/zram0/disksize", "/sys/block/zram0/mm_stat",
                  "/sys/kernel/mm/lru_gen/*", "/sys/kernel/mm/transparent_hugepage/enabled", "/proc/swaps",
@@ -168,9 +195,6 @@ INFO = " ".join(("/dev/cpuctl/*/cpu.uclamp.*", "/dev/cpuset/*/cpus", "/sys/block
                  "/sys/devices/system/cpu/cpufreq/policy*/scaling_*", "/sys/devices/system/cpu/cpufreq/policy*/stats/time_in_state"))
 BOOSTS = (0, 10, 20, 30, 40, 50, 60)
 BOOST_GROUPS = {"boost": "top-app", "uiboost": "foreground"}
-# property: (key in the file, file of the kernel, values)
-SCHED = {"eas": ("eas", "/proc/sys/kernel/sched_energy_aware", (0, 1)),
-         "rtmin": ("rt", "/proc/sys/kernel/sched_util_clamp_min_rt_default", (0, 1024))}
 BOOST_FILE = "/data/local/tmp/a31_boost"
 SPEED_RC = ("""
 on property:debug.a31.info=1
@@ -179,15 +203,13 @@ on property:debug.a31.info=1
 on property:debug.a31.%s=%d
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > /dev/cpuctl/%s/cpu.uclamp.min; grep -H . /dev/cpuctl/%s/cpu.uclamp.min > /dev/kmsg"
 """ % (name, value, value, group, group) for name, group in BOOST_GROUPS.items() for value in BOOSTS) + "".join("""
-on property:debug.a31.%s=%d
-    exec u:r:magisk:s0 root root -- /system/bin/sh -c "echo %d > %s; grep -H . %s > /dev/kmsg"
-""" % (name, value, value, path, path) for name, (_, path, values) in SCHED.items() for value in values) + """
+on property:debug.a31.cores=%s
+    exec u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_cores.sh %s
+""" % (mode, mode) for mode in CORES_MODES) + """
 on property:sys.boot_completed=1
     exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "@CHOICES@"
 """.replace("@CHOICES@", "; ".join("grep -qsx %s=%d %s && setprop debug.a31.%s %d" % (key, value, BOOST_FILE, name, value)
-                                   for key, name, values in (("app", "boost", BOOSTS), ("ui", "uiboost", BOOSTS),
-                                                             *((key, name, values) for name, (key, _, values) in SCHED.items()))
-                                   for value in values))).encode()
+                                   for key, name in (("app", "boost"), ("ui", "uiboost")) for value in BOOSTS))).encode()
 RC += SPEED_RC
 # 6.6 has no driver for the video block of the chip, so vpud ends at once and init starts it again every 5 s. Android uses its
 # software codecs.
@@ -375,7 +397,7 @@ def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None, sen
     script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"") + (SENSOR_RC if sensors else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
-    added += [(BEAT_NAME, 0o100750, BEAT), (SETUP_NAME, 0o100750, SETUP)]
+    added += [(BEAT_NAME, 0o100750, BEAT), (CORES_NAME, 0o100750, CORES), (SETUP_NAME, 0o100750, SETUP)]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]
