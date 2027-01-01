@@ -649,3 +649,6 @@ CT-075  Image 81 on SM-A315G
 CT-076  Shader caches of the apps are lost on SM-A315G
   Most likely cause: less than 1 GB free, so Android empties the caches. About 300 ms more per app start. Not a kernel error.
   No code changed. The compiled programs of CT-073 were reset.
+
+CT-077  Android's storage can grow (not installed yet)
+  /data grows by itself when the reserved window is made longer. Rehearsed on a copy; not yet started on the phone.

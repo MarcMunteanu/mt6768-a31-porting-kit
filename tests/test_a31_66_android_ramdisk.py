@@ -121,7 +121,7 @@ class AndroidRamdiskTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("sh"), "needs a shell")
     def test_data_goes_to_the_window_only_with_the_label(self):
-        def run(window, label, check=0):
+        def run(window, label, check=0, blocks=100):
             with tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 text = tool.SETUP.decode().replace("exec > /dev/kmsg 2>&1", "")
@@ -132,17 +132,17 @@ class AndroidRamdiskTests(unittest.TestCase):
                 (root / "dev/block").mkdir(parents=True)
                 for name in ("mmcblk0p1", "mmcblk0p52"):
                     (root / "dev/block" / name).touch()
-                (root / "map").write_bytes(bytes(1144) + label.encode().ljust(16, b"\0"))
+                (root / "map").write_bytes(bytes(1028) + blocks.to_bytes(4, "little") + bytes(112) + label.encode().ljust(16, b"\0"))
                 for name in ("/sys/", "/dev/block/"):
                     text = text.replace(name, folder + name)
                 text = text.replace("2>" + folder + "/dev/null", "2>/dev/null")
-                stubs = """blockdev() { echo "blockdev $*"; }; mke2fs() { echo "mke2fs $*"; }; e2fsck() { return %d; }
+                stubs = """blockdev() { echo "blockdev $*"; }; mke2fs() { echo "mke2fs $*"; }; e2fsck() { return %d; }; resize2fs() { echo "resize2fs $*"; }
 dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
 """ % (check, folder)
                 done = subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True)
                 self.assertEqual(done.stderr, "")
                 return done.stdout.replace(folder, "").split("\n")
-        good = run("2000+800,5000+1600", tool.LABEL)
+        good = run("2000+800,5000+1600", tool.LABEL, blocks=300)
         self.assertEqual(good, ["blockdev --setro /dev/block/mmcblk0p1", "dmctl create a31data linear 0 800 /dev/block/mmcblk0p52 1000 "
                                 "linear 800 1600 /dev/block/mmcblk0p52 4000", "A31 data: storage, 2400 sectors, check 0", ""])
         memory = ["mke2fs -F -t ext4 -b 4096 -e continue /dev/block/zram1", "dmctl create a31data linear 0 4194304 /dev/block/zram1 0",
@@ -150,6 +150,12 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         for result in (run("", ""), run("2000+800", "other"), run("2000+800", tool.LABEL, 4), run("500+800", tool.LABEL),
                        run("2000+800,9900+800", tool.LABEL)):
             self.assertEqual(result[-4:], memory)
+        # 2400 sectors are 300 blocks. Only a smaller file system grows, and not after a failed check.
+        grown = run("2000+800,5000+1600", tool.LABEL, blocks=100)
+        self.assertEqual(grown[2:], ["resize2fs /map", "A31 data: grown from 100 blocks, result 0",
+                                     "A31 data: storage, 2400 sectors, check 0", ""])
+        self.assertNotIn("resize2fs", " ".join(run("2000+800,5000+1600", tool.LABEL, 4, 100)))
+        self.assertNotIn("resize2fs", " ".join(run("2000+800,5000+1600", "other", 0, 100)))
         # Nothing stays on the storage when it is not used.
         self.assertIn("dmctl delete a31data", run("2000+800", "other"))
         self.assertFalse([line for line in run("500+800", tool.LABEL) if "mmcblk0p52" in line])

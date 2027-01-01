@@ -31,7 +31,8 @@ MAPPED = "a31data"
 DATA = "/dev/block/mapper/" + MAPPED + " /data ext4 noatime,nosuid,nodev wait,latemount"
 LABEL = "a31data66"
 SETUP_NAME = b"overlay.d/sbin/a31_data.sh"
-# The storage is never formatted here: a wrong window must not destroy anything. All other partitions are set read-only, too; the
+# The storage is never formatted here: a wrong window must not destroy anything. If a part was added at the end of the window, the
+# file system (blocks of 4096 bytes) grows once. With a shorter window e2fsck refuses it (result 8), and /data stays in memory. All other partitions are set read-only, too; the
 # kernel refuses writes to them anyway.
 SETUP = """#!/system/bin/sh
 exec > /dev/kmsg 2>&1
@@ -50,6 +51,10 @@ if [ -n "$T" ] && dmctl create @MAPPED@ $T; then
   V=$(dmctl getpath @MAPPED@)
   if [ "$(dd if=$V bs=1 skip=1144 count=16 2>/dev/null | tr -d '\\0')" = @LABEL@ ]; then
     e2fsck -y $V; r=$?
+    if [ $r -lt 4 ]; then
+      b=$(dd if=$V bs=1 skip=1028 count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
+      if [ $b -lt $((at / 8)) ]; then e2fsck -fy $V; resize2fs $V; echo "A31 data: grown from $b blocks, result $?"; e2fsck -fy $V; r=$?; fi
+    fi
     if [ $r -lt 4 ]; then echo "A31 data: storage, $at sectors, check $r"; exit 0; fi
   fi
   echo "A31 data: the reserved storage is not usable"
