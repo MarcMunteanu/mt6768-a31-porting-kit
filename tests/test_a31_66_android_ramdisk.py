@@ -36,7 +36,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_only_fstab_files_change_and_the_script_is_added(self):
         files = [(b"overlay.d", b""), (b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
         result = list(tool.entries(tool.transform(archive(files))))
-        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, tool.BEAT_NAME, tool.CORES_NAME, tool.SETUP_NAME, b"TRAILER!!!"])
+        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, tool.BEAT_NAME, tool.CORES_NAME, tool.AXIS_NAME, tool.SETUP_NAME, b"TRAILER!!!"])
         self.assertEqual(result[1][2], b"abc")
         self.assertEqual(result[4][2], tool.RC + tool.NO_MODEM_RC)
         for _, _, body in result[2:4]:
@@ -208,6 +208,29 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         self.assertEqual(run("draw"), (0, ["-p c0 8", "-p ff 9"]))
         self.assertEqual(run("split"), (0, ["-p c0 8", "-p 3f 9"]))
         self.assertEqual(run("other"), (1, []))
+
+    def test_axis_script_takes_only_the_eight_positions(self):
+        def run(choice, mode="apply"):
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).as_posix()
+                for name in ("ssp_sensor", "accelerometer_sensor"):
+                    (Path(folder) / "s" / name).mkdir(parents=True)
+                (Path(folder) / "s/ssp_sensor/sensor_axis").write_text("1: 0\n4: 0\n2: 3\n")
+                (Path(folder) / "s/accelerometer_sensor/raw_data").write_text("1,2,3\n")
+                if choice is not None:
+                    (Path(folder) / "a31_axis").write_text(choice)
+                text = tool.AXIS.decode().replace("/data/local/tmp", root).replace("/sys/class/sensors", root + "/s")
+                text = text.replace("> sensor_axis", ">> log")
+                done = subprocess.run(["sh", "-c", "sleep() { :; }; chcon() { :; }; " + text, "sh", mode], capture_output=True, text=True)
+                log = Path(folder) / "s/ssp_sensor/log"
+                out = Path(folder) / "a31_axis.txt"
+                return log.read_text().split() if log.exists() else [], out.read_text().split("\n") if out.exists() else []
+        self.assertEqual(run("4\n")[0], ["1,4", "4,4"])
+        for choice in (None, "", "9", "x", "-1"):
+            self.assertEqual(run(choice)[0], [])
+        log, out = run(None, "scan")
+        self.assertEqual([line.split(",")[1] for line in log[::2]], list("012345670") + ["0"])
+        self.assertEqual(out[:2], ["0: 1,2,3 1,2,3", "1: 1,2,3 1,2,3"])
 
     def test_modem_services_stop_after_the_first_failure(self):
         script = (tool.RC + tool.NO_MODEM_RC).decode()

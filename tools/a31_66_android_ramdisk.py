@@ -99,7 +99,8 @@ CORES = b"""#!/system/bin/sh
 if [ "$1" = info ]; then
   O=/data/local/tmp/a31_cores.txt
   cd /sys/kernel/debug/sched || exit 1
-  (umask 022; grep -H . domains/cpu[06]/domain*/* features /dev/cpuset/cpuset.sched_load_balance /dev/cpuset/sched_load_balance
+  umask 022
+  (grep -H . domains/cpu[06]/domain*/* features /dev/cpuset/cpuset.sched_load_balance /dev/cpuset/sched_load_balance
     ls /sys/kernel/debug/energy_model; grep -A12 -E "^cpu#[06]" debug) > $O 2>&1
   chcon u:object_r:shell_data_file:s0 $O
   exit 0
@@ -117,6 +118,33 @@ for t in /proc/$p/task/*; do
     HeapTaskDaemon) taskset -p $clean ${t##*/};;
   esac
 done > /dev/kmsg 2>&1
+"""
+# How the accelerometer and gyroscope (one chip) sit on the board. Samsung's tree says 0, but with it left and right and front and
+# back are swapped on the SM-A315G. The sensor hub knows eight positions, and the shell chooses one.
+#   "apply" takes the number in /data/local/tmp/a31_axis, in every boot; without the file nothing changes
+#   "scan"  writes what the accelerometer says in each position to a31_axis.txt; the phone must lie still
+AXIS_NAME = b"overlay.d/sbin/a31_axis.sh"
+AXIS = b"""#!/system/bin/sh
+T=/data/local/tmp
+S=/sys/class/sensors
+cd $S/ssp_sensor || exit 1
+old=$(sed -n 's/^1: //p' sensor_axis)
+place() { echo 1,$1 > sensor_axis; echo 4,$1 > sensor_axis; }
+case $1 in
+  apply)
+    n=$(head -c 1 $T/a31_axis) || exit 0
+    case $n in [0-7]) place $n;; esac;;
+  scan)
+    umask 022
+    { echo 11 > enable
+      for n in 0 1 2 3 4 5 6 7 0; do
+        place $n; sleep 1
+        echo "$n: $(cat $S/accelerometer_sensor/raw_data) $(sleep 0.3; cat $S/accelerometer_sensor/raw_data)"
+      done
+      echo 10 > enable; place $old; cat sensor_axis
+    } > $T/a31_axis.txt 2>&1
+    chcon u:object_r:shell_data_file:s0 $T/a31_axis.txt;;
+esac
 """
 # The RAM disk is formatted here and not by fs_mgr: vold sends new uevents for all disks when it starts,
 # and ueventd then restores a label that the SELinux domain of mke2fs may not open.
@@ -328,6 +356,15 @@ SENSOR_RC = b"""
 on post-fs-data
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; cd /data/local/tmp && { [ -e a31_sensors_always ] || rm a31_sensors; } && sync && set -x && cd ${MAGISKTMP} && @LOAD@ && timeout 10 /system/bin/sh -c 'until [ -e @SENSORS@/accelerometer_sensor ]; do sleep 0.2; done'; ls @SENSORS@"
 
+on property:sys.boot_completed=1
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_axis.sh apply
+
+on property:debug.a31.axis=apply
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_axis.sh apply
+
+on property:debug.a31.axis=scan
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_axis.sh scan
+
 on property:debug.a31.sensors=1
     exec_background u:r:magisk:s0 root root -- /system/bin/sh -c "umask 022; cd /data/local/tmp; { cat /sys/class/misc/scp/scp_A_status; grep SCP /proc/interrupts; ls -lZ /dev/shub_sensorhub /dev/iio:device*; ls -l @SENSORS@/ssp_sensor/; for i in 1 2 3 4 5; do cat @SENSORS@/accelerometer_sensor/raw_data; sleep 1; done; grep -H . @SENSORS@/*/name @SENSORS@/*/vendor; timeout 3 cat /dev/scp; dmesg | grep -E 'SCP|SHUB|SENSOR|scp|iio'; } > a31_sensors.txt 2>&1; /system/bin/chcon u:object_r:shell_data_file:s0 a31_sensors.txt; setprop debug.a31.sensors 0"
 """.replace(b"@LOAD@", " && ".join("/system/bin/insmod %s.ko" % name for name in SENSOR_MODULES).encode()).replace(b"@SENSORS@", SENSORS.encode())
@@ -397,7 +434,7 @@ def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None, sen
     script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"") + (SENSOR_RC if sensors else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
-    added += [(BEAT_NAME, 0o100750, BEAT), (CORES_NAME, 0o100750, CORES), (SETUP_NAME, 0o100750, SETUP)]
+    added += [(BEAT_NAME, 0o100750, BEAT), (CORES_NAME, 0o100750, CORES), (AXIS_NAME, 0o100750, AXIS), (SETUP_NAME, 0o100750, SETUP)]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]
