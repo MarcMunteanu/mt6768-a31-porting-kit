@@ -92,6 +92,49 @@ while :; do
   sleep 30
 done
 """
+# The heartbeat of the kernel restarts the phone after 600 s. With /data in RAM every start is a first start: Android prepares more
+# than 279 apps before it is complete. The time is extended only while apps are being prepared and the system server never
+# restarted, and not after 20 minutes. A start that hangs or crashes again and again still ends in recovery.
+WAIT_NAME = b"overlay.d/sbin/a31_wait.sh"
+WAIT = b"""#!/system/bin/sh
+P=/sys/module/a31_diag_restart/parameters
+while [ "$(getprop sys.boot_completed)" != 1 ]; do
+  up=$(cut -d. -f1 /proc/uptime)
+  [ $up -lt 1200 ] || break
+  n=$(getprop sys.system_server.start_count)
+  if [ "$n" = 1 ] && pidof dex2oat64 dex2oat32 > /dev/null; then
+    echo 600 > $P/heartbeat
+    echo "A31 wait: preparing apps, up=$up" > /dev/kmsg
+  fi
+  sleep 20
+done
+echo "A31 wait: end, complete=$(getprop sys.boot_completed) system_server=$(getprop sys.system_server.start_count)" > /dev/kmsg
+"""
+# /metadata is read-only on the storage, but Android needs to write there: without /metadata/aconfig it cannot read its feature
+# flags, the permission RANGING stays undefined and the system server crashes (CT-083). Android gets a copy in RAM. The pending
+# checkpoint of the real /data (vold) is left out. This runs in "early-init" before aconfigd.rc, and again in "post-fs-data", where
+# init has changed the mount namespace. A file that cannot be copied is only reported.
+META_NAME = b"overlay.d/sbin/a31_meta.sh"
+META = b"""#!/system/bin/sh
+exec > /dev/kmsg 2>&1
+umask 022
+R=/dev/a31_meta
+if [ ! -e $R/ready ]; then
+  mkdir $R && mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,size=64m tmpfs $R || exit 1
+  mkdir $R/m || exit 1
+  for f in /metadata/*; do
+    case $f in */vold|*/lost+found|*/'*') continue;; esac
+    cp -a $f $R/m/ || echo "A31 metadata: $f is not complete"
+  done
+  mkdir -p $R/m/vold
+  chmod 0700 $R/m/vold
+  chown 0:1000 $R/m
+  chmod 0771 $R/m
+  : > $R/ready
+fi
+grep -q ' /m /metadata ' /proc/self/mountinfo || { mount -o bind $R/m /metadata && restorecon -RF /metadata; }
+grep ' /metadata ' /proc/self/mountinfo
+"""
 # Which CPUs the threads of SystemUI may use, for tests. "info" only reads how the scheduler sees the CPUs.
 CORES_NAME = b"overlay.d/sbin/a31_cores.sh"
 CORES_MODES = ("any", "draw", "split", "info")
@@ -169,6 +212,7 @@ VINTF = "/vendor/etc/vintf/manifest.xml"
 FSTAB = "/vendor/etc/fstab.mt6768"
 MODEM_SERVICES = ("ril-daemon", "ril-daemon1", "cass", "SMD-daemon")
 RC = b"""on early-init
+    exec u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_meta.sh
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec 2> /dev/kmsg; set -x; umask 022; mkdir /dev/a31_fstab && cp @FSTAB@ /dev/a31_fstab/f && [ -s /dev/a31_fstab/f ] && chmod 0644 /dev/a31_fstab/f && /system/bin/chcon u:object_r:vendor_configs_file:s0 /dev/a31_fstab/f && /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@"
     setprop persist.sys.disable_rescue true
 
@@ -178,7 +222,11 @@ on early-fs
     start a31_66_log
 
 on post-fs-data
+    exec u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_meta.sh
     exec u:r:magisk:s0 root root -- /system/bin/sh -c "exec > /dev/kmsg 2>&1; set -x; grep fstab /proc/self/mountinfo; /system/bin/mount -o bind /dev/a31_fstab/f @FSTAB@; grep fstab /proc/self/mountinfo; ls -lZ @FSTAB@"
+
+on zygote-start
+    exec_background u:r:magisk:s0 root root -- /system/bin/sh ${MAGISKTMP}/a31_wait.sh
 
 service a31_66_log /system/bin/sh -c "set -f; /system/bin/logcat -v brief -b main,system,crash *:E 2>&1 | while read -r l; do echo $${l:0:900}; done > /dev/kmsg"
     user root
@@ -434,7 +482,7 @@ def transform(ramdisk, modules=None, modem=None, sound=None, bluetooth=None, sen
     script = RC + (WIFI_RC if modules else b"") + (BT_RC if bluetooth else b"") + (MODEM_RC if modem else NO_MODEM_RC) + (SOUND_RC if sound else b"") + (SENSOR_RC if sensors else b"")
     added = [(RC_NAME, 0o100644, script)]
     added += [(b"overlay.d/sbin/" + name.encode() + b".ko", 0o100644, body) for name, body in files.items()]
-    added += [(BEAT_NAME, 0o100750, BEAT), (CORES_NAME, 0o100750, CORES), (AXIS_NAME, 0o100750, AXIS), (SETUP_NAME, 0o100750, SETUP)]
+    added += [(BEAT_NAME, 0o100750, BEAT), (CORES_NAME, 0o100750, CORES), (AXIS_NAME, 0o100750, AXIS), (WAIT_NAME, 0o100750, WAIT), (META_NAME, 0o100750, META), (SETUP_NAME, 0o100750, SETUP)]
     changed, items = 0, []
     original = list(entries(ramdisk))
     names = [name for _, name, _ in original]

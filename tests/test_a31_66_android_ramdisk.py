@@ -36,7 +36,7 @@ class AndroidRamdiskTests(unittest.TestCase):
     def test_only_fstab_files_change_and_the_script_is_added(self):
         files = [(b"overlay.d", b""), (b"init", b"abc"), (b"overlay.d/sbin/fstab.mt6768", FSTAB.encode()), (b"fstab.mt6768", FSTAB.encode())]
         result = list(tool.entries(tool.transform(archive(files))))
-        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, tool.BEAT_NAME, tool.CORES_NAME, tool.AXIS_NAME, tool.SETUP_NAME, b"TRAILER!!!"])
+        self.assertEqual([name for _, name, _ in result], [name for name, _ in files] + [tool.RC_NAME, tool.BEAT_NAME, tool.CORES_NAME, tool.AXIS_NAME, tool.WAIT_NAME, tool.META_NAME, tool.SETUP_NAME, b"TRAILER!!!"])
         self.assertEqual(result[1][2], b"abc")
         self.assertEqual(result[4][2], tool.RC + tool.NO_MODEM_RC)
         for _, _, body in result[2:4]:
@@ -208,6 +208,52 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
         self.assertEqual(run("draw"), (0, ["-p c0 8", "-p ff 9"]))
         self.assertEqual(run("split"), (0, ["-p c0 8", "-p 3f 9"]))
         self.assertEqual(run("other"), (1, []))
+
+    def test_metadata_is_a_copy_in_ram_without_the_checkpoint(self):
+        rc = tool.RC.decode()
+        step = "${MAGISKTMP}/a31_meta.sh"
+        self.assertLess(rc.index("on early-init"), rc.index(step))
+        self.assertLess(rc.index(step), rc.index("on early-fs"))
+        self.assertLess(rc.index("on post-fs-data"), rc.rindex(step))
+        for word in ("remount", "by-name", "mmcblk", "rw,"):
+            self.assertNotIn(word, tool.META.decode())
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).as_posix()
+            for name in ("apex/sessions", "vold", "lost+found"):
+                (Path(folder) / "metadata" / name).mkdir(parents=True)
+            (Path(folder) / "metadata/vold/checkpoint").write_text("pending")
+            (Path(folder) / "metadata/apex/sessions/a").write_text("kept")
+            (Path(folder) / "info").write_text("")
+            (Path(folder) / "dev").mkdir()
+            text = tool.META.decode().replace("exec > /dev/kmsg 2>&1", "").replace("/proc/self/mountinfo", root + "/info")
+            text = text.replace("/metadata/*", root + "/metadata/*").replace("R=/dev", "R=" + root + "/dev")
+            stubs = ("mount() { echo mount $* >> %s/log; case $* in *bind*) echo '1 2 0:3 /m /metadata rw' >> %s/info;; esac; }\n"
+                     "restorecon() { echo restorecon $* >> %s/log; }\nchown() { :; }\n" % ((root,) * 3))
+            for _ in range(2):
+                subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True)
+            copy = Path(folder) / "dev/a31_meta/m"
+            self.assertEqual(sorted(p.name for p in copy.iterdir()), ["apex", "vold"])
+            self.assertEqual((copy / "apex/sessions/a").read_text(), "kept")
+            self.assertEqual(list((copy / "vold").iterdir()), [])
+            self.assertEqual((Path(folder) / "metadata/vold/checkpoint").read_text(), "pending")
+            log = (Path(folder) / "log").read_text().split("\n")
+            self.assertEqual([line.split()[:3] for line in log if line], [["mount", "-t", "tmpfs"], ["mount", "-o", "bind"], ["restorecon", "-RF", "/metadata"]])
+
+    def test_the_start_gets_more_time_only_while_it_works(self):
+        def run(complete="0", count="1", busy=0, up=100):
+            with tempfile.TemporaryDirectory() as folder:
+                root = Path(folder).as_posix()
+                (Path(folder) / "up").write_text("%d.5 9\n" % up)
+                text = tool.WAIT.decode().replace("/sys/module/a31_diag_restart/parameters", root).replace("/proc/uptime", root + "/up")
+                text = text.replace("> $P/heartbeat", ">> $P/heartbeat").replace("> /dev/kmsg", ">> /dev/null")
+                stubs = ("getprop() { case $1 in *boot_completed) echo %s;; *) echo %s;; esac; }\npidof() { return %d; }\n"
+                         "sleep() { echo $(($(cut -d. -f1 %s/up) + 400)).5 > %s/up; }\n" % (complete, count, busy, root, root))
+                subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True, timeout=30)
+                beat = Path(folder) / "heartbeat"
+                return beat.read_text().split() if beat.exists() else []
+        self.assertEqual(run(), ["600"] * 3)
+        for stopped in ({"complete": "1"}, {"count": "2"}, {"count": ""}, {"busy": 1}, {"up": 1200}):
+            self.assertEqual(run(**stopped), [], stopped)
 
     def test_axis_script_takes_only_the_eight_positions(self):
         def run(choice, mode="apply"):
