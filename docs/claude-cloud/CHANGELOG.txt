@@ -672,3 +672,6 @@ CT-082  Automatic brightness works on SM-A315G; the screen turns the wrong way
 CT-083  Android can write to a copy of /metadata in RAM (missing flags, RANGING crash on a 6 GB SM-A315G)
   More start time while apps are prepared, at most 20 minutes. Image 86 for testers, not run on a phone yet.
   Image 85 is on the 4 GB phone; sensor position 4 chosen, turning the screen not confirmed yet.
+
+CT-084  6 GB SM-A315G: still the RANGING crash and the restart after 600 s
+  The log does not fit image 86; which image was installed must be checked in TWRP. No change in the code.
