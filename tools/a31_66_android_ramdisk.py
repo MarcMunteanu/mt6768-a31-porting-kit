@@ -95,6 +95,7 @@ done
 # The heartbeat of the kernel restarts the phone after 600 s. With /data in RAM every start is a first start: Android prepares more
 # than 279 apps before it is complete. The time is extended only while apps are being prepared and the system server never
 # restarted, and not after 20 minutes. A start that hangs or crashes again and again still ends in recovery.
+# The status line names the version and is repeated, because pstore may keep only the last 20 s of a start (CT-084).
 WAIT_NAME = b"overlay.d/sbin/a31_wait.sh"
 WAIT = b"""#!/system/bin/sh
 P=/sys/module/a31_diag_restart/parameters
@@ -102,26 +103,30 @@ while [ "$(getprop sys.boot_completed)" != 1 ]; do
   up=$(cut -d. -f1 /proc/uptime)
   [ $up -lt 1200 ] || break
   n=$(getprop sys.system_server.start_count)
-  if [ "$n" = 1 ] && pidof dex2oat64 dex2oat32 > /dev/null; then
+  b=0
+  if [ "$n" = 1 ] && { pidof dex2oat64 || pidof dex2oat32; } > /dev/null; then
     echo 600 > $P/heartbeat
-    echo "A31 wait: preparing apps, up=$up" > /dev/kmsg
+    b=1
   fi
-  sleep 20
+  m=$(grep -c '/a31_meta/m /metadata ' /proc/self/mountinfo)
+  f=$(ls /metadata/aconfig/maps 2> /dev/null | grep -c 'package.map$')
+  echo "A31 status CT-085: up=$up system_server=$n preparing=$b metadata=$m flags=$f" > /dev/kmsg
+  sleep 10
 done
 echo "A31 wait: end, complete=$(getprop sys.boot_completed) system_server=$(getprop sys.system_server.start_count)" > /dev/kmsg
 """
 # /metadata is read-only on the storage, but Android needs to write there: without /metadata/aconfig it cannot read its feature
 # flags, the permission RANGING stays undefined and the system server crashes (CT-083). Android gets a copy in RAM. The pending
 # checkpoint of the real /data (vold) is left out. This runs in "early-init" before aconfigd.rc, and again in "post-fs-data", where
-# init has changed the mount namespace. A file that cannot be copied is only reported.
+# init has changed the mount namespace. A file that cannot be copied is only reported. The copy is a plain directory of /dev, as for the
+# fstab: a mount of its own may be missing in the second namespace, and then the script of image 86 would give up there (CT-085).
 META_NAME = b"overlay.d/sbin/a31_meta.sh"
 META = b"""#!/system/bin/sh
 exec > /dev/kmsg 2>&1
 umask 022
 R=/dev/a31_meta
 if [ ! -e $R/ready ]; then
-  mkdir $R && mount -t tmpfs -o mode=0700,nosuid,nodev,noexec,size=64m tmpfs $R || exit 1
-  mkdir $R/m || exit 1
+  mkdir -p $R/m && chmod 0700 $R || exit 1
   for f in /metadata/*; do
     case $f in */vold|*/lost+found|*/'*') continue;; esac
     cp -a $f $R/m/ || echo "A31 metadata: $f is not complete"
@@ -132,7 +137,8 @@ if [ ! -e $R/ready ]; then
   chmod 0771 $R/m
   : > $R/ready
 fi
-grep -q ' /m /metadata ' /proc/self/mountinfo || { mount -o bind $R/m /metadata && restorecon -RF /metadata; }
+grep -q '/a31_meta/m /metadata ' /proc/self/mountinfo || mount -o bind $R/m /metadata || echo "A31 metadata: the copy is not mounted"
+restorecon -RF /metadata
 grep ' /metadata ' /proc/self/mountinfo
 """
 # Which CPUs the threads of SystemUI may use, for tests. "info" only reads how the scheduler sees the CPUs.

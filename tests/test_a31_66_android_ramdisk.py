@@ -227,17 +227,22 @@ dmctl() { case $1 in getpath) echo %s/map;; *) echo "dmctl $*";; esac; }
             (Path(folder) / "dev").mkdir()
             text = tool.META.decode().replace("exec > /dev/kmsg 2>&1", "").replace("/proc/self/mountinfo", root + "/info")
             text = text.replace("/metadata/*", root + "/metadata/*").replace("R=/dev", "R=" + root + "/dev")
-            stubs = ("mount() { echo mount $* >> %s/log; case $* in *bind*) echo '1 2 0:3 /m /metadata rw' >> %s/info;; esac; }\n"
+            stubs = ("mount() { echo mount $* >> %s/log; case $* in *bind*) echo '1 2 0:3 /a31_meta/m /metadata rw' >> %s/info;; esac; }\n"
                      "restorecon() { echo restorecon $* >> %s/log; }\nchown() { :; }\n" % ((root,) * 3))
             for _ in range(2):
                 subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True)
+            # The second mount namespace: the mount is missing there, the files in /dev are not.
+            (Path(folder) / "dev/a31_meta/m/aconfig").mkdir()
+            (Path(folder) / "info").write_text("")
+            subprocess.run(["sh", "-c", stubs + text], capture_output=True, text=True, check=True)
+            self.assertTrue((Path(folder) / "dev/a31_meta/m/aconfig").is_dir())
             copy = Path(folder) / "dev/a31_meta/m"
-            self.assertEqual(sorted(p.name for p in copy.iterdir()), ["apex", "vold"])
+            self.assertEqual(sorted(p.name for p in copy.iterdir()), ["aconfig", "apex", "vold"])
             self.assertEqual((copy / "apex/sessions/a").read_text(), "kept")
             self.assertEqual(list((copy / "vold").iterdir()), [])
             self.assertEqual((Path(folder) / "metadata/vold/checkpoint").read_text(), "pending")
             log = (Path(folder) / "log").read_text().split("\n")
-            self.assertEqual([line.split()[:3] for line in log if line], [["mount", "-t", "tmpfs"], ["mount", "-o", "bind"], ["restorecon", "-RF", "/metadata"]])
+            self.assertEqual([line.split()[:3] for line in log if line], [["mount", "-o", "bind"], ["restorecon", "-RF", "/metadata"], ["restorecon", "-RF", "/metadata"]] + [["mount", "-o", "bind"], ["restorecon", "-RF", "/metadata"]])
 
     def test_the_start_gets_more_time_only_while_it_works(self):
         def run(complete="0", count="1", busy=0, up=100):

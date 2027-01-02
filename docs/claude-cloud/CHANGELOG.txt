@@ -675,3 +675,6 @@ CT-083  Android can write to a copy of /metadata in RAM (missing flags, RANGING 
 
 CT-084  6 GB SM-A315G: still the RANGING crash and the restart after 600 s
   The log does not fit image 86; which image was installed must be checked in TWRP. No change in the code.
+
+CT-085  The copy of /metadata needs no mount of its own; a status line names the version every 10 s
+  Image 87 for the 6 GB SM-A315G, not run on a phone yet. It replaces image 86.
