@@ -678,3 +678,6 @@ CT-084  6 GB SM-A315G: still the RANGING crash and the restart after 600 s
 
 CT-085  The copy of /metadata needs no mount of its own; a status line names the version every 10 s
   Image 87 for the 6 GB SM-A315G, not run on a phone yet. It replaces image 86.
+
+CT-086  Image 87 on the 6 GB SM-A315G: the copy of /metadata and the flags work in the first 125 s
+  The log ends while apps are prepared; whether Android completes is not known yet.
